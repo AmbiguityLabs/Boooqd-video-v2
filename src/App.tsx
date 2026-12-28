@@ -1,188 +1,72 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppShell } from './components/AppShell';
-import { AuthModal } from './components/AuthModal';
-import { TopUpSheet } from './components/TopUpSheet';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Moon, Search, Sun } from 'lucide-react';
+import { AuthSheet } from './components/AuthSheet';
 import {
-  ApiError,
-  fetchCatalogAll,
-  fetchShowcase,
-  fetchVideoModels,
-  fetchWallet,
-  getGeneration,
-  getVideoJob,
-} from './lib/api';
+  FloatingLiquidDock,
+  GlassSheet,
+  SiteHeader,
+  type AppRoute,
+} from './components/ShellChrome';
+import { SiteFooter } from './components/SiteFooter';
+import { PALETTE_OPTIONS, useTheme } from './context/ThemeContext';
+import { fetchCatalogAll, fetchShowcase, fetchWallet, formatCreditsToBdt } from './lib/api';
 import { useAuth } from './lib/auth';
-import {
-  loadActiveJobs,
-  loadImageDraft,
-  loadVideoDraft,
-  saveActiveJobs,
-  saveImageDraft,
-  saveVideoDraft,
-} from './lib/storage';
-import type {
-  ActiveTrackedJob,
-  CatalogAllResponse,
-  ImageDraft,
-  ShowcaseItem,
-  StudioRoute,
-  VideoDraft,
-  VideoModelSummary,
-  WalletData,
-} from './types/studio';
-import { CheckoutView } from './views/CheckoutView';
-import { ExploreView } from './views/ExploreView';
-import { HistoryView } from './views/HistoryView';
-import { ImageStudioView } from './views/ImageStudioView';
-import { LandingView } from './views/LandingView';
-import { VideoStudioView } from './views/VideoStudioView';
+import type { CatalogImageModel, ShowcaseItem, VideoModelSummary, WalletData } from './types/studio';
+import { HomeView } from './views/HomeView';
+import { LibraryView } from './views/LibraryView';
+import { StudioView } from './views/StudioView';
 import { WalletView } from './views/WalletView';
 
-function routeFromPath(pathname: string, signedIn: boolean): StudioRoute {
-  const clean = pathname.replace(/\/+$/, '') || '/';
-  if (clean === '/explore') return 'explore';
-  if (clean === '/video') return 'video';
-  if (clean === '/image') return 'image';
-  if (clean === '/history') return 'history';
-  if (clean === '/wallet') return 'wallet';
-  if (clean === '/checkout') return 'checkout';
-  return signedIn ? 'explore' : 'landing';
-}
-
-function pathForRoute(route: StudioRoute): string {
-  return route === 'landing' ? '/' : `/${route}`;
-}
-
 export function App() {
-  const { user, token, loading: authLoading } = useAuth();
-  const [route, setRoute] = useState<StudioRoute>(() => routeFromPath(window.location.pathname, false));
+  const { user, token } = useAuth();
+  const { isDark, palette, toggleTheme, setPalette } = useTheme();
+  const [route, setRoute] = useState<AppRoute>('home');
 
-  // Public catalog data
+  // Live backend state
   const [videoModels, setVideoModels] = useState<VideoModelSummary[]>([]);
-  const [videoModelsLoading, setVideoModelsLoading] = useState(true);
-  const [videoModelsError, setVideoModelsError] = useState<string | null>(null);
-
-  const [catalog, setCatalog] = useState<CatalogAllResponse | null>(null);
-  const [catalogLoading, setCatalogLoading] = useState(true);
-  const [catalogError, setCatalogError] = useState<string | null>(null);
-
+  const [imageModels, setImageModels] = useState<CatalogImageModel[]>([]);
   const [showcase, setShowcase] = useState<ShowcaseItem[]>([]);
-  const [showcaseLoading, setShowcaseLoading] = useState(true);
-  const [showcaseError, setShowcaseError] = useState<string | null>(null);
-
-  // User wallet
+  const [creditsPerBdt, setCreditsPerBdt] = useState<number | null>(null);
   const [wallet, setWallet] = useState<WalletData | null>(null);
 
-  // Persistent drafts & active jobs
-  const [videoDraft, setVideoDraft] = useState<VideoDraft>(() => loadVideoDraft());
-  const [imageDraft, setImageDraft] = useState<ImageDraft>(() => loadImageDraft());
-  const [activeJobs, setActiveJobs] = useState<ActiveTrackedJob[]>(() => loadActiveJobs());
+  // Launch presets
+  const [videoPreset, setVideoPreset] = useState<{ prompt?: string; model?: string }>({});
+  const [imagePreset, setImagePreset] = useState<{ prompt?: string; model?: string }>({});
 
-  // Modals
+  // Sheets
   const [authOpen, setAuthOpen] = useState(false);
-  const [authNote, setAuthNote] = useState<string | undefined>(undefined);
-  const [topUpOpen, setTopUpOpen] = useState(false);
-  const [checkoutAmount, setCheckoutAmount] = useState<number | null>(null);
-
-  // Sync URL popstate
-  useEffect(() => {
-    const onPop = () => setRoute(routeFromPath(window.location.pathname, Boolean(user)));
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, [user]);
-
-  // Redirect signed-in user on bare `/` to `explore`
-  useEffect(() => {
-    if (!authLoading && user && route === 'landing' && window.location.pathname === '/') {
-      setRoute('explore');
-    }
-  }, [authLoading, route, user]);
-
-  const navigate = useCallback((next: StudioRoute) => {
-    setRoute(next);
-    const targetPath = pathForRoute(next);
-    if (window.location.pathname !== targetPath) {
-      window.history.pushState({}, '', targetPath);
-    }
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
-
-  // Persist drafts & tracked jobs
-  useEffect(() => {
-    saveVideoDraft(videoDraft);
-  }, [videoDraft]);
+  const [authNote, setAuthNote] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
 
   useEffect(() => {
-    saveImageDraft(imageDraft);
-  }, [imageDraft]);
-
-  useEffect(() => {
-    saveActiveJobs(activeJobs);
-  }, [activeJobs]);
-
-  // Load video models
-  const loadVideoModels = useCallback(() => {
     const ctrl = new AbortController();
-    setVideoModelsLoading(true);
-    setVideoModelsError(null);
-    fetchVideoModels(ctrl.signal)
-      .then((list) => setVideoModels(list))
-      .catch((err) => {
-        if (ctrl.signal.aborted) return;
-        setVideoModelsError(err instanceof ApiError ? err.message : 'Unable to load video models.');
-      })
-      .finally(() => {
-        if (!ctrl.signal.aborted) setVideoModelsLoading(false);
-      });
-    return () => ctrl.abort();
-  }, []);
-
-  // Load unified catalog
-  const loadCatalog = useCallback(() => {
-    const ctrl = new AbortController();
-    setCatalogLoading(true);
-    setCatalogError(null);
     fetchCatalogAll(ctrl.signal)
-      .then((res) => setCatalog(res))
-      .catch((err) => {
-        if (ctrl.signal.aborted) return;
-        setCatalogError(err instanceof ApiError ? err.message : 'Unable to load model catalog.');
+      .then((res) => {
+        setVideoModels(res.data?.video || []);
+        setImageModels(res.data?.image || []);
+        if (res.credits_per_bdt) setCreditsPerBdt(res.credits_per_bdt);
       })
-      .finally(() => {
-        if (!ctrl.signal.aborted) setCatalogLoading(false);
-      });
-    return () => ctrl.abort();
-  }, []);
+      .catch(() => {});
 
-  // Load showcase
-  const loadShowcase = useCallback(() => {
-    const ctrl = new AbortController();
-    setShowcaseLoading(true);
-    setShowcaseError(null);
     fetchShowcase(12, 0, ctrl.signal)
-      .then((res) => setShowcase(res.data))
-      .catch((err) => {
-        if (ctrl.signal.aborted) return;
-        setShowcaseError(err instanceof ApiError ? err.message : 'Unable to load showcase.');
-      })
-      .finally(() => {
-        if (!ctrl.signal.aborted) setShowcaseLoading(false);
-      });
+      .then((res) => setShowcase(res.data || []))
+      .catch(() => {});
+
     return () => ctrl.abort();
   }, []);
 
-  useEffect(() => loadVideoModels(), [loadVideoModels]);
-  useEffect(() => loadCatalog(), [loadCatalog]);
-  useEffect(() => loadShowcase(), [loadShowcase]);
-
-  // Wallet fetch
   const refreshWallet = useCallback(() => {
     if (!token) {
       setWallet(null);
       return;
     }
     fetchWallet(token)
-      .then((w) => setWallet(w))
+      .then((w) => {
+        setWallet(w);
+        if (w.credits_per_bdt) setCreditsPerBdt(w.credits_per_bdt);
+      })
       .catch(() => {});
   }, [token]);
 
@@ -190,274 +74,229 @@ export function App() {
     refreshWallet();
   }, [refreshWallet]);
 
-  // Job tracking helpers
-  const trackJob = useCallback((job: ActiveTrackedJob) => {
-    setActiveJobs((prev) => [job, ...prev.filter((p) => p.id !== job.id)].slice(0, 16));
-  }, []);
+  const navigate = (next: AppRoute) => {
+    setRoute(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
-  const updateJob = useCallback((id: string, patch: Partial<ActiveTrackedJob>) => {
-    setActiveJobs((prev) => prev.map((j) => (j.id === id ? { ...j, ...patch } : j)));
-  }, []);
-
-  // Poll active jobs with backoff (3s -> 15s), pause in hidden tabs, resume after reload
-  const pollDelayRef = useRef(3000);
-  useEffect(() => {
-    if (!token) return;
-    const pending = activeJobs.filter(
-      (j) => j.status === 'queued' || j.status === 'sending' || j.status === 'running',
-    );
-    if (pending.length === 0) {
-      pollDelayRef.current = 3000;
-      return;
-    }
-
-    let cancelled = false;
-    let timer: number | undefined;
-
-    const runPoll = async () => {
-      if (cancelled) return;
-      if (document.hidden) {
-        timer = window.setTimeout(() => void runPoll(), 5000);
-        return;
-      }
-
-      let anySettled = false;
-      for (const job of pending) {
-        if (cancelled) return;
-        try {
-          if (job.kind === 'video') {
-            const res = await getVideoJob(job.id, token);
-            if (res.status !== job.status) {
-              updateJob(job.id, {
-                status: res.status,
-                refundedCredits: res.refunded_credits ?? null,
-                errorMessage: res.status === 'failed' ? 'Generation failed.' : null,
-              });
-              if (res.status === 'done' || res.status === 'failed') anySettled = true;
-            }
-          } else {
-            const res = await getGeneration(job.id, token);
-            if (res.status !== job.status) {
-              updateJob(job.id, {
-                status: res.status,
-                refundedCredits: res.refunded_credits ?? null,
-                errorMessage: res.status === 'failed' ? 'Generation failed.' : null,
-              });
-              if (res.status === 'done' || res.status === 'failed') anySettled = true;
-            }
-          }
-        } catch {
-          // Keep polling on transient errors
-        }
-      }
-
-      if (anySettled) {
-        pollDelayRef.current = 3000;
-        refreshWallet();
-      } else {
-        pollDelayRef.current = Math.min(15000, Math.round(pollDelayRef.current * 1.45));
-      }
-
-      if (!cancelled) {
-        timer = window.setTimeout(() => void runPoll(), pollDelayRef.current);
-      }
-    };
-
-    const onVisibility = () => {
-      if (!document.hidden && !cancelled) {
-        if (timer) window.clearTimeout(timer);
-        pollDelayRef.current = 3000;
-        timer = window.setTimeout(() => void runPoll(), 250);
-      }
-    };
-
-    document.addEventListener('visibilitychange', onVisibility);
-    timer = window.setTimeout(() => void runPoll(), pollDelayRef.current);
-
-    return () => {
-      cancelled = true;
-      if (timer) window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
-  }, [activeJobs, refreshWallet, token, updateJob]);
-
-  const openAuth = useCallback((note?: string) => {
-    setAuthNote(note);
+  const handleRequireAuth = (note?: string) => {
+    setAuthNote(note || null);
     setAuthOpen(true);
-  }, []);
+  };
 
-  const openCheckout = useCallback(
-    (amountBdt: number) => {
-      setCheckoutAmount(amountBdt);
-      navigate('checkout');
-    },
-    [navigate],
-  );
+  const balanceLabel = wallet
+    ? formatCreditsToBdt(wallet.balance, wallet.credits_per_bdt ?? creditsPerBdt, 'balance')
+    : null;
 
-  const creditsPerBdt = wallet?.credits_per_bdt ?? catalog?.credits_per_bdt ?? null;
+  const userInitial = user?.email ? user.email.slice(0, 1).toUpperCase() : null;
+
+  const filteredSearch = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const videos = videoModels
+      .filter((m) => !q || m.name.toLowerCase().includes(q) || m.family.toLowerCase().includes(q))
+      .slice(0, 8)
+      .map((m) => ({ id: m.id, title: m.name, sub: m.family, kind: 'video' as const }));
+    const images = imageModels
+      .filter((m) => !q || m.id.toLowerCase().includes(q))
+      .slice(0, 8)
+      .map((m) => ({ id: m.id, title: m.id, sub: 'Image engine', kind: 'image' as const }));
+    return [...videos, ...images];
+  }, [searchQuery, videoModels, imageModels]);
 
   return (
-    <AppShell
-      route={route}
-      onNavigate={navigate}
-      userEmail={user?.email ?? null}
-      wallet={wallet}
-      creditsPerBdt={creditsPerBdt}
-      onOpenAuth={() => openAuth()}
-      onOpenTopUp={() => {
-        setCheckoutAmount(null);
-        navigate('checkout');
-      }}
-    >
-      {route === 'landing' ? (
-        <LandingView
-          catalog={catalog}
-          showcase={showcase}
-          showcaseLoading={showcaseLoading}
-          onStartCreating={() => navigate('video')}
-          onNavigate={navigate}
-          onSelectPack={() => (token ? setTopUpOpen(true) : openAuth('Sign in to purchase prepaid credits.'))}
-          onLaunchPrompt={(target, prompt) => {
-            if (target === 'image') {
-              setImageDraft((prev) => ({ ...prev, prompt }));
-            } else {
-              setVideoDraft((prev) => ({ ...prev, prompt }));
-            }
-            navigate(target);
-          }}
-        />
-      ) : route === 'explore' ? (
-        <ExploreView
-          catalog={catalog}
-          showcase={showcase}
-          showcaseLoading={showcaseLoading}
-          showcaseError={showcaseError}
-          onRetryShowcase={loadShowcase}
-          onNavigate={navigate}
-          onUsePrompt={(prompt) => {
-            setVideoDraft((prev) => ({ ...prev, prompt }));
-            navigate('video');
-          }}
-          onLaunchPreset={(target, opts) => {
-            if (target === 'image') {
-              setImageDraft((prev) => ({
-                ...prev,
-                ...(opts?.prompt ? { prompt: opts.prompt } : {}),
-              }));
-            } else {
-              setVideoDraft((prev) => ({
-                ...prev,
-                ...(opts?.prompt ? { prompt: opts.prompt } : {}),
-                ...(typeof opts?.draft === 'boolean' ? { draft: opts.draft } : {}),
-                ...(opts?.resolution ? { resolution: opts.resolution } : {}),
-              }));
-            }
-            navigate(target);
-          }}
-        />
-      ) : route === 'video' ? (
-        <VideoStudioView
-          models={videoModels}
-          modelsLoading={videoModelsLoading}
-          modelsError={videoModelsError}
-          onRetryModels={loadVideoModels}
-          draft={videoDraft}
-          onDraftChange={setVideoDraft}
-          token={token}
-          wallet={wallet}
-          creditsPerBdt={creditsPerBdt}
-          activeJobs={activeJobs}
-          onTrackJob={trackJob}
-          onUpdateJob={updateJob}
-          onRequireAuth={openAuth}
-          onRequireTopUp={() => {
-            setCheckoutAmount(null);
-            navigate('checkout');
-          }}
-          onRefreshWallet={refreshWallet}
-          onOpenHistory={() => navigate('history')}
-        />
-      ) : route === 'image' ? (
-        <ImageStudioView
-          models={catalog?.data.image || []}
-          modelsLoading={catalogLoading}
-          modelsError={catalogError}
-          onRetryModels={loadCatalog}
-          draft={imageDraft}
-          onDraftChange={setImageDraft}
-          token={token}
-          wallet={wallet}
-          creditsPerBdt={creditsPerBdt}
-          activeJobs={activeJobs}
-          onTrackJob={trackJob}
-          onUpdateJob={updateJob}
-          onRequireAuth={openAuth}
-          onRequireTopUp={() => {
-            setCheckoutAmount(null);
-            navigate('checkout');
-          }}
-          onRefreshWallet={refreshWallet}
-        />
-      ) : route === 'history' ? (
-        <HistoryView
-          token={token}
-          creditsPerBdt={creditsPerBdt}
-          onRequireAuth={openAuth}
-          onNavigate={navigate}
-          onReuseVideo={({ model, prompt, seconds, resolution, aspect_ratio }) => {
-            setVideoDraft((prev) => ({
-              ...prev,
-              model,
-              prompt: prompt || prev.prompt,
-              seconds: seconds ?? prev.seconds,
-              resolution: resolution ?? prev.resolution,
-              aspect_ratio: aspect_ratio ?? prev.aspect_ratio,
-            }));
-          }}
-          onReuseImage={({ model, prompt, values }) => {
-            setImageDraft((prev) => ({
-              ...prev,
-              model,
-              prompt: prompt || prev.prompt,
-              values: values ? { ...values } : prev.values,
-            }));
-          }}
-        />
-      ) : route === 'checkout' ? (
-        <CheckoutView
-          initialAmount={checkoutAmount}
-          wallet={wallet}
-          creditsPerBdt={creditsPerBdt}
-          onRefreshWallet={refreshWallet}
-          onBack={() => navigate('wallet')}
-          onGoStudio={() => navigate('video')}
-          onRequireAuth={openAuth}
-        />
-      ) : (
-        <WalletView
-          wallet={wallet}
-          creditsPerBdt={creditsPerBdt}
-          onRefreshWallet={refreshWallet}
-          onRequireAuth={openAuth}
-          onOpenCheckout={openCheckout}
-        />
-      )}
-
-      <AuthModal
-        open={authOpen}
-        onClose={() => setAuthOpen(false)}
-        contextNote={authNote}
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
+      <SiteHeader
+        active={route}
+        onNavigate={navigate}
+        onSearch={() => setSearchOpen(true)}
+        balanceLabel={balanceLabel}
+        userInitial={userInitial}
       />
 
-      <TopUpSheet
-        open={topUpOpen}
-        onClose={() => setTopUpOpen(false)}
-        creditsPerBdt={creditsPerBdt}
-        onRequireAuth={() => openAuth('Sign in to add credits.')}
-        onOpenCheckout={openCheckout}
+      <main>
+        {route === 'home' && (
+          <HomeView
+            videoModels={videoModels}
+            imageModels={imageModels}
+            showcase={showcase}
+            onOpenVideo={(preset) => {
+              if (preset) setVideoPreset(preset);
+              navigate('video');
+            }}
+            onOpenImage={(preset) => {
+              if (preset) setImagePreset(preset);
+              navigate('image');
+            }}
+            onOpenLibrary={() => navigate('library')}
+            onOpenWallet={() => navigate('wallet')}
+          />
+        )}
+
+        {route === 'video' && (
+          <StudioView
+            key="video"
+            mode="video"
+            videoModels={videoModels}
+            imageModels={imageModels}
+            creditsPerBdt={creditsPerBdt}
+            initialPrompt={videoPreset.prompt}
+            initialModel={videoPreset.model}
+            onRequireAuth={handleRequireAuth}
+            onCreated={() => {
+              refreshWallet();
+              navigate('library');
+            }}
+          />
+        )}
+
+        {route === 'image' && (
+          <StudioView
+            key="image"
+            mode="image"
+            videoModels={videoModels}
+            imageModels={imageModels}
+            creditsPerBdt={creditsPerBdt}
+            initialPrompt={imagePreset.prompt}
+            initialModel={imagePreset.model}
+            onRequireAuth={handleRequireAuth}
+            onCreated={() => {
+              refreshWallet();
+              navigate('library');
+            }}
+          />
+        )}
+
+        {route === 'library' && (
+          <LibraryView creditsPerBdt={creditsPerBdt} onRequireAuth={handleRequireAuth} />
+        )}
+
+        {route === 'wallet' && (
+          <WalletView
+            wallet={wallet}
+            creditsPerBdt={creditsPerBdt}
+            onRefreshWallet={refreshWallet}
+            onRequireAuth={handleRequireAuth}
+          />
+        )}
+      </main>
+
+      <SiteFooter
+        videoModels={videoModels}
+        imageModels={imageModels}
+        onNavigate={navigate}
+        onSelectVideoModel={(id) => {
+          setVideoPreset({ model: id });
+          navigate('video');
+        }}
+        onSelectImageModel={(id) => {
+          setImagePreset({ model: id });
+          navigate('image');
+        }}
       />
-    </AppShell>
+
+      <FloatingLiquidDock
+        active={route}
+        onNavigate={navigate}
+        onOpenAppearance={() => setAppearanceOpen(true)}
+      />
+
+      <AuthSheet open={authOpen} note={authNote} onClose={() => setAuthOpen(false)} />
+
+      {/* Search Sheet */}
+      <GlassSheet open={searchOpen} title="Search models" onClose={() => setSearchOpen(false)}>
+        <div className="space-y-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
+            <input
+              autoFocus
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search video or image models…"
+              className="h-12 w-full rounded-full border border-[var(--line)] bg-[var(--surface-subtle)] pl-11 pr-4 text-[14px] text-[var(--ink)] placeholder:text-[var(--text-muted)]"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            {filteredSearch.length === 0 ? (
+              <p className="py-6 text-center text-[13px] text-[var(--muted)]">
+                No matching models found.
+              </p>
+            ) : (
+              filteredSearch.map((item) => (
+                <button
+                  key={`${item.kind}:${item.id}`}
+                  type="button"
+                  onClick={() => {
+                    setSearchOpen(false);
+                    if (item.kind === 'video') {
+                      setVideoPreset({ model: item.id });
+                      navigate('video');
+                    } else {
+                      setImagePreset({ model: item.id });
+                      navigate('image');
+                    }
+                  }}
+                  className="touch-press flex w-full items-center justify-between rounded-2xl border border-[var(--line-subtle)] bg-[var(--surface-subtle)]/60 px-4 py-3 text-left hover:border-[var(--brand)]/50 cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-[14px] font-bold text-[var(--ink)]">{item.title}</p>
+                    <p className="text-[12px] text-[var(--muted)]">{item.sub}</p>
+                  </div>
+                  <span className="rounded-full bg-[var(--brand-50)] px-2.5 py-0.5 text-[10.5px] font-bold uppercase text-[var(--brand)]">
+                    {item.kind}
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      </GlassSheet>
+
+      {/* Appearance & Palette Sheet (BookvoidBd signature controls) */}
+      <GlassSheet
+        open={appearanceOpen}
+        title="Theme & Colors"
+        onClose={() => setAppearanceOpen(false)}
+      >
+        <div className="space-y-5">
+          <button
+            type="button"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              toggleTheme({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+            }}
+            className="touch-press flex h-12 w-full items-center justify-between rounded-full border border-[var(--line)] bg-[var(--surface-subtle)] px-5 text-[14px] font-semibold text-[var(--ink)] cursor-pointer"
+          >
+            <span>Appearance</span>
+            <span className="inline-flex items-center gap-1.5 text-[var(--brand)]">
+              {isDark ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+              {isDark ? 'Pure Black' : 'Pure White'}
+            </span>
+          </button>
+
+          <div className="grid grid-cols-4 gap-2.5">
+            {PALETTE_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setPalette(opt.id)}
+                className={`touch-press flex flex-col items-center gap-1.5 rounded-2xl border p-2.5 cursor-pointer ${
+                  palette === opt.id
+                    ? 'border-[var(--brand)] bg-[var(--brand-50)]'
+                    : 'border-[var(--line)] bg-[var(--surface-subtle)]/40'
+                }`}
+              >
+                <span
+                  className="h-6 w-6 rounded-full border border-white/25"
+                  style={{ backgroundColor: opt.swatch }}
+                />
+                <span className="text-[11px] font-semibold text-[var(--ink)]">{opt.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </GlassSheet>
+    </div>
   );
 }
-
-export default App;
