@@ -1,0 +1,2095 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "meta": {
+    "title": "Video & AI Generation Platform — Complete Frontend Input/Output Reference",
+    "generated_from": "Direct source verification of worker/index.ts, worker/core/*, and worker/adapters/*",
+    "api_version": "2026-12-25",
+    "base_urls": {
+      "production": "https://video.boooqd.com",
+      "workers_dev": "https://e.pasamaraooo49.workers.dev"
+    },
+    "recommended_prefix": "/v1",
+    "money_and_credits": {
+      "internal_unit": "integer_credits (Postgres bigint, never decimals)",
+      "credits_per_bdt": 1000,
+      "display_rule": "Show customers 1 credit = 1 BDT by dividing internal integer credits by 1000.",
+      "safe_rounding": {
+        "balances_and_refunds": "Math.floor(rawCredits / 1000 * 100) / 100 (never overstate spendable balance)",
+        "costs_and_estimates": "Math.ceil(rawCredits / 1000 * 100) / 100 (never understate charge)"
+      },
+      "server_supplied_bdt_fields": [
+        "GET /v1/wallet -> data.balance_bdt (server rounds to 2 decimals)",
+        "GET /v1/me -> data.wallet.balance_bdt (server rounds to 2 decimals)",
+        "POST /v1/jobs/estimate -> data.estimated_bdt",
+        "POST /v1/generations/estimate -> data.estimated_bdt",
+        "GET /v1/models?live=true -> data[].live_pricing[].estimated_bdt",
+        "GET /v1/catalog/all -> image/audio pricing.min_bdt, max_bdt; text input_bdt_per_million, output_bdt_per_million"
+      ],
+      "raw_credit_only_endpoints": [
+        "POST /v1/jobs -> cost (integer credits, omitted when ENABLE_MULTI_MODEL_RPC is false)",
+        "GET /v1/jobs -> data[].cost, data[].refunded_credits",
+        "GET /v1/jobs/:id -> cost",
+        "GET /v1/ledger -> data[].delta, data[].balance_after",
+        "GET /v1/orders -> data[].credit (plus data[].amount_bdt in integer BDT)",
+        "POST /v1/generations -> data.cost, data.refunded_credits, data.net_cost",
+        "GET /v1/generations -> data[].cost, data[].refunded_credits",
+        "GET /v1/generations/:id -> data.cost, data.refunded_credits"
+      ],
+      "never_expose_to_users": "Wholesale provider USD rates, margins, CREDITS_PER_USD (valid server range 120000..500000), or provider API keys."
+    },
+    "cors": {
+      "allow_origin": "Configured env.SITE_URL (single exact origin)",
+      "allow_methods": ["GET", "POST", "DELETE", "HEAD", "OPTIONS"],
+      "allow_headers": [
+        "Authorization",
+        "X-API-Key",
+        "Content-Type",
+        "Range",
+        "Idempotency-Key",
+        "X-Deploy-Key",
+        "X-Request-Id"
+      ],
+      "expose_headers": [
+        "Content-Length",
+        "Content-Range",
+        "Accept-Ranges",
+        "X-Request-Id",
+        "X-API-Version"
+      ]
+    },
+    "standard_v1_response_headers": {
+      "X-Request-Id": "Echoes client X-Request-Id matching /^[A-Za-z0-9._:-]{1,64}$/ or generated UUID",
+      "X-API-Version": "2026-12-25",
+      "X-Content-Type-Options": "nosniff"
+    },
+    "idempotency_key_rule": {
+      "regex": "^[A-Za-z0-9_-]{8,64}$",
+      "accepted_via": "Header `Idempotency-Key` (preferred) or body field `key` (POST /v1/jobs and POST /v1/generations)",
+      "required_for": [
+        "POST /v1/jobs",
+        "POST /v1/generations (paid image, audio, text; NOT required for free text models)"
+      ],
+      "reuse_behavior": {
+        "same_key_same_params": "Returns existing job/generation ID without double-charging",
+        "same_key_different_params": "HTTP 400 error code `key_reused` without charging"
+      }
+    },
+    "observed_live_state_snapshot": {
+      "checked_url": "https://video.boooqd.com/v1/health",
+      "checked_at": "2026-12-26",
+      "features": {
+        "multi_model_enabled": false,
+        "all_models_enabled": false,
+        "usage_reconciliation_enabled": false,
+        "fail_order_rpc_enabled": false,
+        "beatapi_extras_enabled": false,
+        "webhook_timestamp_required": false,
+        "dynamic_generations_enabled": true,
+        "new_generations_paused": false,
+        "api_keys_enabled": true
+      },
+      "min_topup_bdt": 50,
+      "credits_per_usd_status": "NOT_SET_YET (live_pricing cost_credits and estimated_bdt return null until Cloudflare plain_text env CREDITS_PER_USD is set in 120000..500000)"
+    }
+  },
+  "auth": {
+    "methods": {
+      "jwt": {
+        "header": "Authorization: Bearer <supabase_access_token>",
+        "effective_scopes": ["generate", "read", "billing"],
+        "notes": "Obtained via Supabase Auth in the frontend. Required exclusively for API key management (/v1/keys*)."
+      },
+      "api_key": {
+        "headers": [
+          "X-API-Key: vk_live_<40_base62_chars>",
+          "Authorization: Bearer vk_live_<40_base62_chars>"
+        ],
+        "format_regex": "^vk_live_[A-Za-z0-9]{32,64}$",
+        "max_active_per_user": 10,
+        "requires_env": "ENABLE_API_KEYS=true",
+        "scopes": ["generate", "read", "billing"],
+        "forbidden_on": ["POST /v1/keys", "GET /v1/keys", "DELETE /v1/keys/:id"]
+      }
+    },
+    "scope_mapping": {
+      "read": [
+        "GET /v1/me",
+        "GET /v1/wallet",
+        "GET /v1/ledger",
+        "GET /v1/orders",
+        "GET /v1/jobs",
+        "GET /v1/jobs/:id",
+        "GET|HEAD /v1/videos/:id",
+        "GET /v1/generations",
+        "GET /v1/generations/:id",
+        "GET /v1/assets/:id"
+      ],
+      "generate": [
+        "POST /v1/uploads",
+        "POST /v1/jobs",
+        "POST /v1/jobs/:id/cancel",
+        "POST /v1/generations",
+        "POST /v1/generations/:id/cancel",
+        "POST /v1/ai/text"
+      ],
+      "billing": [
+        "POST /v1/topup"
+      ],
+      "jwt_only": [
+        "POST /v1/keys",
+        "GET /v1/keys",
+        "DELETE /v1/keys/:id"
+      ],
+      "public_no_auth": [
+        "GET /v1/health",
+        "GET /v1/openapi.json",
+        "GET /v1/docs",
+        "GET /v1/showcase",
+        "GET /v1/models",
+        "GET /v1/models/:id",
+        "GET /v1/catalog",
+        "GET /v1/catalog/all",
+        "GET /v1/catalog/:category/:modelId",
+        "POST /v1/jobs/estimate (optional auth to resolve draft_task_id duration)",
+        "POST /v1/generations/estimate (optional auth to validate R2 key ownership)"
+      ]
+    }
+  },
+  "error_envelopes": {
+    "critical_frontend_rule": "The backend has TWO error JSON shapes depending on the route handler. Always use a helper parser that checks both!",
+    "nested_v1_shape": {
+      "used_by": [
+        "/v1/me",
+        "/v1/wallet",
+        "/v1/ledger",
+        "/v1/orders",
+        "/v1/showcase",
+        "/v1/models/:id",
+        "/v1/jobs/estimate",
+        "/v1/jobs (GET list)",
+        "/v1/catalog/all",
+        "/v1/catalog/:category/:modelId",
+        "/v1/generations*",
+        "/v1/assets/:id",
+        "/v1/keys*",
+        "unknown /v1/* 404 and unhandled /v1/* 500"
+      ],
+      "example": {
+        "error": {
+          "code": "no_balance",
+          "message": "Insufficient wallet balance for this request.",
+          "request_id": "550e8400-e29b-41d4-a716-446655440000"
+        }
+      }
+    },
+    "flat_shared_shape": {
+      "used_by": [
+        "POST /v1/jobs",
+        "GET /v1/jobs/:id",
+        "POST /v1/jobs/:id/cancel",
+        "GET|HEAD /v1/videos/:id",
+        "POST /v1/uploads",
+        "POST /v1/topup",
+        "GET /v1/models",
+        "GET /v1/catalog",
+        "POST /v1/ai/text"
+      ],
+      "example": {
+        "error": "no_balance",
+        "message": "Optional human-readable explanation (not always present)"
+      }
+    },
+    "recommended_ts_parser": "const code = typeof body?.error === 'string' ? body.error : body?.error?.code ?? 'unknown'; const message = typeof body?.error === 'object' ? body.error?.message : body?.message ?? code;"
+  },
+  "response_envelope_differences": {
+    "wrapped_in_data": [
+      "GET /v1/models -> { data: [...] }",
+      "GET /v1/models/:id -> { data: {...} }",
+      "GET /v1/catalog/all -> { counts, dynamic_generations_enabled, credits_per_bdt, data: { video, image, audio, text, workflows } } (or { counts, data: [...] } when ?category= is passed)",
+      "GET /v1/catalog/:category/:modelId -> { data: {...} }",
+      "GET /v1/me -> { data: {...} }",
+      "GET /v1/wallet -> { data: {...} }",
+      "GET /v1/ledger -> { data: [...], meta: {...} }",
+      "GET /v1/orders -> { data: [...], meta: {...} }",
+      "GET /v1/jobs -> { data: [...], meta: {...} }",
+      "GET /v1/showcase -> { data: [...], meta: {...} }",
+      "POST /v1/jobs/estimate -> { data: {...} }",
+      "POST /v1/generations/estimate -> { data: {...} }",
+      "POST /v1/generations -> { data: {...} }",
+      "GET /v1/generations -> { data: [...], meta: {...} }",
+      "GET /v1/generations/:id -> { data: {...} }",
+      "POST /v1/keys -> { data: {...}, notice: '...' }",
+      "GET /v1/keys -> { data: [...] }"
+    ],
+    "flat_top_level_object": [
+      "GET /v1/health -> { ok, service, api_version, model_count, families, features, min_topup_bdt, providers_configured }",
+      "POST /v1/topup -> { url }",
+      "POST /v1/uploads -> { key, url, mime, kind, size }",
+      "POST /v1/jobs -> { id, model, provider, cost? }",
+      "GET /v1/jobs/:id -> { id, status, video_key, cost, review, model?, provider?, draft_task_id?, last_frame_key? }",
+      "POST /v1/jobs/:id/cancel -> { ok, id, status, error_code, usage }",
+      "POST /v1/generations/:id/cancel -> { ok, id, status }",
+      "DELETE /v1/keys/:id -> { ok, id, revoked_at }"
+    ]
+  },
+  "enums": {
+    "job_statuses": ["queued", "sending", "running", "done", "failed"],
+    "generation_statuses": ["queued", "sending", "running", "done", "failed"],
+    "generation_categories": ["image", "audio", "text"],
+    "catalog_categories": ["video", "image", "audio", "text", "workflows"],
+    "ledger_reasons": [
+      "topup",
+      "job",
+      "refund",
+      "admin",
+      "usage_refund",
+      "generation",
+      "generation_refund",
+      "generation_usage_refund"
+    ],
+    "order_statuses": ["pending", "paid", "failed"],
+    "api_key_scopes": ["generate", "read", "billing"],
+    "mfs_types": ["BKASH", "NAGAD", "ROCKET"],
+    "free_text_models": [
+      "glm-5.3-flash-free",
+      "deepseek-v4.1-flash-free",
+      "hy4.1-flash-free",
+      "kimi-k3.2-flash-free"
+    ],
+    "supported_upload_formats": {
+      "image": {
+        "extensions": ["jpg", "png", "webp"],
+        "mimes": ["image/jpeg", "image/png", "image/webp"],
+        "max_bytes": 10485760,
+        "max_mb": 10
+      },
+      "video": {
+        "extensions": ["mp4", "mov", "webm"],
+        "mimes": ["video/mp4", "video/quicktime", "video/webm"],
+        "max_bytes": 26214400,
+        "max_mb": 25
+      },
+      "audio": {
+        "extensions": ["mp3", "wav", "ogg", "m4a"],
+        "mimes": ["audio/mpeg", "audio/wav", "audio/ogg", "audio/mp4"],
+        "max_bytes": 15728640,
+        "max_mb": 15
+      },
+      "rate_limits": {
+        "per_minute": 20,
+        "per_hour": 100,
+        "bytes_per_hour": 262144000,
+        "bytes_per_hour_mb": 250
+      }
+    }
+  },
+  "endpoints": [
+    {
+      "id": "health",
+      "group": "discovery",
+      "method": "GET",
+      "path": "/v1/health",
+      "legacy_alias": "/health",
+      "auth": "none",
+      "response_envelope": "flat",
+      "responses": {
+        "200": {
+          "ok": true,
+          "service": "video-generation-api",
+          "api_version": "2026-12-25",
+          "model_count": 34,
+          "families": [
+            "gemini-omni",
+            "grok",
+            "kling",
+            "magi",
+            "minimax",
+            "muse",
+            "pixverse",
+            "seedance",
+            "veo",
+            "wan"
+          ],
+          "features": {
+            "multi_model_enabled": true,
+            "all_models_enabled": true,
+            "usage_reconciliation_enabled": true,
+            "fail_order_rpc_enabled": true,
+            "beatapi_extras_enabled": false,
+            "webhook_timestamp_required": false,
+            "dynamic_generations_enabled": true,
+            "new_generations_paused": false,
+            "api_keys_enabled": true
+          },
+          "min_topup_bdt": 50,
+          "providers_configured": {
+            "beatapi": true,
+            "piapi": true
+          }
+        }
+      },
+      "frontend_notes": "Call on app boot to dynamically toggle UI features (all_models_enabled, dynamic_generations_enabled, new_generations_paused, api_keys_enabled) and min_topup_bdt validation."
+    },
+    {
+      "id": "showcase",
+      "group": "discovery",
+      "method": "GET",
+      "path": "/v1/showcase",
+      "auth": "none",
+      "query_params": {
+        "limit": "integer 1..50 (default 20)",
+        "offset": "integer 0..100000 (default 0)"
+      },
+      "cache_control": "public, max-age=60",
+      "responses": {
+        "200": {
+          "data": [
+            {
+              "id": "550e8400-e29b-41d4-a716-446655440001",
+              "title": "Sample Product Reel",
+              "video_url": "https://video.boooqd.com/...",
+              "created_at": "2026-12-25T10:00:00Z"
+            }
+          ],
+          "meta": {
+            "limit": 20,
+            "offset": 0,
+            "count": 1,
+            "has_more": false
+          }
+        }
+      }
+    },
+    {
+      "id": "list_models",
+      "group": "discovery",
+      "method": "GET",
+      "path": "/v1/models",
+      "legacy_alias": "/models",
+      "auth": "none",
+      "query_params": {
+        "live": "optional 'true' to attach availability, availability_checked_at, contract_version, live_pricing (retail credits + estimated_bdt)"
+      },
+      "error_envelope": "flat",
+      "responses": {
+        "200": {
+          "data": [
+            {
+              "id": "kling-v4.5-preview",
+              "family": "kling",
+              "name": "Kling 4.5 Preview",
+              "enabled": true,
+              "providers": ["beatapi", "piapi"],
+              "default_provider": "beatapi",
+              "input_modes": ["text", "image", "frames", "draft_final"],
+              "requires_topup": true,
+              "pricing_note": "BeatAPI: $0.049/s (480p draft), $0.1576/s (1080p). PiAPI: $0.0333/s (480p std).",
+              "capabilities": { "draft_final": true },
+              "availability": "available",
+              "availability_checked_at": 1798313027,
+              "contract_version": 1,
+              "live_pricing": [
+                {
+                  "id": "kling-v4.5-preview-480p",
+                  "spec": "8 sec · 480p",
+                  "cost_credits": 78400,
+                  "estimated_bdt": 78.4
+                },
+                {
+                  "id": "kling-v4.5-preview-1080p",
+                  "spec": "8 sec · 1080p",
+                  "cost_credits": 252160,
+                  "estimated_bdt": 252.16
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "frontend_notes": "If CREDITS_PER_USD is not set on Worker, cost_credits and estimated_bdt will be null."
+    },
+    {
+      "id": "get_model",
+      "group": "discovery",
+      "method": "GET",
+      "path": "/v1/models/:modelId",
+      "auth": "none",
+      "query_params": {
+        "live": "optional 'true'"
+      },
+      "error_envelope": "nested_v1",
+      "responses": {
+        "200": {
+          "data": {
+            "id": "kling-v4.5-preview",
+            "family": "kling",
+            "name": "Kling 4.5 Preview",
+            "enabled": true,
+            "providers": ["beatapi", "piapi"],
+            "default_provider": "beatapi",
+            "input_modes": ["text", "image", "frames", "draft_final"],
+            "requires_topup": true,
+            "pricing_note": "BeatAPI: $0.049/s (480p draft), $0.1576/s (1080p). PiAPI: $0.0333/s (480p std).",
+            "capabilities": { "draft_final": true }
+          }
+        },
+        "404": {
+          "error": {
+            "code": "not_found",
+            "message": "Model \"unknown\" was not found.",
+            "request_id": "uuid"
+          }
+        }
+      }
+    },
+    {
+      "id": "unified_catalog",
+      "group": "discovery",
+      "method": "GET",
+      "path": "/v1/catalog/all",
+      "auth": "none",
+      "query_params": {
+        "category": "optional: video | image | audio | text | workflows",
+        "include_schema": "optional 'true' to attach JSON Schema input_schema to image/audio items"
+      },
+      "cache_control": "public, max-age=120",
+      "error_envelope": "nested_v1",
+      "responses": {
+        "200_full": {
+          "counts": {
+            "video": 34,
+            "image": 35,
+            "audio": 8,
+            "text": 63,
+            "workflows": 3,
+            "total_models": 140
+          },
+          "dynamic_generations_enabled": true,
+          "credits_per_bdt": 1000,
+          "data": {
+            "video": [
+              {
+                "id": "kling-v4.5-preview",
+                "category": "video",
+                "family": "kling",
+                "name": "Kling 4.5 Preview",
+                "enabled": true,
+                "providers": ["beatapi", "piapi"],
+                "input_modes": ["text", "image", "frames", "draft_final"],
+                "requires_topup": true,
+                "pricing_note": "..."
+              }
+            ],
+            "image": [
+              {
+                "id": "<image_model_id>",
+                "category": "image",
+                "enabled": true,
+                "availability": "available",
+                "requires_topup": true,
+                "price_key": "<price_key>",
+                "pricing": {
+                  "min_credits": 2000,
+                  "max_credits": 16000,
+                  "min_bdt": 2,
+                  "max_bdt": 16,
+                  "spec_count": 3
+                }
+              }
+            ],
+            "audio": [
+              {
+                "id": "<audio_model_id>",
+                "category": "audio",
+                "enabled": true,
+                "availability": "available",
+                "requires_topup": true,
+                "price_key": "<price_key>",
+                "pricing": {
+                  "min_credits": 10000,
+                  "max_credits": 10000,
+                  "min_bdt": 10,
+                  "max_bdt": 10,
+                  "spec_count": 1
+                }
+              }
+            ],
+            "text": [
+              {
+                "id": "glm-5.3-flash-free",
+                "category": "text",
+                "family": "glm",
+                "is_free": true,
+                "enabled": true,
+                "context_length": 128000,
+                "max_output_tokens": 8192,
+                "input_credits_per_million": 0,
+                "output_credits_per_million": 0,
+                "input_bdt_per_million": 0,
+                "output_bdt_per_million": 0,
+                "capabilities": [],
+                "modalities": null,
+                "description": "..."
+              }
+            ],
+            "workflows": [
+              { "id": "ecommerce-video", "name": "...", "description": "..." }
+            ]
+          }
+        },
+        "200_filtered": {
+          "counts": { "video": 34, "image": 35, "audio": 8, "text": 63, "workflows": 3, "total_models": 140 },
+          "data": []
+        }
+      },
+      "frontend_notes": "When ?category= is passed, response.data is an Array; without ?category=, response.data is an Object keyed by video/image/audio/text/workflows."
+    },
+    {
+      "id": "catalog_model_detail",
+      "group": "discovery",
+      "method": "GET",
+      "path": "/v1/catalog/:category/:modelId",
+      "auth": "none",
+      "path_params": {
+        "category": "video | image | audio | text"
+      },
+      "cache_control": "public, max-age=120",
+      "error_envelope": "nested_v1",
+      "responses": {
+        "200_image_or_audio": {
+          "data": {
+            "id": "<model_id>",
+            "category": "image",
+            "enabled": true,
+            "availability": "available",
+            "availability_checked_at": "1798313027",
+            "requires_topup": true,
+            "price_key": "<price_key>",
+            "input_schema": {
+              "type": "object",
+              "required": ["prompt"],
+              "properties": {
+                "prompt": { "type": "string" }
+              }
+            },
+            "pricing_specs": [
+              {
+                "id": "<spec_id>",
+                "spec": "1024x1024",
+                "cost_credits": 8000,
+                "estimated_bdt": 8
+              }
+            ]
+          }
+        },
+        "200_text": {
+          "data": {
+            "id": "<text_model_id>",
+            "category": "text",
+            "is_free": false,
+            "enabled": true,
+            "context_length": 128000,
+            "max_output_tokens": 8192,
+            "input_credits_per_million": 100000,
+            "output_credits_per_million": 400000,
+            "input_bdt_per_million": 100,
+            "output_bdt_per_million": 400
+          }
+        }
+      },
+      "frontend_notes": "Use input_schema returned here to auto-render dynamic forms for all 35 image and 8 audio models with zero hardcoded fields."
+    },
+    {
+      "id": "get_me",
+      "group": "account_billing",
+      "method": "GET",
+      "path": "/v1/me",
+      "auth": "jwt_or_api_key",
+      "required_scope": "read",
+      "cache_control": "private, no-store",
+      "error_envelope": "nested_v1",
+      "responses": {
+        "200": {
+          "data": {
+            "user_id": "550e8400-e29b-41d4-a716-446655440000",
+            "wallet": {
+              "balance": 500000,
+              "currency": "credits",
+              "credits_per_bdt": 1000,
+              "balance_bdt": 500
+            },
+            "api_version": "2026-12-25"
+          }
+        },
+        "401": {
+          "error": {
+            "code": "login",
+            "message": "Authentication required. Please sign in and try again.",
+            "request_id": "uuid"
+          }
+        }
+      }
+    },
+    {
+      "id": "get_wallet",
+      "group": "account_billing",
+      "method": "GET",
+      "path": "/v1/wallet",
+      "auth": "jwt_or_api_key",
+      "required_scope": "read",
+      "cache_control": "private, no-store",
+      "error_envelope": "nested_v1",
+      "responses": {
+        "200": {
+          "data": {
+            "user_id": "550e8400-e29b-41d4-a716-446655440000",
+            "balance": 500000,
+            "currency": "credits",
+            "credits_per_bdt": 1000,
+            "balance_bdt": 500
+          }
+        }
+      }
+    },
+    {
+      "id": "list_ledger",
+      "group": "account_billing",
+      "method": "GET",
+      "path": "/v1/ledger",
+      "auth": "jwt_or_api_key",
+      "required_scope": "read",
+      "cache_control": "private, no-store",
+      "query_params": {
+        "limit": "integer 1..100 (default 20)",
+        "offset": "integer 0..100000 (default 0)",
+        "reason": "optional enum: topup | job | refund | admin | usage_refund | generation | generation_refund | generation_usage_refund"
+      },
+      "error_envelope": "nested_v1",
+      "responses": {
+        "200": {
+          "data": [
+            {
+              "id": 1042,
+              "delta": -157600,
+              "balance_after": 342400,
+              "reason": "job",
+              "ref": "550e8400-e29b-41d4-a716-446655440099",
+              "created_at": "2026-12-26T10:12:00Z"
+            },
+            {
+              "id": 1041,
+              "delta": 500000,
+              "balance_after": 500000,
+              "reason": "topup",
+              "ref": "550e8400-e29b-41d4-a716-446655440010",
+              "created_at": "2026-12-26T09:50:00Z"
+            }
+          ],
+          "meta": {
+            "limit": 20,
+            "offset": 0,
+            "count": 2,
+            "has_more": false
+          }
+        }
+      },
+      "frontend_notes": "delta is negative for debits and positive for topups/refunds. Divide delta & balance_after by 1000 for ৳/credit display."
+    },
+    {
+      "id": "list_orders",
+      "group": "account_billing",
+      "method": "GET",
+      "path": "/v1/orders",
+      "auth": "jwt_or_api_key",
+      "required_scope": "read",
+      "cache_control": "private, no-store",
+      "query_params": {
+        "limit": "integer 1..100 (default 20)",
+        "offset": "integer 0..100000 (default 0)",
+        "status": "optional enum: pending | paid | failed"
+      },
+      "error_envelope": "nested_v1",
+      "responses": {
+        "200": {
+          "data": [
+            {
+              "id": "550e8400-e29b-41d4-a716-446655440010",
+              "amount_bdt": 500,
+              "credit": 500000,
+              "status": "paid",
+              "trx_id": "BL12345678",
+              "failure_reason": null,
+              "created_at": "2026-12-26T09:49:00Z"
+            }
+          ],
+          "meta": {
+            "limit": 20,
+            "offset": 0,
+            "count": 1,
+            "has_more": false
+          }
+        }
+      }
+    },
+    {
+      "id": "create_topup",
+      "group": "account_billing",
+      "method": "POST",
+      "path": "/v1/topup",
+      "legacy_alias": "/topup",
+      "auth": "jwt_or_api_key",
+      "required_scope": "billing",
+      "error_envelope": "flat",
+      "request_body": {
+        "amount": "integer BDT between env.MIN_TOPUP_BDT (default 50) and 50000"
+      },
+      "request_example": {
+        "amount": 500
+      },
+      "responses": {
+        "200": {
+          "url": "https://vtapi.byzo.cc/checkout/..."
+        },
+        "400": {
+          "error": "amount",
+          "message": "Please enter a whole amount between 50 and 50000 BDT."
+        },
+        "429": {
+          "error": "rate_limited",
+          "message": "Too many top-up attempts. Please wait a moment and try again."
+        },
+        "500": {
+          "error": "payments_unconfigured",
+          "message": "Top-up payments are temporarily unavailable. Please try again later."
+        },
+        "502": {
+          "error": "checkout",
+          "message": "Unable to start checkout right now. Please try again shortly."
+        }
+      },
+      "frontend_notes": "Redirect browser to response.url (HTTPS). Checkout success_url redirects user back to `${SITE_URL}/wallet`. Balance updates asynchronously via /webhook/verifytaka; poll GET /v1/wallet and GET /v1/orders on /wallet load."
+    },
+    {
+      "id": "upload_media",
+      "group": "uploads",
+      "method": "POST",
+      "path": "/v1/uploads",
+      "legacy_alias": "/uploads",
+      "auth": "jwt_or_api_key",
+      "required_scope": "generate",
+      "error_envelope": "flat",
+      "request_modes": {
+        "multipart": "Content-Type: multipart/form-data with field name `file`",
+        "raw_binary": "Raw file bytes in body (image/jpeg, image/png, image/webp, video/mp4, video/quicktime, video/webm, audio/mpeg, audio/wav, audio/ogg, audio/mp4)"
+      },
+      "validation": "Server detects media type strictly by magic bytes, NOT Content-Type header or filename.",
+      "responses": {
+        "200": {
+          "key": "inputs/550e8400-e29b-41d4-a716-446655440000/11111111-2222-3333-4444-555555555555.png",
+          "url": "https://video.boooqd.com/inputs/550e8400-e29b-41d4-a716-446655440000/11111111-2222-3333-4444-555555555555.png?exp=1798400000&sig=<64_hex_hmac>",
+          "mime": "image/png",
+          "kind": "image",
+          "size": 482910
+        },
+        "400_cases": [
+          { "error": "missing_file" },
+          { "error": "empty_file" },
+          { "error": "unsupported_media_type" }
+        ],
+        "413_cases": [
+          { "error": "image_too_large" },
+          { "error": "media_too_large" }
+        ],
+        "429": {
+          "error": "rate_limited",
+          "message": "Upload quota exceeded (max 20/min, 100/hr, 250 MB/hr)."
+        }
+      },
+      "frontend_notes": "Pass the returned `key` (NOT the signed url) into `images`, `start_image_key`, `end_image_key`, `reference_images`, `reference_videos`, `reference_audios`, or image/audio generation inputs. Only the owning userId can reference a key. Signed preview `url` is valid for 24 hours."
+    },
+    {
+      "id": "estimate_video_job",
+      "group": "video_jobs",
+      "method": "POST",
+      "path": "/v1/jobs/estimate",
+      "auth": "optional (required only to resolve real duration for draft_task_id)",
+      "error_envelope": "nested_v1",
+      "request_example": {
+        "model": "kling-v4.5-preview",
+        "prompt": "A slow cinematic drone shot over Cox's Bazar beach at golden hour",
+        "duration": 5,
+        "resolution": "1080p",
+        "aspect_ratio": "16:9",
+        "generate_audio": true
+      },
+      "responses": {
+        "200": {
+          "data": {
+            "valid": true,
+            "enabled": true,
+            "provider_configured": true,
+            "model": "kling-v4.5-preview",
+            "family": "kling",
+            "provider": "beatapi",
+            "mode": "t2v",
+            "seconds": 5,
+            "resolution": "1080p",
+            "aspect_ratio": "16:9",
+            "generate_audio": true,
+            "required_uploads_count": 0,
+            "required_image_keys_count": 0,
+            "cost_credits": 157600,
+            "credits_per_bdt": 1000,
+            "estimated_bdt": 157.6
+          }
+        },
+        "400": {
+          "error": {
+            "code": "input",
+            "message": "duration must be integer 4-45",
+            "request_id": "uuid"
+          }
+        }
+      },
+      "frontend_notes": "Never mutates DB, never debits credits. Call debounced (300-500ms) whenever user edits model/resolution/duration/mode. For draft_task_id, includes `note` if unauthenticated or draft not found."
+    },
+    {
+      "id": "create_video_job",
+      "group": "video_jobs",
+      "method": "POST",
+      "path": "/v1/jobs",
+      "legacy_alias": "/jobs",
+      "auth": "jwt_or_api_key",
+      "required_scope": "generate",
+      "required_headers": {
+        "Idempotency-Key": "string matching /^[A-Za-z0-9_-]{8,64}$/ (or body.key)",
+        "Content-Type": "application/json"
+      },
+      "error_envelope": "flat",
+      "request_examples": {
+        "text_to_video_kling_1080p": {
+          "model": "kling-v4.5-preview",
+          "prompt": "A slow cinematic shot of rain falling on Dhaka streets at night, neon reflections",
+          "duration": 5,
+          "resolution": "1080p",
+          "aspect_ratio": "16:9",
+          "generate_audio": true
+        },
+        "piapi_cheap_lane_480p": {
+          "model": "kling-v4.5-preview",
+          "provider": "piapi",
+          "prompt": "Minimalist product spin on matte white pedestal",
+          "duration": 5,
+          "resolution": "480p",
+          "aspect_ratio": "16:9"
+        },
+        "image_or_frames_to_video": {
+          "model": "kling-v4.5-preview",
+          "prompt": "Camera smoothly pushes in as the cup emits warm steam",
+          "duration": 5,
+          "resolution": "1080p",
+          "aspect_ratio": "16:9",
+          "images": [
+            "inputs/<uid>/<start-uuid>.png",
+            "inputs/<uid>/<end-uuid>.png"
+          ]
+        },
+        "step1_draft_480p": {
+          "model": "kling-v4.5-preview",
+          "prompt": "Handheld tracking shot through a bustling spice market",
+          "duration": 5,
+          "resolution": "480p",
+          "aspect_ratio": "16:9",
+          "draft": true
+        },
+        "step2_draft_to_final_1080p": {
+          "model": "kling-v4.5-preview",
+          "draft_task_id": "task_0123456789abcdef0123456789abcdef",
+          "resolution": "1080p"
+        },
+        "kling_v3_multi_shots": {
+          "model": "kling-v3",
+          "prompt": "Fashion lookbook transition sequence",
+          "duration": 8,
+          "resolution": "pro",
+          "aspect_ratio": "9:16",
+          "images": ["inputs/<uid>/<uuid>.png"],
+          "multi_shots": true,
+          "multi_prompt": [
+            { "prompt": "Wide establishing shot", "duration": 4 },
+            { "prompt": "Close-up fabric detail", "duration": 4 }
+          ]
+        },
+        "veo_31_fixed_8s": {
+          "model": "veo-3.1",
+          "prompt": "Aerial sunrise over tea gardens in Sylhet",
+          "resolution": "1080p",
+          "quality": "lite",
+          "aspect_ratio": "16:9"
+        }
+      },
+      "responses": {
+        "200": {
+          "id": "550e8400-e29b-41d4-a716-446655440099",
+          "model": "kling-v4.5-preview",
+          "provider": "beatapi",
+          "cost": 157600
+        },
+        "400_codes": [
+          "input",
+          "unsupported_model",
+          "invalid_draft",
+          "invalid_image_key",
+          "image_not_found",
+          "no_balance",
+          "key_reused",
+          "invalid_cost"
+        ],
+        "403": {
+          "error": "model_disabled",
+          "message": "The model \"...\" is currently unavailable. Please choose another model or try again later."
+        },
+        "429": {
+          "error": "rate_limited",
+          "message": "Too many requests. Please wait a moment and try again."
+        },
+        "500_codes": ["provider_config", "pricing_config"]
+      },
+      "frontend_notes": "Returns HTTP 200 (NOT 202) and flat JSON (NO `data` wrapper). `cost` is only present when ENABLE_MULTI_MODEL_RPC=true. Also note `seconds` is accepted as an alias for `duration` on models with duration; legacy `start_image_key`/`end_image_key` are accepted as aliases for `images[0]`/`images[1]`."
+    },
+    {
+      "id": "list_video_jobs",
+      "group": "video_jobs",
+      "method": "GET",
+      "path": "/v1/jobs",
+      "auth": "jwt_or_api_key",
+      "required_scope": "read",
+      "cache_control": "private, no-store",
+      "query_params": {
+        "limit": "integer 1..100 (default 20)",
+        "offset": "integer 0..100000 (default 0)",
+        "status": "optional enum: queued | sending | running | done | failed",
+        "model": "optional valid video model ID"
+      },
+      "error_envelope": "nested_v1",
+      "responses": {
+        "200": {
+          "data": [
+            {
+              "id": "550e8400-e29b-41d4-a716-446655440099",
+              "model": "kling-v4.5-preview",
+              "provider": "beatapi",
+              "mode": "t2v",
+              "status": "done",
+              "seconds": 5,
+              "resolution": "1080p",
+              "aspect_ratio": "16:9",
+              "cost": 157600,
+              "actual_billable_seconds": 5,
+              "refunded_credits": 0,
+              "video_key": "550e8400-e29b-41d4-a716-446655440000/550e8400-e29b-41d4-a716-446655440099.mp4",
+              "review": false,
+              "created_at": "2026-12-26T10:12:00Z",
+              "status_at": "2026-12-26T10:14:30Z"
+            }
+          ],
+          "meta": {
+            "limit": 20,
+            "offset": 0,
+            "count": 1,
+            "has_more": false
+          }
+        }
+      },
+      "frontend_notes": "To display net price paid: `cost - (refunded_credits || 0)`. Divide by 1000 for ৳/credit display. To stream the video, fetch `/v1/videos/${job.id}` with Authorization/X-API-Key (do NOT point raw <video src> directly without auth token handling!)."
+    },
+    {
+      "id": "get_video_job",
+      "group": "video_jobs",
+      "method": "GET",
+      "path": "/v1/jobs/:id",
+      "legacy_alias": "/jobs/:id",
+      "auth": "jwt_or_api_key",
+      "required_scope": "read",
+      "error_envelope": "flat",
+      "responses": {
+        "200_running": {
+          "id": "550e8400-e29b-41d4-a716-446655440099",
+          "status": "running",
+          "video_key": null,
+          "cost": 157600,
+          "review": false,
+          "model": "kling-v4.5-preview",
+          "provider": "beatapi",
+          "draft_task_id": null
+        },
+        "200_done_draft": {
+          "id": "550e8400-e29b-41d4-a716-446655440099",
+          "status": "done",
+          "video_key": "<uid>/<job_id>.mp4",
+          "cost": 49000,
+          "review": false,
+          "model": "kling-v4.5-preview",
+          "provider": "beatapi",
+          "draft_task_id": "task_0123456789abcdef0123456789abcdef"
+        },
+        "200_done_with_last_frame": {
+          "id": "550e8400-e29b-41d4-a716-446655440099",
+          "status": "done",
+          "video_key": "<uid>/<job_id>.mp4",
+          "cost": 195400,
+          "review": false,
+          "model": "seedance-2.5",
+          "provider": "beatapi",
+          "draft_task_id": null,
+          "last_frame_key": "inputs/<uid>/<job_id>.jpg"
+        },
+        "400": { "error": "invalid_id" },
+        "404": { "error": "not_found" }
+      },
+      "frontend_notes": "Poll every 5-8 seconds while status is `queued`, `sending`, or `running`. Stop immediately on `done` or `failed`. If `review: true` while not terminal, show a subtle 'Taking longer than expected / under review' notice. `draft_task_id` is only populated for completed draft jobs (valid 7 days for draft->final)."
+    },
+    {
+      "id": "cancel_video_job",
+      "group": "video_jobs",
+      "method": "POST",
+      "path": "/v1/jobs/:id/cancel",
+      "legacy_alias": "/jobs/:id/cancel",
+      "auth": "jwt_or_api_key",
+      "required_scope": "generate",
+      "error_envelope": "flat",
+      "responses": {
+        "200": {
+          "ok": true,
+          "id": "550e8400-e29b-41d4-a716-446655440099",
+          "status": "failed",
+          "error_code": "task_cancelled",
+          "usage": {
+            "credits_reserved": null,
+            "credits_charged": null,
+            "credits_settled": null,
+            "credits_refunded": null,
+            "billable_duration_seconds": null
+          }
+        },
+        "400_piapi": {
+          "error": "cancel_unsupported",
+          "message": "Cancellation is not supported for this generation job."
+        },
+        "409": {
+          "error": "task_not_queued",
+          "message": "This job has already completed and cannot be cancelled."
+        },
+        "404": { "error": "not_found" }
+      },
+      "frontend_notes": "Only show Cancel button for BeatAPI jobs in `queued` or `running` state; PiAPI jobs cannot be cancelled. Successful cancel automatically refunds credits in DB."
+    },
+    {
+      "id": "stream_video",
+      "group": "video_jobs",
+      "method": "GET|HEAD",
+      "path": "/v1/videos/:id",
+      "legacy_alias": "/videos/:id",
+      "auth": "jwt_or_api_key",
+      "required_scope": "read",
+      "request_headers": {
+        "Range": "optional single byte range, e.g. `bytes=0-1048575`"
+      },
+      "response_headers": {
+        "Content-Type": "video/mp4 or video/quicktime (.mov)",
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "private, no-store",
+        "Content-Length": "integer bytes",
+        "Content-Range": "bytes start-end/total (on HTTP 206)"
+      },
+      "responses": {
+        "200": "Binary video stream",
+        "206": "Partial binary video stream (Range request)",
+        "404": { "error": "not_ready" },
+        "416": "Invalid byte range (Content-Range: bytes */total)"
+      },
+      "frontend_notes": "Endpoint requires Authorization header (JWT or API key), so browser <video src='...'> cannot send headers directly. Use `fetch('/v1/videos/' + id, { headers: { Authorization } })` -> `res.blob()` -> `URL.createObjectURL(blob)` (or proxy via your own same-origin session route)."
+    },
+    {
+      "id": "estimate_generation",
+      "group": "dynamic_generations",
+      "method": "POST",
+      "path": "/v1/generations/estimate",
+      "auth": "optional",
+      "error_envelope": "nested_v1",
+      "request_examples": {
+        "image": {
+          "category": "image",
+          "model": "<image_model_id_from_catalog>",
+          "prompt": "Minimalist perfume bottle on black volcanic stone, studio rim light"
+        },
+        "audio": {
+          "category": "audio",
+          "model": "<audio_model_id_from_catalog>",
+          "prompt": "Calm lo-fi acoustic guitar loop"
+        },
+        "text": {
+          "category": "text",
+          "model": "glm-5.3-flash-free",
+          "messages": [
+            { "role": "user", "content": "Write 3 short hook lines for a coffee brand ad." }
+          ],
+          "max_tokens": 512
+        }
+      },
+      "responses": {
+        "200_image_or_audio": {
+          "data": {
+            "valid": true,
+            "enabled": true,
+            "category": "image",
+            "model": "<image_model_id>",
+            "is_free": false,
+            "availability": "available",
+            "requires_topup": true,
+            "pricing_basis": "matched_spec",
+            "matched_spec_id": "<spec_id>",
+            "cost_credits": 8000,
+            "credits_per_bdt": 1000,
+            "estimated_bdt": 8,
+            "required_uploads_count": 0
+          }
+        },
+        "200_text": {
+          "data": {
+            "valid": true,
+            "enabled": true,
+            "category": "text",
+            "model": "glm-5.3-flash-free",
+            "is_free": true,
+            "availability": "available",
+            "requires_topup": false,
+            "pricing_basis": "free",
+            "matched_spec_id": null,
+            "cost_credits": 0,
+            "credits_per_bdt": 1000,
+            "estimated_bdt": 0,
+            "input_tokens_estimate": 24,
+            "max_output_tokens_reserved": 512
+          }
+        }
+      },
+      "frontend_notes": "If category='video' is sent here, backend delegates straight to POST /v1/jobs/estimate."
+    },
+    {
+      "id": "create_generation",
+      "group": "dynamic_generations",
+      "method": "POST",
+      "path": "/v1/generations",
+      "auth": "jwt_or_api_key",
+      "required_scope": "generate",
+      "required_headers": {
+        "Idempotency-Key": "Required for paid image/audio/text (`/^[A-Za-z0-9_-]{8,64}$/`)",
+        "Content-Type": "application/json"
+      },
+      "error_envelope": "nested_v1",
+      "responses": {
+        "200_free_text_sync": {
+          "data": {
+            "category": "text",
+            "model": "glm-5.3-flash-free",
+            "status": "done",
+            "is_free": true,
+            "cost": 0,
+            "output": { "choices": [{ "message": { "role": "assistant", "content": "..." } }] }
+          }
+        },
+        "200_paid_text_sync": {
+          "data": {
+            "id": "550e8400-e29b-41d4-a716-446655440200",
+            "category": "text",
+            "model": "<paid_text_model_id>",
+            "provider": "beatapi",
+            "status": "done",
+            "cost": 12000,
+            "refunded_credits": 9500,
+            "net_cost": 2500,
+            "input_tokens": 120,
+            "output_tokens": 340,
+            "output": {
+              "choices": [{ "message": { "role": "assistant", "content": "..." } }],
+              "usage": { "prompt_tokens": 120, "completion_tokens": 340 }
+            }
+          }
+        },
+        "202_image_or_audio_async": {
+          "data": {
+            "id": "550e8400-e29b-41d4-a716-446655440300",
+            "category": "image",
+            "model": "<image_model_id>",
+            "provider": "beatapi",
+            "status": "running",
+            "cost": 8000
+          }
+        },
+        "400_codes": ["input", "unsupported_model", "invalid_image_key", "image_not_found", "no_balance", "key_reused", "invalid_cost", "generation_failed", "generation_rejected"],
+        "403": { "error": { "code": "generations_disabled", "message": "...", "request_id": "uuid" } },
+        "429_codes": ["rate_limited", "daily_cap"],
+        "503": { "error": { "code": "generations_paused", "message": "...", "request_id": "uuid" } }
+      },
+      "frontend_notes": "Paid text reserves max_tokens cost upfront, runs synchronously, and immediately returns `refunded_credits` + `net_cost`. Streaming (`stream: true`) is rejected. Image/Audio return HTTP 202 and must be polled via GET /v1/generations/:id."
+    },
+    {
+      "id": "list_generations",
+      "group": "dynamic_generations",
+      "method": "GET",
+      "path": "/v1/generations",
+      "auth": "jwt_or_api_key",
+      "required_scope": "read",
+      "cache_control": "private, no-store",
+      "query_params": {
+        "limit": "integer 1..100 (default 20)",
+        "offset": "integer 0..100000 (default 0)",
+        "category": "optional enum: image | audio | text",
+        "status": "optional enum: queued | sending | running | done | failed"
+      },
+      "error_envelope": "nested_v1",
+      "responses": {
+        "200": {
+          "data": [
+            {
+              "id": "550e8400-e29b-41d4-a716-446655440300",
+              "category": "image",
+              "model": "<image_model_id>",
+              "provider": "beatapi",
+              "status": "done",
+              "cost": 8000,
+              "refunded_credits": 0,
+              "input_tokens": null,
+              "output_tokens": null,
+              "output": { "media": [{ "type": "image", "url": "https://..." }] },
+              "has_asset": true,
+              "asset_url": "/v1/assets/550e8400-e29b-41d4-a716-446655440300",
+              "review": false,
+              "created_at": "2026-12-26T10:15:00Z",
+              "status_at": "2026-12-26T10:15:20Z"
+            }
+          ],
+          "meta": { "limit": 20, "offset": 0, "count": 1, "has_more": false }
+        }
+      }
+    },
+    {
+      "id": "get_generation",
+      "group": "dynamic_generations",
+      "method": "GET",
+      "path": "/v1/generations/:id",
+      "auth": "jwt_or_api_key",
+      "required_scope": "read",
+      "cache_control": "private, no-store",
+      "error_envelope": "nested_v1",
+      "responses": {
+        "200": {
+          "data": {
+            "id": "550e8400-e29b-41d4-a716-446655440300",
+            "category": "image",
+            "model": "<image_model_id>",
+            "provider": "beatapi",
+            "status": "done",
+            "cost": 8000,
+            "refunded_credits": 0,
+            "input_tokens": null,
+            "output_tokens": null,
+            "output": { "media": [{ "type": "image", "url": "https://..." }] },
+            "has_asset": true,
+            "asset_url": "/v1/assets/550e8400-e29b-41d4-a716-446655440300",
+            "review": false,
+            "created_at": "2026-12-26T10:15:00Z",
+            "status_at": "2026-12-26T10:15:20Z"
+          }
+        }
+      },
+      "frontend_notes": "Backend performs instant upstream status refresh (8s cooldown) on running jobs when polled, so image/audio completions appear fast without waiting for cron. Recommended poll interval: 3-5s."
+    },
+    {
+      "id": "cancel_generation",
+      "group": "dynamic_generations",
+      "method": "POST",
+      "path": "/v1/generations/:id/cancel",
+      "auth": "jwt_or_api_key",
+      "required_scope": "generate",
+      "error_envelope": "nested_v1",
+      "responses": {
+        "200": {
+          "ok": true,
+          "id": "550e8400-e29b-41d4-a716-446655440300",
+          "status": "failed"
+        },
+        "409": {
+          "error": {
+            "code": "task_not_queued",
+            "message": "This generation is not queued for cancellation yet.",
+            "request_id": "uuid"
+          }
+        }
+      }
+    },
+    {
+      "id": "get_asset",
+      "group": "dynamic_generations",
+      "method": "GET",
+      "path": "/v1/assets/:id",
+      "auth": "jwt_or_api_key",
+      "required_scope": "read",
+      "cache_control": "private, no-store",
+      "responses": {
+        "200": "Binary image/audio/video stream with X-Content-Type-Options: nosniff and Content-Security-Policy: default-src 'none'; sandbox",
+        "404": { "error": { "code": "not_ready", "message": "Asset is not ready yet.", "request_id": "uuid" } }
+      },
+      "frontend_notes": "Requires Authorization header — fetch as Blob and render with URL.createObjectURL(blob), just like /v1/videos/:id."
+    },
+    {
+      "id": "free_text_legacy",
+      "group": "free_text_legacy",
+      "method": "POST",
+      "path": "/v1/ai/text",
+      "legacy_alias": "/ai/text",
+      "auth": "jwt_or_api_key",
+      "required_scope": "generate",
+      "error_envelope": "flat",
+      "request_body": {
+        "model": "Must be one of FREE_TEXT_MODELS: glm-5.3-flash-free | deepseek-v4.1-flash-free | hy4.1-flash-free | kimi-k3.2-flash-free",
+        "messages": "non-empty OpenAI-style messages array",
+        "temperature": "optional 0..2",
+        "top_p": "optional (0..1]",
+        "max_tokens": "optional integer 1..4096"
+      },
+      "responses": {
+        "200": "Raw OpenAI-compatible chat completion JSON from upstream",
+        "403": { "error": "model_disabled", "message": "Only free text models (...) are available for standard accounts." }
+      }
+    },
+    {
+      "id": "create_api_key",
+      "group": "api_keys",
+      "method": "POST",
+      "path": "/v1/keys",
+      "auth": "jwt",
+      "cache_control": "private, no-store",
+      "error_envelope": "nested_v1",
+      "request_body": {
+        "name": "string 1..64 chars",
+        "scopes": "optional non-empty array of 'generate' | 'read' | 'billing' (default ['generate','read'])",
+        "expires_in_days": "optional integer 1..365 or null"
+      },
+      "request_example": {
+        "name": "My Studio Integration",
+        "scopes": ["generate", "read"],
+        "expires_in_days": 90
+      },
+      "responses": {
+        "201": {
+          "data": {
+            "id": "550e8400-e29b-41d4-a716-446655440500",
+            "name": "My Studio Integration",
+            "key": "vk_live_<40_base62_chars_shown_once>",
+            "key_prefix": "vk_live_Ab12Cd34",
+            "scopes": ["generate", "read"],
+            "expires_at": "2027-03-26T10:00:00Z",
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          "notice": "Store this API key securely now. For your security, it will not be shown again."
+        },
+        "400": { "error": { "code": "key_limit", "message": "You can have at most 10 active API keys. Please revoke an unused key first.", "request_id": "uuid" } },
+        "401": { "error": { "code": "login", "message": "Please sign in with your account session to create an API key.", "request_id": "uuid" } }
+      },
+      "frontend_notes": "Display `data.key` in a copy-once modal and warn user it cannot be retrieved again. Rejects vk_live_* auth (must use Supabase JWT)."
+    },
+    {
+      "id": "list_api_keys",
+      "group": "api_keys",
+      "method": "GET",
+      "path": "/v1/keys",
+      "auth": "jwt",
+      "cache_control": "private, no-store",
+      "error_envelope": "nested_v1",
+      "responses": {
+        "200": {
+          "data": [
+            {
+              "id": "550e8400-e29b-41d4-a716-446655440500",
+              "name": "My Studio Integration",
+              "key_prefix": "vk_live_Ab12Cd34",
+              "scopes": ["generate", "read"],
+              "active": true,
+              "last_used_at": "2026-12-26T10:05:00Z",
+              "revoked_at": null,
+              "expires_at": "2027-03-26T10:00:00Z",
+              "created_at": "2026-12-26T10:00:00Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "revoke_api_key",
+      "group": "api_keys",
+      "method": "DELETE",
+      "path": "/v1/keys/:id",
+      "auth": "jwt",
+      "cache_control": "private, no-store",
+      "error_envelope": "nested_v1",
+      "responses": {
+        "200": {
+          "ok": true,
+          "id": "550e8400-e29b-41d4-a716-446655440500",
+          "revoked_at": "2026-12-26T10:20:00Z"
+        },
+        "404": { "error": { "code": "not_found", "message": "API key not found or already revoked.", "request_id": "uuid" } }
+      }
+    }
+  ],
+  "excluded_backend_only_routes": [
+    "POST /webhook/verifytaka (VerifyTaka server webhook; HMAC X-VerifyTaka-Signature)",
+    "POST /webhook/beatapi (BeatAPI server webhook; HMAC x-beatapi-signature)",
+    "GET /catalog?pricing=true (raw wholesale USD; requires DEPLOY_ADMIN_KEY)",
+    "POST /uploads?target=beatapi (admin only; requires DEPLOY_ADMIN_KEY)",
+    "/admin/beatapi/* (admin only; requires DEPLOY_ADMIN_KEY)",
+    "/ai/moderations, /ai/decisions, /ai/images/tasks, /ai/audios/tasks, /ai/workflows/*, /ai/effects/tasks, /ai/realtime/sessions* (admin only / 403 billing_required for standard users — use /v1/generations for billed image/audio/text)"
+  ],
+  "video_models_matrix": [
+    {
+      "id": "kling-v4.5-preview",
+      "family": "kling",
+      "providers": ["beatapi", "piapi"],
+      "resolutions": ["480p", "1080p"],
+      "default_resolution": "1080p",
+      "duration_min": 4,
+      "duration_max": 45,
+      "duration_min_note": "3 when provider='piapi' and resolution='480p'",
+      "aspect_ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
+      "default_aspect_ratio": "16:9",
+      "max_images": 2,
+      "audio_rule": "optional_boolean (default true on BeatAPI; omitted on PiAPI)",
+      "special_rules": [
+        "BeatAPI 480p requires draft: true (or send provider: 'piapi' for non-draft 480p)",
+        "draft_task_id mode ONLY allows resolution: '1080p' beside it (no prompt/duration/images/aspect_ratio/generate_audio)"
+      ]
+    },
+    {
+      "id": "kling-v4",
+      "family": "kling",
+      "providers": ["beatapi"],
+      "resolutions": ["720p", "1080p"],
+      "default_resolution": "720p",
+      "duration_min": 3,
+      "duration_max": 30,
+      "aspect_ratios": ["16:9", "9:16", "1:1", "21:9"],
+      "default_aspect_ratio": "16:9",
+      "max_images": 10,
+      "max_ref_images": 10,
+      "max_ref_videos": 5,
+      "max_ref_audios": 3,
+      "max_elements": 7,
+      "audio_rule": "rejects generate_audio/sound/negative_prompt/seed; supports keep_original_sound (only with reference_videos)",
+      "special_rules": [
+        "images max min(10, duration+1)",
+        "images cannot be combined with reference_* or elements",
+        "aspect_ratio cannot be sent when images are provided"
+      ]
+    },
+    {
+      "id": "kling-v4-flash",
+      "family": "kling",
+      "providers": ["beatapi"],
+      "resolutions": ["720p"],
+      "default_resolution": "720p",
+      "duration_min": 3,
+      "duration_max": 20,
+      "aspect_ratios": ["16:9", "9:16", "1:1", "21:9"],
+      "default_aspect_ratio": "16:9",
+      "max_images": 1,
+      "max_ref_images": 10,
+      "max_ref_videos": 5,
+      "max_ref_audios": 0,
+      "audio_rule": "native_on",
+      "special_rules": [
+        "aspect_ratio cannot be sent when images are provided",
+        "no reference_audios or elements"
+      ]
+    },
+    {
+      "id": "kling-v3",
+      "family": "kling",
+      "providers": ["beatapi"],
+      "resolutions": ["std", "pro"],
+      "resolution_aliases": { "720p": "std", "1080p": "pro" },
+      "default_resolution": "pro",
+      "duration_min": 3,
+      "duration_max": 15,
+      "aspect_ratios": ["16:9", "9:16", "1:1"],
+      "default_aspect_ratio": "16:9",
+      "max_images": 2,
+      "max_elements": 3,
+      "audio_rule": "sound boolean (generate_audio accepted as alias)",
+      "special_rules": [
+        "multi_shots=true requires exactly 1 image + multi_prompt (1-5 shots, sum of shot durations === duration, each shot 1-12s)",
+        "without elements, prompt must not contain @ mentions"
+      ]
+    },
+    {
+      "id": "veo-3.1",
+      "family": "veo",
+      "providers": ["beatapi"],
+      "resolutions": ["720p", "1080p", "4K"],
+      "default_resolution": "720p",
+      "duration_fixed_seconds": 8,
+      "aspect_ratios": ["16:9", "9:16", "auto"],
+      "default_aspect_ratio": "16:9",
+      "max_images": 2,
+      "max_ref_images": 3,
+      "extra_params": { "quality": ["fast", "lite"], "enable_translation": "boolean", "watermark": "string" },
+      "audio_rule": "always_on",
+      "special_rules": [
+        "Do NOT send duration/seconds (always 8s)",
+        "quality='quality' is retired; only 'fast' (default) or 'lite'",
+        "aspect_ratio='auto' rejected with reference_images"
+      ]
+    },
+    {
+      "id": "gemini-omni-1.2-flash",
+      "family": "gemini-omni",
+      "providers": ["beatapi"],
+      "resolutions": ["720p", "1080p", "4K"],
+      "duration_min": 3,
+      "duration_max": 15,
+      "aspect_ratios": ["16:9", "9:16"],
+      "max_images": 2,
+      "max_ref_images": 10,
+      "max_ref_videos": 3,
+      "max_ref_audios": 0,
+      "audio_rule": "always_on (rejects generate_audio and reference_audios)",
+      "special_rules": ["reference_videos requires at least 1 reference_images"]
+    },
+    {
+      "id": "gemini-omni-1.1-flash",
+      "family": "gemini-omni",
+      "providers": ["beatapi"],
+      "resolutions": ["720p", "1080p", "4K"],
+      "duration_min": 3,
+      "duration_max": 10,
+      "aspect_ratios": ["16:9", "9:16"],
+      "max_images": 2,
+      "max_ref_images": 10,
+      "max_ref_videos": 3,
+      "max_ref_audios": 0,
+      "audio_rule": "always_on (rejects generate_audio and reference_audios)",
+      "special_rules": ["reference_videos requires at least 1 reference_images"]
+    },
+    {
+      "id": "minimax-h3",
+      "family": "minimax",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "768p", "1080p", "2K"],
+      "default_resolution": "768p",
+      "duration_min": 4,
+      "duration_max": 30,
+      "duration_max_2k": 15,
+      "aspect_ratios": ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
+      "max_images": 2,
+      "max_ref_images": 9,
+      "max_ref_videos": 3,
+      "max_ref_audios": 3,
+      "audio_rule": "native_stereo_always_on",
+      "special_rules": ["16-30s = 2x rate", "adaptive not allowed in pure text mode", "reference_audios requires ref image or video"]
+    },
+    {
+      "id": "minimax-h3-fast",
+      "family": "minimax",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "768p", "1080p", "2K"],
+      "default_resolution": "768p",
+      "duration_min": 4,
+      "duration_max": 30,
+      "duration_max_2k": 15,
+      "aspect_ratios": ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
+      "max_images": 2,
+      "max_ref_images": 9,
+      "max_ref_videos": 3,
+      "max_ref_audios": 3,
+      "audio_rule": "native_stereo_always_on",
+      "special_rules": ["2x minimax-h3 priority lane", "16-30s = 2x rate"]
+    },
+    {
+      "id": "minimax-h3-normal",
+      "family": "minimax",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "768p", "1080p"],
+      "default_resolution": "768p",
+      "duration_min": 5,
+      "duration_max": 15,
+      "aspect_ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
+      "default_aspect_ratio": "16:9",
+      "max_images": 2,
+      "max_ref_images": 4,
+      "max_ref_videos": 1,
+      "max_ref_audios": 0,
+      "extra_params": { "seed": "integer 0..4294967295" },
+      "audio_rule": "native_stereo_always_on"
+    },
+    {
+      "id": "minimax-h3-max",
+      "family": "minimax",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "768p", "1080p"],
+      "default_resolution": "768p",
+      "duration_min": 5,
+      "duration_max": 15,
+      "aspect_ratios": [],
+      "max_images": 2,
+      "max_ref_images": 0,
+      "max_ref_videos": 0,
+      "max_ref_audios": 0,
+      "extra_params": { "seed": "integer 0..4294967295" },
+      "audio_rule": "native_stereo_always_on",
+      "special_rules": ["Does NOT accept aspect_ratio"]
+    },
+    {
+      "id": "minimax-h3-max-turbo",
+      "family": "minimax",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "768p", "1080p"],
+      "default_resolution": "768p",
+      "duration_min": 5,
+      "duration_max": 15,
+      "aspect_ratios": [],
+      "max_images": 2,
+      "max_ref_images": 0,
+      "max_ref_videos": 0,
+      "max_ref_audios": 0,
+      "extra_params": { "seed": "integer 0..4294967295" },
+      "audio_rule": "native_stereo_always_on",
+      "special_rules": ["Does NOT accept aspect_ratio"]
+    },
+    {
+      "id": "wan-3.0",
+      "family": "wan",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "720p", "1080p"],
+      "default_resolution": "720p",
+      "duration_min": 2,
+      "duration_max": 30,
+      "aspect_ratios": ["16:9", "9:16", "1:1", "4:3", "3:4"],
+      "default_aspect_ratio": "16:9",
+      "max_images": 10,
+      "max_ref_images": 0,
+      "max_ref_videos": 5,
+      "max_ref_audios": 5,
+      "special_rules": ["Rejects reference_images; use images for frames"]
+    },
+    {
+      "id": "wan-3.0-prime",
+      "family": "wan",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "720p", "1080p"],
+      "default_resolution": "720p",
+      "duration_min": 4,
+      "duration_max": 30,
+      "aspect_ratios": ["16:9", "9:16", "1:1", "4:3", "3:4"],
+      "default_aspect_ratio": "16:9",
+      "max_images": 10,
+      "max_ref_images": 0,
+      "max_ref_videos": 5,
+      "max_ref_audios": 5,
+      "special_rules": ["Rejects reference_images; use images for frames"]
+    },
+    {
+      "id": "happywan",
+      "family": "wan",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "720p", "1080p"],
+      "default_resolution": "720p",
+      "duration_min": 4,
+      "duration_max": 45,
+      "aspect_ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "adaptive"],
+      "max_images": 2,
+      "max_ref_images": 50,
+      "max_ref_videos": 10,
+      "max_ref_audios": 10,
+      "extra_params": { "task_type": ["auto", "reference", "edit", "extend"], "seed": "integer 0..2147483647" },
+      "prompt_max_length": 20000,
+      "special_rules": ["task_type='edit' omits duration (or -1) and requires reference_videos; adaptive aspect_ratio requires reference_videos"]
+    },
+    {
+      "id": "happywan-prime",
+      "family": "wan",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "720p", "1080p"],
+      "default_resolution": "720p",
+      "duration_min": 4,
+      "duration_max": 45,
+      "aspect_ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "adaptive"],
+      "max_images": 2,
+      "max_ref_images": 50,
+      "max_ref_videos": 10,
+      "max_ref_audios": 10,
+      "extra_params": { "task_type": ["auto", "reference", "edit", "extend"], "seed": "integer 0..2147483647" },
+      "prompt_max_length": 20000
+    },
+    {
+      "id": "happywan-beta",
+      "family": "wan",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "720p", "1080p"],
+      "default_resolution": "720p",
+      "duration_min": 4,
+      "duration_max": 45,
+      "aspect_ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
+      "default_aspect_ratio": "16:9",
+      "max_images": 0,
+      "max_ref_images": 50,
+      "max_ref_videos": 10,
+      "max_ref_audios": 10,
+      "audio_rule": "always_on (generate_audio=false rejected)",
+      "special_rules": ["Fixed per-video pricing (any duration)", "480p + reference_videos requires duration 5-45s and forbids 21:9"]
+    },
+    {
+      "id": "grok-imagine-video-1.5",
+      "family": "grok",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "720p", "1080p"],
+      "default_resolution": "480p",
+      "duration_min": 1,
+      "duration_max": 15,
+      "default_duration": 8,
+      "aspect_ratios": ["1:1", "16:9", "9:16", "3:2", "2:3", "auto"],
+      "default_aspect_ratio": "16:9",
+      "max_images": 1,
+      "max_ref_images": 7,
+      "max_ref_images_1080p": 1,
+      "max_ref_videos": 0,
+      "max_ref_audios": 0,
+      "prompt_max_length": 4096,
+      "audio_rule": "native_always_on",
+      "special_rules": ["aspect_ratio not allowed with single image"]
+    },
+    {
+      "id": "pixverse-v7",
+      "family": "pixverse",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "720p", "1080p", "2K"],
+      "default_resolution": "720p",
+      "duration_min": 4,
+      "duration_max": 60,
+      "aspect_ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3"],
+      "default_aspect_ratio": "16:9",
+      "max_images": 0,
+      "max_ref_images": 30,
+      "max_ref_videos": 5,
+      "max_ref_audios": 5,
+      "audio_rule": "always_on (generate_audio=false rejected)",
+      "special_rules": ["References ONLY — requires at least 1 reference_images or reference_videos"]
+    },
+    {
+      "id": "magi-2",
+      "family": "magi",
+      "providers": ["beatapi"],
+      "resolutions": ["1080p"],
+      "default_resolution": "1080p",
+      "duration_min": 4,
+      "duration_max": 30,
+      "aspect_ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
+      "default_aspect_ratio": "16:9",
+      "max_images": 2,
+      "max_ref_images": 10,
+      "max_ref_videos": 5,
+      "max_ref_audios": 5,
+      "extra_params": { "seed": "integer 0..2147483647" },
+      "audio_rule": "optional_boolean (default true)",
+      "special_rules": ["aspect_ratio not accepted with images"]
+    },
+    {
+      "id": "muse-video-2",
+      "family": "muse",
+      "providers": ["beatapi"],
+      "resolutions": ["720p"],
+      "default_resolution": "720p",
+      "duration_min": 4,
+      "duration_max": 30,
+      "default_duration": 10,
+      "aspect_ratios": ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
+      "default_aspect_ratio": "16:9",
+      "max_images": 0,
+      "max_ref_images": 20,
+      "max_ref_videos": 5,
+      "max_ref_audios": 5,
+      "max_refs_combined": 20,
+      "extra_params": {
+        "task_type": ["auto", "reference", "edit", "extend"],
+        "audio_prompt": "string 1..2000 (requires generate_audio!=false)",
+        "scenes": "1..10 items [{ prompt, duration: 4..30 }], sum <= 300s (mutually exclusive with keyframes)",
+        "keyframes": "1..20 items [{ timestamp: 0..duration, prompt }]"
+      },
+      "audio_rule": "optional_boolean (default true)",
+      "special_rules": ["Cheapest BeatAPI video model ($0.01/s wholesale)", "No first/last frames; use reference_images"]
+    },
+    {
+      "id": "seedance-2.6",
+      "family": "seedance",
+      "providers": ["beatapi"],
+      "resolutions": ["720p", "1080p", "4K"],
+      "duration_min": 4,
+      "duration_max": 30,
+      "aspect_ratios": ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
+      "default_aspect_ratio": "adaptive",
+      "max_images": 2,
+      "max_ref_images": 30,
+      "max_ref_videos": 10,
+      "max_ref_audios": 10,
+      "extra_params": { "task_type": ["auto", "reference", "edit", "extend"], "seed": "integer" },
+      "audio_rule": "optional_boolean (default true)"
+    },
+    {
+      "id": "seedance-2.6-flash",
+      "family": "seedance",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "720p", "1080p"],
+      "duration_min": 4,
+      "duration_max": 30,
+      "aspect_ratios": ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
+      "default_aspect_ratio": "adaptive",
+      "max_images": 2,
+      "max_ref_images": 10,
+      "max_ref_videos": 5,
+      "max_ref_audios": 5,
+      "extra_params": { "task_type": ["auto", "reference", "edit", "extend"], "seed": "integer" },
+      "audio_rule": "optional_boolean (default true)",
+      "special_rules": ["reference_audios requires ref image or video"]
+    },
+    {
+      "id": "seedance-2.5",
+      "family": "seedance",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "720p", "1080p", "4K"],
+      "duration_min": 4,
+      "duration_max": 30,
+      "aspect_ratios": ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
+      "default_aspect_ratio": "adaptive",
+      "max_images": 2,
+      "max_ref_images": 30,
+      "max_ref_videos": 10,
+      "max_ref_audios": 10,
+      "extra_params": {
+        "draft": "boolean (480p only)",
+        "draft_task_id": "string ^task_[0-9A-Za-z]{32}$ (final 1080p or 4K)",
+        "output_format": ["mp4", "mov"],
+        "return_last_frame": "boolean",
+        "task_type": ["auto", "reference", "edit", "extend"],
+        "seed": "integer"
+      },
+      "audio_rule": "optional_boolean (default true)"
+    },
+    {
+      "id": "seedance-2.5-flash",
+      "family": "seedance",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "720p"],
+      "duration_min": 4,
+      "duration_max": 30,
+      "aspect_ratios": ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
+      "default_aspect_ratio": "adaptive",
+      "max_images": 2,
+      "max_ref_images": 10,
+      "max_ref_videos": 5,
+      "max_ref_audios": 5,
+      "extra_params": { "output_format": ["mp4", "mov"], "return_last_frame": "boolean", "seed": "integer" },
+      "audio_rule": "optional_boolean (default true)",
+      "special_rules": ["reference_audios requires ref image or video"]
+    },
+    {
+      "id": "seedance-2",
+      "family": "seedance",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "720p", "1080p", "4K"],
+      "duration_min": 4,
+      "duration_max": 15,
+      "aspect_ratios": ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
+      "default_aspect_ratio": "adaptive",
+      "max_images": 2,
+      "max_ref_images": 9,
+      "max_ref_videos": 3,
+      "max_ref_audios": 3,
+      "extra_params": { "return_last_frame": "boolean", "seed": "integer" },
+      "audio_rule": "optional_boolean (default true)",
+      "special_rules": ["1080p forbidden with reference_images", "reference_audios requires ref image or video"]
+    },
+    {
+      "id": "seedance-2-fast",
+      "family": "seedance",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "720p"],
+      "duration_min": 4,
+      "duration_max": 15,
+      "aspect_ratios": ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
+      "default_aspect_ratio": "adaptive",
+      "max_images": 2,
+      "max_ref_images": 9,
+      "max_ref_videos": 3,
+      "max_ref_audios": 3,
+      "extra_params": { "return_last_frame": "boolean", "seed": "integer" },
+      "audio_rule": "optional_boolean (default true)",
+      "special_rules": ["reference_audios requires ref image or video"]
+    },
+    {
+      "id": "seedance-2-mini",
+      "family": "seedance",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "720p"],
+      "duration_min": 4,
+      "duration_max": 15,
+      "aspect_ratios": ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
+      "default_aspect_ratio": "adaptive",
+      "max_images": 2,
+      "max_ref_images": 9,
+      "max_ref_videos": 3,
+      "max_ref_audios": 3,
+      "extra_params": { "return_last_frame": "boolean", "seed": "integer" },
+      "audio_rule": "none (rejects generate_audio field)",
+      "special_rules": ["reference_audios requires ref image or video"]
+    },
+    {
+      "id": "seedance-2.6-beta",
+      "family": "seedance",
+      "providers": ["beatapi"],
+      "resolutions": ["720p", "1080p", "4K"],
+      "duration_min": 4,
+      "duration_max": 30,
+      "aspect_ratios": ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
+      "default_aspect_ratio": "16:9",
+      "max_images": 0,
+      "max_ref_images": 30,
+      "max_ref_videos": 10,
+      "max_ref_audios": 10,
+      "audio_rule": "always_on (generate_audio=false rejected)",
+      "special_rules": ["Fixed per-video pricing"]
+    },
+    {
+      "id": "seedance-2.6-flash-beta",
+      "family": "seedance",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "720p", "1080p"],
+      "duration_min": 4,
+      "duration_max": 30,
+      "aspect_ratios": ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
+      "default_aspect_ratio": "16:9",
+      "max_images": 0,
+      "max_ref_images": 10,
+      "max_ref_videos": 5,
+      "max_ref_audios": 5,
+      "audio_rule": "always_on (generate_audio=false rejected)",
+      "special_rules": ["Fixed per-video pricing"]
+    },
+    {
+      "id": "seedance-2.5-beta",
+      "family": "seedance",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "720p", "1080p", "4K"],
+      "duration_min": 4,
+      "duration_max": 30,
+      "aspect_ratios": ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
+      "default_aspect_ratio": "16:9",
+      "max_images": 0,
+      "max_ref_images": 30,
+      "max_ref_videos": 10,
+      "max_ref_audios": 10,
+      "audio_rule": "always_on (generate_audio=false rejected)",
+      "special_rules": ["Fixed per-video pricing"]
+    },
+    {
+      "id": "seedance-2.5-flash-beta",
+      "family": "seedance",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "720p"],
+      "duration_min": 4,
+      "duration_max": 30,
+      "aspect_ratios": ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
+      "default_aspect_ratio": "16:9",
+      "max_images": 0,
+      "max_ref_images": 10,
+      "max_ref_videos": 5,
+      "max_ref_audios": 5,
+      "audio_rule": "always_on (generate_audio=false rejected)",
+      "special_rules": ["Fixed per-video pricing"]
+    },
+    {
+      "id": "seedance-2-beta",
+      "family": "seedance",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "720p", "1080p", "4K"],
+      "duration_min": 4,
+      "duration_max": 15,
+      "aspect_ratios": ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
+      "default_aspect_ratio": "16:9",
+      "max_images": 0,
+      "max_ref_images": 9,
+      "max_ref_videos": 0,
+      "max_ref_audios": 3,
+      "audio_rule": "always_on (generate_audio=false rejected)",
+      "special_rules": ["Fixed per-video pricing", "NO reference_videos"]
+    },
+    {
+      "id": "seedance-2-fast-beta",
+      "family": "seedance",
+      "providers": ["beatapi"],
+      "resolutions": ["480p", "720p"],
+      "duration_min": 4,
+      "duration_max": 15,
+      "aspect_ratios": ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
+      "default_aspect_ratio": "16:9",
+      "max_images": 0,
+      "max_ref_images": 9,
+      "max_ref_videos": 3,
+      "max_ref_audios": 3,
+      "audio_rule": "always_on (generate_audio=false rejected)",
+      "special_rules": ["Fixed per-video pricing"]
+    }
+  ],
+  "frontend_flows": {
+    "app_boot": [
+      "1. GET /v1/health -> read features.*, min_topup_bdt, model_count",
+      "2. GET /v1/models?live=true -> populate video models + live_pricing",
+      "3. (Optional) GET /v1/catalog/all -> populate image/audio/text tabs",
+      "4. After Supabase Auth login -> GET /v1/me -> get user_id & wallet balance_bdt"
+    ],
+    "topup_and_balance": [
+      "1. Validate integer BDT in [min_topup_bdt, 50000]",
+      "2. POST /v1/topup with { amount } and Authorization header",
+      "3. Navigate window.location.href = response.url",
+      "4. On return to /wallet, poll GET /v1/wallet and GET /v1/orders until order status === 'paid'"
+    ],
+    "upload_then_video_generate": [
+      "1. (If media input) POST /v1/uploads (multipart field `file` or raw binary) -> save returned `key`",
+      "2. Debounced POST /v1/jobs/estimate -> display Math.ceil(cost_credits / 1000 * 100) / 100 as ৳/credits",
+      "3. Generate unique Idempotency-Key per submit click (UUID without hyphens or `job_<timestamp>_<rand>`)",
+      "4. POST /v1/jobs with Idempotency-Key header -> receive flat { id, model, provider, cost }",
+      "5. Poll GET /v1/jobs/:id every 5-8s until status in ['done', 'failed']",
+      "6. On status === 'done': fetch GET /v1/videos/:id with Authorization header -> Blob -> URL.createObjectURL(blob) -> render <video controls>",
+      "7. Refresh GET /v1/wallet on create and on terminal state (captures failure/usage refunds)"
+    ],
+    "draft_then_final_kling_or_seedance": [
+      "1. POST /v1/jobs with { model, prompt, duration, resolution: '480p', draft: true }",
+      "2. Poll GET /v1/jobs/:id until status === 'done' -> read `draft_task_id` (valid 7 days)",
+      "3. POST /v1/jobs/estimate with { model, draft_task_id, resolution: '1080p' } (with auth header so backend looks up exact draft duration)",
+      "4. POST /v1/jobs with { model, draft_task_id, resolution: '1080p' } and fresh Idempotency-Key"
+    ],
+    "dynamic_image_audio_text_generate": [
+      "1. GET /v1/catalog/:category/:modelId -> read `input_schema` and `pricing_specs`",
+      "2. Render form fields dynamically from `input_schema` (upload any image/audio/video inputs via POST /v1/uploads and pass `key`)",
+      "3. POST /v1/generations/estimate -> preview cost",
+      "4. POST /v1/generations with Idempotency-Key (required for paid; omitted ok for *-free text)",
+      "5. Text returns HTTP 200 synchronously with `output` + `refunded_credits` + `net_cost`",
+      "6. Image/Audio return HTTP 202 -> poll GET /v1/generations/:id every 3-5s -> fetch `asset_url` (`/v1/assets/:id`) as Blob with Authorization header"
+    ],
+    "api_key_management": [
+      "1. Require active Supabase JWT (do NOT send vk_live_*)",
+      "2. GET /v1/keys -> render list using `key_prefix`, `scopes`, `active`, `last_used_at`",
+      "3. POST /v1/keys -> show `data.key` once with copy button",
+      "4. DELETE /v1/keys/:id -> revoke immediately"
+    ]
+  }
+}
