@@ -1,0 +1,89 @@
+import React, { useRef } from 'react';
+import { X } from 'lucide-react';
+import { useFocusTrap } from '../lib/useFocusTrap';
+
+/**
+ * HeyGen-style slide-up bottom sheet on mobile (<768px) and compact centered modal on desktop.
+ */
+export function BottomSheet({
+  open,
+  title,
+  subtitle,
+  badge,
+  onClose,
+  children,
+  flushBody = false,
+}: {
+  open: boolean;
+  title: string;
+  subtitle?: string;
+  badge?: React.ReactNode;
+  onClose: () => void;
+  children: React.ReactNode;
+  flushBody?: boolean;
+}) {
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(sheetRef, open, onClose);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm md:items-center md:p-6"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={sheetRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="sheet-slide-up flex max-h-[84dvh] w-full flex-col overflow-hidden rounded-t-[24px] border border-white/12 bg-[#141417] text-[var(--ink)] shadow-[0_-18px_60px_rgba(0,0,0,0.85)] outline-none md:max-h-[78dvh] md:max-w-[500px] md:rounded-[20px] md:shadow-[0_28px_80px_rgba(0,0,0,0.9)]"
+      >
+        {/* Mobile drag grabber handle */}
+        <div className="flex justify-center pb-1 pt-2.5 md:hidden" aria-hidden="true">
+          <span className="h-1 w-10 rounded-full bg-white/22" />
+        </div>
+
+        {/* Sheet Header */}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-3 md:px-5 md:py-3.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            {badge && (
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border border-white/12 bg-black/45 text-[var(--accent)]">
+                {badge}
+              </span>
+            )}
+            <div className="min-w-0">
+              <h2 className="truncate text-[15px] font-bold tracking-[-0.015em] text-[var(--ink)]">
+                {title}
+              </h2>
+              {subtitle && (
+                <p className="truncate text-[11.5px] text-[var(--muted)]">{subtitle}</p>
+              )}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-[var(--ink-secondary)] transition-colors hover:bg-white/[0.12] hover:text-[var(--ink)] cursor-pointer"
+          >
+            <X className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+          </button>
+        </div>
+
+        {/* Scrollable Sheet Body */}
+        <div
+          className={`min-h-0 flex-1 overflow-y-auto pb-[max(20px,env(safe-area-inset-bottom))] ${
+            flushBody ? '' : 'px-4 py-4 md:px-5'
+          }`}
+        >
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}

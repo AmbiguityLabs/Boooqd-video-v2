@@ -241,6 +241,18 @@ export function LiquidGlassBottomBar({
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [highlightIdx, setHighlightIdx] = useState<number>(activeIdx);
   const [stretch, setStretch] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const onResize = () => {
+      setKeyboardOpen(window.innerHeight - vv.height > 120);
+    };
+    onResize();
+    vv.addEventListener('resize', onResize);
+    return () => vv.removeEventListener('resize', onResize);
+  }, []);
 
   const dragRef = useRef<{
     pointerId: number;
@@ -516,7 +528,11 @@ export function LiquidGlassBottomBar({
     : 'translate3d(0, 0, 0) scale(1, 1)';
 
   return (
-    <div className="liquid-dock-scrim fixed inset-x-0 bottom-0 z-40 pb-[env(safe-area-inset-bottom)] md:hidden">
+    <div
+      className={`liquid-dock-scrim fixed inset-x-0 bottom-0 z-40 pb-[env(safe-area-inset-bottom)] md:hidden ${
+        keyboardOpen ? 'hidden' : ''
+      }`}
+    >
       <nav
         ref={navRef}
         aria-label="Bottom navigation dock"

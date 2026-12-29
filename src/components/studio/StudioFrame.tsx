@@ -114,7 +114,7 @@ export function StudioFrame({
         )}
 
         {selectedTake && (selectedTake.status === 'queued' || selectedTake.status === 'sending') && (
-          <div className="flex w-full max-w-sm flex-col items-center justify-center gap-3 px-6 text-center">
+          <div className="relative z-10 flex w-full max-w-sm flex-col items-center justify-center gap-3 px-6 text-center">
             <Loader2 className="h-6 w-6 animate-spin text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
             <div className="space-y-1">
               <p className="text-[16px] font-medium text-[var(--ink)]">In queue</p>
@@ -175,7 +175,7 @@ export function StudioFrame({
         )}
 
         {selectedTake && selectedTake.status === 'running' && (
-          <div className="flex w-full max-w-sm flex-col items-center justify-center gap-3 px-6 text-center">
+          <div className="relative z-10 flex w-full max-w-sm flex-col items-center justify-center gap-3 px-6 text-center">
             <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" strokeWidth={1.6} aria-hidden="true" />
             <div className="space-y-1">
               <p className="text-[16px] font-medium text-[var(--ink)]">Creating…</p>
@@ -203,7 +203,7 @@ export function StudioFrame({
         )}
 
         {selectedTake && selectedTake.status === 'failed' && (
-          <div className="flex w-full max-w-sm flex-col items-center justify-center gap-3 px-6 text-center">
+          <div className="relative z-10 flex w-full max-w-sm flex-col items-center justify-center gap-3 px-6 text-center">
             <AlertCircle className="h-6 w-6 text-[var(--danger)]" strokeWidth={1.6} aria-hidden="true" />
             <div className="space-y-1">
               <p className="text-[16px] font-medium text-[var(--ink)]">
@@ -233,7 +233,7 @@ export function StudioFrame({
             key={flyingPrompt.id}
             aria-hidden="true"
             dir="auto"
-            className="video-prompt-fly pointer-events-none absolute inset-x-6 bottom-6 mx-auto max-w-[80%] truncate rounded-[var(--radius-control)] border border-[var(--line-strong)] bg-[var(--overlay-scrim)] px-3.5 py-2 text-center text-[14px] text-[var(--ink)]"
+            className="video-prompt-fly pointer-events-none absolute inset-x-6 bottom-6 z-20 mx-auto max-w-[80%] truncate rounded-[var(--radius-control)] border border-[var(--line-strong)] bg-[var(--overlay-scrim)] px-3.5 py-2 text-center text-[14px] text-[var(--ink)]"
           >
             {flyingPrompt.text}
           </div>

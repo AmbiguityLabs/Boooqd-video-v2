@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   Download,
+  History,
   Image as ImageIcon,
   ImagePlus,
   Loader2,
@@ -14,6 +15,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { BottomSheet } from '../components/BottomSheet';
 import { ModelButton } from '../components/ModelButton';
 import { ModelLogo } from '../components/ModelLogo';
 import { buildImageModelListItems, ModelList } from '../components/ModelList';
@@ -22,6 +24,7 @@ import { ErrorState, Skeleton } from '../components/States';
 import { GenerateButton } from '../components/studio/GenerateButton';
 import { StudioFrame } from '../components/studio/StudioFrame';
 import { TakesStrip } from '../components/studio/TakesStrip';
+import { aspectRatioToCss } from '../lib/aspect';
 import {
   computeGenerateButtonState,
   isActiveStatus,
@@ -256,6 +259,8 @@ interface ImageStudioViewProps {
   onRequireAuth: (note?: string) => void;
   onWalletUpdated: () => void;
   onOpenWallet: () => void;
+  onOpenLibrary?: () => void;
+  onOpenVideo?: () => void;
 }
 
 export function ImageStudioView({
@@ -270,6 +275,8 @@ export function ImageStudioView({
   onRequireAuth,
   onWalletUpdated,
   onOpenWallet,
+  onOpenLibrary,
+  onOpenVideo,
 }: ImageStudioViewProps) {
   const { user, token } = useAuth();
   const userKey = user?.id || user?.email || '';
@@ -1138,23 +1145,106 @@ export function ImageStudioView({
     };
   }, [desktopPopoverOpen]);
 
-  const fanImages = [
-    { src: CREATIVE_MOODS[0].image, alt: CREATIVE_MOODS[0].alt, rot: '-rotate-6 translate-y-2' },
-    { src: CREATIVE_MOODS[1].image, alt: CREATIVE_MOODS[1].alt, rot: '-rotate-2 -translate-y-1' },
-    { src: SCREEN_ART.imageStudio.src, alt: SCREEN_ART.imageStudio.alt, rot: 'rotate-2 -translate-y-1' },
-    { src: CREATIVE_MOODS[2].image, alt: CREATIVE_MOODS[2].alt, rot: 'rotate-6 translate-y-2' },
-  ];
+  const imagePromptStarters = useMemo(
+    () => CREATIVE_MOODS.filter((m) => m.kind === 'image').slice(0, 3),
+    [],
+  );
+  const ratioCss = aspectRatioToCss(activeFrameRatio, '1 / 1');
+  const isVerticalPreview =
+    activeFrameRatio === '9:16' ||
+    activeFrameRatio === '3:4' ||
+    activeFrameRatio === '2:3' ||
+    activeFrameRatio === '4:5';
+  const activeLogoInfo = resolveModelLogo(selectedModel, currentModel ? formatModelName(currentModel.id) : undefined);
 
   return (
     <section
-      className="relative flex min-h-[calc(100dvh-var(--header-h)-58px-env(safe-area-inset-bottom))] w-full flex-col bg-[var(--bg)] pb-[calc(230px+env(safe-area-inset-bottom))] md:min-h-[calc(100dvh-var(--header-h))] md:pb-[160px]"
+      className={`relative flex w-full flex-col overflow-hidden bg-[var(--bg)] md:h-[calc(100dvh-var(--header-h))] ${
+        keyboardOpen
+          ? 'h-[calc(100dvh-var(--header-h))]'
+          : 'h-[calc(100dvh-var(--header-h)-58px-env(safe-area-inset-bottom))]'
+      }`}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <div className="relative z-10 mx-auto flex w-full max-w-[1160px] flex-1 flex-col justify-center gap-4 px-3 pt-4 sm:px-6 md:pt-6">
-        <h1 className="sr-only">Image studio</h1>
+      <h1 className="sr-only">Image studio</h1>
 
+      {/* Top compact HeyGen Studio header bar */}
+      <div className="relative z-20 flex shrink-0 items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--bg)]/95 px-3 py-2 backdrop-blur-md sm:px-5">
+        <div className="inline-flex items-center rounded-[10px] border border-[var(--line)] bg-[var(--surface)] p-0.5">
+          {onOpenVideo && (
+            <button
+              type="button"
+              onClick={onOpenVideo}
+              className="inline-flex h-8 items-center rounded-[8px] px-3 text-[12px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--ink)] cursor-pointer"
+            >
+              Video
+            </button>
+          )}
+          <button
+            type="button"
+            aria-current="page"
+            className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-[var(--surface-elevated)] px-3 text-[12px] font-semibold text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--line-strong)] cursor-default"
+          >
+            <span>Image</span>
+          </button>
+        </div>
+
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+                setDesktopPopoverOpen((v) => !v);
+              } else {
+                setPickerOpen(true);
+              }
+            }}
+            className="hidden h-8 min-w-0 items-center gap-1.5 rounded-[9px] border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[12px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--line-strong)] sm:inline-flex cursor-pointer"
+          >
+            <ModelLogo
+              modelId={selectedModel}
+              modelName={currentModel ? formatModelName(currentModel.id) : undefined}
+              kind="image"
+              size={14}
+            />
+            <span className="max-w-[140px] truncate">
+              {currentModel ? formatModelName(currentModel.id) : 'Choose model'}
+            </span>
+            <ChevronDown className="h-3 w-3 shrink-0 text-[var(--muted)]" strokeWidth={1.8} aria-hidden="true" />
+          </button>
+
+          {selectedTake && (
+            <button
+              type="button"
+              onClick={() => setSelectedTakeId(null)}
+              className="inline-flex h-8 items-center rounded-[9px] border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[12px] font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              New frame
+            </button>
+          )}
+
+          {onOpenLibrary && (
+            <button
+              type="button"
+              onClick={onOpenLibrary}
+              aria-label="Open Library history"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[9px] border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[12px] font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              <History className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+              <span className="hidden sm:inline">History</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-6 sm:py-5">
+        <div
+          className={`mx-auto flex w-full max-w-[1040px] flex-col gap-4 ${
+            selectedTake ? 'h-full min-h-[260px]' : 'min-h-full justify-center'
+          }`}
+        >
         {/* Schema error / unsupported required field banner */}
         {schemaError && (
           <ErrorState
@@ -1188,39 +1278,72 @@ export function ImageStudioView({
         )}
 
         {!selectedTake ? (
-          /* Faithful Higgsfield 10 Create Image centerpiece: vast calm obsidian canvas + fanned sharp 0px plates + bold uppercase title + acid-lime model name */
-          <div className="flex flex-1 flex-col items-center justify-center py-6 text-center md:py-10">
-            <div className="mb-6 flex items-center justify-center -space-x-4 sm:mb-8 sm:-space-x-6">
-              {fanImages.map((img, i) => (
-                <div
-                  key={i}
-                  className={`relative aspect-[4/5] w-[76px] overflow-hidden rounded-none border border-white/15 bg-[var(--surface)] shadow-[0_24px_50px_-20px_rgba(0,0,0,0.9)] transition-transform duration-300 sm:w-[116px] ${img.rot}`}
-                >
-                  <img
-                    src={img.src}
-                    alt={img.alt}
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover opacity-80"
+          /* HeyGen-style centered aspect-ratio-morphing preview canvas + quick starter chips */
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 py-1 sm:gap-5 sm:py-3">
+            <div
+              className={`cinema-edge-media relative flex w-full flex-col items-center justify-center overflow-hidden rounded-[18px] transition-all duration-300 ${
+                isVerticalPreview
+                  ? 'min-h-[250px] max-w-[270px] sm:max-w-[300px]'
+                  : 'min-h-[200px] max-w-[660px]'
+              }`}
+              style={{ aspectRatio: ratioCss }}
+            >
+              <img
+                src={SCREEN_ART.imageStudio.src}
+                alt={SCREEN_ART.imageStudio.alt}
+                style={{ objectPosition: SCREEN_ART.imageStudio.position }}
+                referrerPolicy="no-referrer"
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_70%_at_50%_45%,rgba(215,255,0,0.08)_0%,rgba(10,10,11,0.78)_75%,rgba(10,10,11,0.92)_100%)]"
+              />
+
+              <div className="relative z-10 flex w-full flex-col items-center gap-2.5 px-4 py-5 text-center sm:gap-3 sm:px-6 sm:py-6">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] border border-white/15 bg-black/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] sm:h-12 sm:w-12 sm:rounded-[14px]">
+                  <ModelLogo
+                    modelId={selectedModel}
+                    modelName={currentModel ? formatModelName(currentModel.id) : undefined}
+                    kind="image"
+                    size={24}
                   />
-                  <div className="pointer-events-none absolute inset-0 bg-black/20" aria-hidden="true" />
+                </span>
+                <div className="max-w-full space-y-1">
+                  <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                    {activeLogoInfo?.company || 'Image Studio'} · {activeFrameRatio}
+                  </p>
+                  <h2 className="break-words text-[18px] font-bold leading-tight tracking-[-0.02em] text-[var(--ink)] sm:text-[24px]">
+                    {currentModel ? formatModelName(currentModel.id) : 'Create an image'}
+                  </h2>
+                  <p className="mx-auto max-w-[320px] text-[12px] text-[var(--ink-secondary)] sm:text-[12.5px]">
+                    Describe your scene below{canUploadRef ? ' or attach a reference' : ''}.
+                  </p>
                 </div>
-              ))}
+              </div>
             </div>
 
-            <div className="max-w-[680px] space-y-1.5">
-              <p className="text-[22px] font-extrabold uppercase leading-[1.02] tracking-[-0.025em] text-[var(--ink)] sm:text-[38px]">
-                Start creating with
-              </p>
-              <p className="flex flex-wrap items-center justify-center gap-2.5 text-[24px] font-extrabold uppercase leading-[1.02] tracking-[-0.025em] text-[var(--accent)] sm:text-[42px]">
-                <span>{currentModel ? formatModelName(currentModel.id) : 'Image Studio'}</span>
-              </p>
-              <p className="pt-1.5 text-[13px] text-[var(--muted)] sm:text-[14px]">
-                Describe a scene, character, mood, or lighting — and watch it come to life.
-              </p>
-            </div>
+            {imagePromptStarters.length > 0 && (
+              <div className="no-scrollbar flex w-full max-w-[720px] items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap sm:justify-center sm:overflow-visible">
+                {imagePromptStarters.map((mood) => (
+                  <button
+                    key={mood.id}
+                    type="button"
+                    onClick={() => {
+                      setPrompt(mood.prompt);
+                      promptRef.current?.focus();
+                    }}
+                    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-[var(--surface)] px-3 text-[12px] text-[var(--ink-secondary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--ink)] cursor-pointer"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
+                    <span>{mood.title}</span>
+                  </button>
+                ))}
+              </div>
+            )}
 
             {takes.length > 0 && (
-              <div className="mt-8 w-full max-w-[780px]">
+              <div className="w-full max-w-[760px] pt-1">
                 <TakesStrip
                   takes={takes}
                   selectedId={selectedTakeId}
@@ -1231,24 +1354,7 @@ export function ImageStudioView({
           </div>
         ) : (
           /* Active / done image frame */
-          <div className="flex flex-1 flex-col gap-3">
-            <div className="flex shrink-0 items-center justify-between gap-2">
-              <div className="min-w-0">
-                <p className="truncate text-[13px] font-bold uppercase tracking-[0.025em] text-[var(--ink)]">
-                  {currentModel ? formatModelName(currentModel.id) : 'Image output'}
-                </p>
-                <p className="font-mono text-[11.5px] tabular-nums text-[var(--muted)]">
-                  {activeFrameRatio}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedTakeId(null)}
-                className="studio-btn-secondary h-8 rounded-[7px] px-3 text-[12px] cursor-pointer"
-              >
-                New frame
-              </button>
-            </div>
+          <div className="flex h-full min-h-[240px] flex-1 flex-col gap-3">
 
             <StudioFrame
               kind="image"
@@ -1297,7 +1403,7 @@ export function ImageStudioView({
                           className="video-frame-reveal h-full w-full object-contain"
                         />
                       </button>
-                      <div className="absolute right-3 top-3 flex items-center gap-2">
+                      <div className="absolute right-3 top-3 z-20 flex flex-wrap justify-end gap-2">
                         {canUploadRef && (
                           <button
                             type="button"
@@ -1350,25 +1456,22 @@ export function ImageStudioView({
             <span>{actionError}</span>
           </div>
         )}
+        </div>
       </div>
 
-      {/* Faithful Higgsfield 10 Bottom Floating Composer Dock with stacked tall acid-lime Generate button on far right */}
+      {/* HeyGen-style Bottom Prompt Composer Dock (normal flex flow — never overlaps stage) */}
       <div
         ref={popoverWrapRef}
-        className={`fixed left-1/2 z-30 w-[calc(100%-20px)] max-w-[820px] -translate-x-1/2 rounded-[14px] border bg-[#161619]/96 p-3 shadow-[0_24px_64px_-20px_rgba(0,0,0,0.95)] backdrop-blur-xl transition-[bottom] duration-150 md:bottom-5 ${
-          dragActive ? 'border-[var(--accent)]' : 'border-white/12'
-        } ${
-          keyboardOpen
-            ? 'bottom-3'
-            : 'bottom-[calc(66px+env(safe-area-inset-bottom))]'
-        }`}
+        className={`heygen-composer relative mx-auto mb-2.5 mt-2 w-[calc(100%-20px)] max-w-[820px] shrink-0 p-3 md:mb-4 md:p-3.5 ${
+          desktopPopoverOpen ? 'z-40' : 'z-30'
+        } ${dragActive ? 'border-[var(--accent)]' : ''}`}
       >
         {/* Faithful Higgsfield 11 Desktop Anchored Floating Model Picker Popover */}
         {desktopPopoverOpen && (
           <div
             role="dialog"
             aria-label="Choose image model"
-            className="popover-in absolute bottom-[calc(100%+10px)] left-0 z-40 hidden w-[360px] max-w-[calc(100vw-32px)] overflow-hidden rounded-[12px] border border-white/15 bg-[#151519] shadow-[0_24px_60px_-16px_rgba(0,0,0,0.95)] md:flex md:flex-col"
+            className="popover-in absolute bottom-[calc(100%+10px)] left-0 z-50 hidden w-[360px] max-w-[calc(100vw-32px)] overflow-hidden rounded-[12px] border border-white/15 bg-[#151519] shadow-[0_24px_60px_-16px_rgba(0,0,0,0.95)] md:flex md:flex-col"
           >
             <div className="border-b border-[var(--line)] p-2.5">
               <div className="relative">
@@ -1388,7 +1491,7 @@ export function ImageStudioView({
                 />
               </div>
             </div>
-            <div className="max-h-[380px] overflow-y-auto p-1.5">
+            <div className="max-h-[min(340px,calc(100dvh-260px))] overflow-y-auto p-1.5">
               {modelListItems.length === 0 ? (
                 <p className="px-3 py-8 text-center text-[12.5px] text-[var(--muted)]">
                   No models match &ldquo;{pickerQuery}&rdquo;.
@@ -1485,7 +1588,7 @@ export function ImageStudioView({
                 onPaste={handlePromptPaste}
                 rows={2}
                 placeholder="Describe the scene you imagine"
-                className="min-h-[46px] max-h-[112px] w-full resize-none overflow-y-auto bg-transparent px-1 py-1 text-[14px] leading-snug text-[var(--ink)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                className="min-h-[44px] max-h-[96px] w-full resize-none overflow-y-auto bg-transparent px-1 py-1 text-[14px] leading-snug text-[var(--ink)] placeholder:text-[var(--text-muted)] focus:outline-none"
               />
             </div>
 
@@ -1655,12 +1758,13 @@ export function ImageStudioView({
         </div>
       </div>
 
-      {/* Mobile Model Picker Dialog using shared ModelList */}
-      <StudioDialog
+      {/* HeyGen-style Mobile Bottom Sheet: Model Picker */}
+      <BottomSheet
         open={pickerOpen}
-        title="Choose an image model"
-        badge={<Sparkles className="h-4 w-4" strokeWidth={1.6} />}
-        fullBleed
+        title="Choose image model"
+        subtitle={`${imageModels.filter((m) => m.enabled).length} live image engines`}
+        badge={<Sparkles className="h-4 w-4" strokeWidth={1.7} />}
+        flushBody
         onClose={() => setPickerOpen(false)}
       >
         <ModelList
@@ -1675,17 +1779,17 @@ export function ImageStudioView({
             setPickerQuery('');
           }}
         />
-      </StudioDialog>
+      </BottomSheet>
 
-      {/* Chip Option List Dialog (ratio / quality / resolution / single extra enum) */}
-      <StudioDialog
+      {/* HeyGen-style Mobile Bottom Sheet: Chip Option List */}
+      <BottomSheet
         open={Boolean(currentOptionDialog)}
         title={currentOptionDialog?.title || ''}
         subtitle={currentModel ? formatModelName(currentModel.id) : undefined}
         onClose={() => setOptionDialogKey(null)}
       >
         {currentOptionDialog && (
-          <div className="mx-auto grid max-w-[760px] grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             {currentOptionDialog.options.map((opt) => {
               const strVal = String(opt);
               const isSelected = String(values[currentOptionDialog.key] ?? '') === strVal;
@@ -1698,22 +1802,22 @@ export function ImageStudioView({
                     setValues((prev) => ({ ...prev, [currentOptionDialog.key]: opt }));
                     setOptionDialogKey(null);
                   }}
-                  className={`studio-card flex h-12 items-center justify-between gap-2 px-4 text-[14px] cursor-pointer ${
+                  className={`flex h-12 items-center justify-between gap-2 rounded-[12px] border px-4 text-[14px] transition-colors cursor-pointer ${
                     isSelected
-                      ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--ink)]'
-                      : 'text-[var(--ink-secondary)]'
+                      ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'border-[var(--line)] bg-[var(--surface-elevated)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]'
                   }`}
                 >
                   <span className="truncate font-mono tabular-nums capitalize">{strVal}</span>
                   {isSelected && (
-                    <Check className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={1.75} aria-hidden="true" />
+                    <Check className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={2} aria-hidden="true" />
                   )}
                 </button>
               );
             })}
           </div>
         )}
-      </StudioDialog>
+      </BottomSheet>
 
       {/* Settings Dialog (remaining schema fields — chips instead of native select) */}
       <StudioDialog
@@ -1873,11 +1977,11 @@ export function ImageStudioView({
         onClose={() => setZoomOpen(false)}
       >
         {imageUrl && (
-          <div className="flex min-h-[calc(100dvh-64px)] items-center justify-center bg-black p-4">
+          <div className="flex min-h-[calc(100dvh-var(--header-h))] items-center justify-center bg-black p-4">
             <img
               src={imageUrl}
               alt={selectedTake?.prompt || 'Generated image'}
-              className="max-h-[calc(100dvh-96px)] w-auto max-w-full object-contain"
+              className="max-h-[calc(100dvh-var(--header-h)-32px)] w-auto max-w-full object-contain"
             />
           </div>
         )}

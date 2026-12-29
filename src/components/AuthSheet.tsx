@@ -283,7 +283,7 @@ export function AuthSheet({
         {/* Right auth column */}
         <div className="relative flex flex-1 flex-col justify-between px-5 pb-[max(28px,env(safe-area-inset-bottom))] pt-5 sm:px-8 lg:px-10 lg:py-8">
           {/* Top close button */}
-          <div className="flex items-center justify-end">
+          <div className="sticky top-0 z-20 -mx-5 flex items-center justify-end bg-[#111113]/92 px-5 py-2 backdrop-blur-sm sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none">
             <button
               type="button"
               onClick={onClose}

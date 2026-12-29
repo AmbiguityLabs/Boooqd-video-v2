@@ -305,7 +305,7 @@ export function App() {
         userEmail={user?.email || null}
       />
 
-      <main className="relative z-10 flex-1">
+      <main className="relative flex-1">
         {route === 'home' && (
           <HomeView
             videoModels={videoModels}
@@ -359,6 +359,8 @@ export function App() {
             onRequireAuth={handleRequireAuth}
             onWalletUpdated={refreshWallet}
             onOpenWallet={() => navigate('wallet')}
+            onOpenLibrary={() => navigate('library')}
+            onOpenVideo={() => navigate('video')}
           />
         )}
 

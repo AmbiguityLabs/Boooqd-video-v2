@@ -1418,7 +1418,7 @@ export function LibraryView({
                           )}
 
                           {stack.count > 1 && (
-                            <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-[var(--line-strong)] bg-[var(--overlay-scrim)] px-2 py-0.5 font-mono text-[12px] font-medium tabular-nums text-[var(--ink)]">
+                            <span className="absolute right-2 top-2 z-20 inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-[var(--line-strong)] bg-[var(--overlay-scrim)] px-2 py-0.5 font-mono text-[12px] font-medium tabular-nums text-[var(--ink)]">
                               <Layers className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
                               <span>{stack.count}</span>
                             </span>
@@ -1485,7 +1485,7 @@ export function LibraryView({
         onClose={handleCloseDetail}
       >
         {selectedStack && activeDetailItem && (
-          <div className="grid min-h-[calc(100dvh-64px)] w-full grid-cols-1 lg:grid-cols-[1.45fr_0.55fr]">
+          <div className="grid min-h-[calc(100dvh-var(--header-h))] w-full grid-cols-1 lg:grid-cols-[1.45fr_0.55fr]">
             {/* Media / Takes Compare Stage */}
             <div className="flex flex-col justify-center gap-4 bg-black p-4 sm:p-6 lg:border-r lg:border-[var(--line)] lg:p-8">
               {selectedStack.count > 1 && (
