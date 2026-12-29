@@ -13,6 +13,7 @@ import {
 } from '../components/home/FlagshipModelSlider';
 import { ModelLogo } from '../components/ModelLogo';
 import { ErrorState, Skeleton } from '../components/States';
+import { CornerTicks } from '../components/ui/CardPrimitives';
 import { aspectRatioToCss } from '../lib/aspect';
 import { prefersReducedMotion, useScrollReveal } from '../lib/motion';
 import { CREATIVE_MOODS, SCREEN_ART } from '../lib/studioAssets';
@@ -285,10 +286,11 @@ export function HomeView({
           {/* Left Hero Tile: Precision-edged photography + smooth zoom settle */}
           <div
             style={{ '--reveal-delay': '40ms' } as React.CSSProperties}
-            className={`cinema-hero-edge flex min-h-[248px] flex-col justify-between p-6 sm:p-7 ${
+            className={`cinema-hero-edge flex min-h-[248px] flex-col justify-between border border-dotted border-white/14 p-6 sm:p-7 ${
               heroReveal.visible ? 'cinema-reveal-active' : 'cinema-reveal-init'
             }`}
           >
+            <CornerTicks />
             <img
               src={SCREEN_ART.homeHeroVideo.src}
               alt={SCREEN_ART.homeHeroVideo.alt}
@@ -341,6 +343,7 @@ export function HomeView({
                 spotlightReady ? 'cinema-spotlight-active cinema-sheen-active' : 'cinema-reveal-init'
               }`}
             >
+              <CornerTicks accent />
               <div className="relative z-10 mx-auto flex max-w-[560px] flex-col items-center gap-4">
                 <div className="flex h-13 w-13 items-center justify-center rounded-[13px] border-0 bg-white/[0.08] shadow-[0_14px_34px_rgba(0,0,0,0.55)]">
                   <ModelLogo

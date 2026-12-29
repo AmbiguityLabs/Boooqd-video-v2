@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { ModelLogo } from '../ModelLogo';
 import { Skeleton } from '../States';
+import { staggerStyle } from '../ui/CardPrimitives';
 import { resolveModelLogo } from '../../lib/modelLogos';
 import { prefersReducedMotion } from '../../lib/motion';
 import { formatModelName } from '../../lib/schema';
@@ -349,7 +350,7 @@ export function FlagshipModelSlider({
                 type="button"
                 onClick={() => handleStep(-1)}
                 aria-label="Previous model"
-                className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-white/[0.05] text-[var(--ink-secondary)] transition-colors hover:bg-white/[0.12] hover:text-[var(--accent)] cursor-pointer"
+                className="bq-chip h-8 w-8 min-h-0 p-0 cursor-pointer hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
               >
                 <ChevronLeft className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               </button>
@@ -357,7 +358,7 @@ export function FlagshipModelSlider({
                 type="button"
                 onClick={() => handleStep(1)}
                 aria-label="Next model"
-                className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-white/[0.05] text-[var(--ink-secondary)] transition-colors hover:bg-white/[0.12] hover:text-[var(--accent)] cursor-pointer"
+                className="bq-chip h-8 w-8 min-h-0 p-0 cursor-pointer hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
               >
                 <ChevronRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               </button>
@@ -382,6 +383,7 @@ export function FlagshipModelSlider({
                   cardRefs.current[idx] = el;
                 }}
                 type="button"
+                style={staggerStyle(idx)}
                 onClick={() => {
                   if (card.kind === 'video') {
                     onOpenVideo({ model: card.id });
@@ -389,7 +391,7 @@ export function FlagshipModelSlider({
                     onOpenImage({ model: card.id });
                   }
                 }}
-                className={`cinema-flagship-card group relative flex w-[68vw] max-w-[236px] shrink-0 snap-start items-center justify-between gap-3 px-4 py-3.5 text-left cursor-pointer sm:w-[228px] ${
+                className={`cinema-flagship-card bq-card-enter group relative flex w-[68vw] max-w-[236px] shrink-0 snap-start items-center justify-between gap-3 px-4 py-3.5 text-left cursor-pointer sm:w-[228px] ${
                   isCurrent ? 'border-[rgba(215,255,0,0.42)]' : ''
                 }`}
               >

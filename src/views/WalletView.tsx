@@ -11,6 +11,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { EmptyState, ErrorState, Skeleton } from '../components/States';
+import { CornerTicks, staggerStyle } from '../components/ui/CardPrimitives';
 import {
   ApiError,
   createTopupCheckout,
@@ -524,10 +525,14 @@ export function WalletView({
         </p>
       </header>
 
-      {/* Top 2-column summary strip (Higgsfield 20: Balance card + real Activity summary) */}
+      {/* Top 2-column summary strip */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[1.25fr_1fr]">
-        {/* Left: Sharp 0px balance artwork card */}
-        <div className="relative overflow-hidden rounded-none border-0 bg-[#111113] shadow-[0_24px_60px_rgba(0,0,0,0.45)]">
+        {/* Left: Unified obsidian stage balance artwork card */}
+        <div
+          style={staggerStyle(0)}
+          className="bq-panel-stage bq-card-enter relative overflow-hidden bg-[#111113]"
+        >
+          <CornerTicks accent />
           <img
             src={SCREEN_ART.walletVault.src}
             alt={SCREEN_ART.walletVault.alt}
@@ -539,8 +544,8 @@ export function WalletView({
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(0,0,0,0.82)_0%,rgba(0,0,0,0.42)_55%,rgba(0,0,0,0.68)_100%)]"
           />
-          <div className="relative z-10 flex min-h-[168px] flex-col justify-between p-6">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
+          <div className="relative z-10 flex min-h-[172px] flex-col justify-between p-6">
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)]">
               Available balance
             </span>
 
@@ -567,8 +572,11 @@ export function WalletView({
           </div>
         </div>
 
-        {/* Right: Frosted liquid glass Activity summary (strictly real API values) */}
-        <div className="liquid-glass-surface flex flex-col justify-between rounded-[12px] border border-dotted p-5 sm:p-6">
+        {/* Right: Brushed-metal dotted Activity summary (strictly real API values) */}
+        <div
+          style={staggerStyle(1)}
+          className="bq-panel bq-card-enter flex flex-col justify-between p-5 sm:p-6"
+        >
           <div className="flex items-center justify-between border-b border-dotted border-white/14 pb-3">
             <h2 className="text-[13px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-secondary)]">
               Summary
@@ -607,8 +615,8 @@ export function WalletView({
       </div>
 
       {hostedReturnNotice && (
-        <div className="liquid-glass-surface-subtle flex items-start gap-2.5 rounded-[10px] border border-dotted px-4 py-3 text-[13px] text-[var(--ink-secondary)]">
-          <Clock className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
+        <div className="bq-panel bq-card-enter flex items-start gap-2.5 px-4 py-3 text-[13px] text-[var(--ink-secondary)]" style={staggerStyle(2)}>
+          <Clock className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--accent)]" strokeWidth={1.5} aria-hidden="true" />
           <span>
             Returned from checkout. Balance has been refreshed — check Orders below for payment status.
           </span>
@@ -616,7 +624,11 @@ export function WalletView({
       )}
 
       {/* 2 & 3. Amount & Payment Flow */}
-      <div className="liquid-glass-surface space-y-5 rounded-[12px] border border-dotted p-5 sm:p-6">
+      <div
+        style={staggerStyle(2)}
+        className="bq-panel bq-card-enter space-y-5 p-5 sm:p-6"
+      >
+        <CornerTicks />
         <div className="flex items-center justify-between border-b border-dotted border-white/14 pb-3">
           <h2 className="text-[15px] font-bold tracking-[-0.01em] text-[var(--ink)]">
             Add credits
@@ -712,15 +724,12 @@ export function WalletView({
                     <button
                       key={bdt}
                       type="button"
+                      data-selected={active}
                       onClick={() => {
                         setAmount(bdt);
                         setError(null);
                       }}
-                      className={`flex h-12 items-center justify-center rounded-[10px] font-mono text-[15px] font-semibold tabular-nums transition-all cursor-pointer ${
-                        active
-                          ? 'border border-dotted border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                          : 'border-0 bg-white/[0.06] text-[var(--ink-secondary)] hover:bg-white/[0.1] hover:text-[var(--ink)]'
-                      }`}
+                      className="bq-chip h-12 rounded-[10px] font-mono text-[15px] font-semibold tabular-nums cursor-pointer"
                     >
                       ৳{bdt.toLocaleString('en-US')}
                     </button>
@@ -848,15 +857,12 @@ export function WalletView({
                           <button
                             key={m.id}
                             type="button"
+                            data-selected={active}
                             onClick={() => {
                               setSelectedMfs(m.id);
                               if (!m.supports_phone_verify) setVerifyMode('trxid');
                             }}
-                            className={`h-11 rounded-[var(--radius-control)] px-4 text-[14px] font-medium transition-colors cursor-pointer ${
-                              active
-                                ? 'border border-dotted border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--ink)]'
-                                : 'border-0 bg-white/[0.06] text-[var(--ink-secondary)] hover:bg-white/[0.1] hover:text-[var(--ink)]'
-                            }`}
+                            className="bq-chip h-11 rounded-[10px] px-4 text-[14px] font-semibold cursor-pointer"
                           >
                             {m.label}
                           </button>
@@ -929,7 +935,7 @@ export function WalletView({
               </div>
             ) : (
               <>
-                <div className="flex flex-col gap-3 rounded-[var(--radius-panel)] border border-dotted border-white/16 bg-white/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="bq-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
                     <p className="text-[12px] text-[var(--muted)]">Send to this number</p>
                     <p className="mt-1 font-mono text-[24px] font-semibold tracking-wide text-[var(--ink)] tabular-nums">
@@ -1132,7 +1138,10 @@ export function WalletView({
 
       {/* 4. History (hidden when signed out — H1; borderless EmptyState — H5) */}
       {token && (
-        <div className="liquid-glass-surface overflow-hidden rounded-[12px] border border-dotted">
+        <div
+          style={staggerStyle(3)}
+          className="bq-panel bq-card-enter overflow-hidden"
+        >
           <div className="flex items-center justify-between border-b border-dotted border-white/14 px-5 py-3.5">
             <h2 className="text-[15px] font-bold tracking-[-0.01em] text-[var(--ink)]">History</h2>
             <div className="studio-segmented" role="tablist" aria-label="Wallet history">

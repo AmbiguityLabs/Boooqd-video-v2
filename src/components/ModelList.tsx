@@ -5,6 +5,7 @@ import { resolveModelLogo } from '../lib/modelLogos';
 import { formatModelName } from '../lib/schema';
 import { ModelLogo } from './ModelLogo';
 import { EmptyState, ErrorState, Skeleton } from './States';
+import { staggerStyle } from './ui/CardPrimitives';
 
 function formatBdt(amount: number): string {
   return `৳${amount.toLocaleString('en-US', {
@@ -152,7 +153,7 @@ export function ModelList({
                   aria-selected={active}
                   data-selected={active}
                   onClick={() => onTypeFilterChange(tab)}
-                  className="studio-chip cursor-pointer"
+                  className="bq-chip cursor-pointer"
                 >
                   {label}
                 </button>
@@ -196,6 +197,7 @@ export function ModelList({
                 key={`${item.kind}:${item.id}`}
                 type="button"
                 role="option"
+                style={staggerStyle(idx)}
                 aria-selected={isSelected || isHighlighted}
                 disabled={!item.enabled}
                 data-selected={isSelected || isHighlighted}
@@ -203,20 +205,22 @@ export function ModelList({
                 onClick={() => {
                   if (item.enabled) onSelect(item);
                 }}
-                className={`studio-modal-row flex min-h-[60px] w-full items-center justify-between gap-3 rounded-[10px] px-3 py-2.5 text-left ${
+                className={`studio-modal-row bq-card-enter flex min-h-[62px] w-full items-center justify-between gap-3 px-3 py-2.5 text-left ${
                   item.enabled
                     ? 'cursor-pointer'
-                    : 'cursor-not-allowed bg-[var(--surface-elevated)] text-[var(--muted)]'
+                    : 'cursor-not-allowed opacity-60 text-[var(--muted)]'
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <ModelLogo
-                    modelId={item.id}
-                    modelName={item.name}
-                    kind={item.kind}
-                    size={22}
-                    muted={!item.enabled}
-                  />
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-dotted border-white/10 bg-black/45">
+                    <ModelLogo
+                      modelId={item.id}
+                      modelName={item.name}
+                      kind={item.kind}
+                      size={20}
+                      muted={!item.enabled}
+                    />
+                  </span>
                   <div className="min-w-0">
                     <div
                       className={`truncate text-[13.5px] font-semibold tracking-[-0.01em] ${

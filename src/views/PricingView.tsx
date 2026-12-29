@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { ModelLogo } from '../components/ModelLogo';
 import { EmptyState, ErrorState, Skeleton } from '../components/States';
+import { CornerTicks, staggerStyle } from '../components/ui/CardPrimitives';
 import {
   ApiError,
   estimateVideoJob,
@@ -597,9 +598,10 @@ export function PricingView({
 
   return (
     <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-8 px-4 pb-12 pt-6 sm:px-6 md:pb-16 md:pt-8 lg:px-8">
-      {/* Top live conversion banner (Higgsfield 04 structure — zero fake discounts or timers) */}
-      <div className="liquid-glass-accent relative overflow-hidden border border-dotted px-4 py-3 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Top live conversion banner */}
+      <div className="bq-card-accent bq-card-enter relative overflow-hidden px-4 py-3 sm:px-6" style={staggerStyle(0)}>
+        <CornerTicks accent />
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] sm:text-[13px]">
             <span className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--accent)]">
               Live Rates
@@ -620,17 +622,17 @@ export function PricingView({
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-[11.5px] font-mono text-[var(--ink-secondary)]">
+          <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-[var(--ink-secondary)]">
             {paymentLabels.map((label) => (
               <span
                 key={label}
-                className="border-0 bg-white/[0.07] px-2 py-0.5 uppercase tracking-[0.04em]"
+                className="rounded-[7px] border border-dotted border-white/16 bg-black/35 px-2 py-0.5 uppercase tracking-[0.04em]"
               >
                 {label}
               </span>
             ))}
             {methodsInfo?.hosted_checkout_available && (
-              <span className="border-0 bg-white/[0.07] px-2 py-0.5 uppercase tracking-[0.04em]">
+              <span className="rounded-[7px] border border-dotted border-white/16 bg-black/35 px-2 py-0.5 uppercase tracking-[0.04em]">
                 Checkout
               </span>
             )}
@@ -639,7 +641,7 @@ export function PricingView({
       </div>
 
       {/* Hero header */}
-      <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+      <header className="bq-card-enter flex flex-col gap-3 md:flex-row md:items-end md:justify-between" style={staggerStyle(1)}>
         <div className="space-y-2">
           <h1 className="text-[32px] font-black uppercase leading-[1.02] tracking-[-0.03em] text-[var(--ink)] sm:text-[42px]">
             Top-up Pricing
@@ -651,11 +653,11 @@ export function PricingView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 font-mono text-[11.5px] text-[var(--ink-secondary)]">
-          <span className="liquid-glass-surface-subtle inline-flex items-center gap-1.5 border-0 bg-white/[0.07] px-3 py-1.5">
+          <span className="bq-chip min-h-[34px] px-3 py-1">
             <Clapperboard className="h-3.5 w-3.5 text-[var(--accent)]" strokeWidth={1.8} aria-hidden="true" />
             <span className="tabular-nums">{enabledVideoModels.length}</span> video models
           </span>
-          <span className="liquid-glass-surface-subtle inline-flex items-center gap-1.5 border-0 bg-white/[0.07] px-3 py-1.5">
+          <span className="bq-chip min-h-[34px] px-3 py-1">
             <ImageIcon className="h-3.5 w-3.5 text-[var(--accent)]" strokeWidth={1.8} aria-hidden="true" />
             <span className="tabular-nums">{enabledImageModels.length}</span> image models
           </span>
@@ -692,7 +694,7 @@ export function PricingView({
         </div>
 
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-          {tiers.map((bdt) => {
+          {tiers.map((bdt, tierIdx) => {
             const meta = TIER_META[bdt] || {
               name: `৳${bdt}`,
               subtitle: 'Prepaid credit top-up.',
@@ -705,15 +707,17 @@ export function PricingView({
             return (
               <article
                 key={bdt}
+                style={staggerStyle(tierIdx + 2)}
                 onClick={() => applyAmount(bdt)}
-                className={`relative flex flex-col justify-between border border-dotted p-5 transition-all duration-200 cursor-pointer ${
+                className={`bq-card-enter flex flex-col justify-between p-5 cursor-pointer ${
                   isFeatured
-                    ? 'liquid-glass-accent'
+                    ? 'bq-card-accent'
                     : isSelected
-                      ? 'liquid-glass-surface-strong border-[var(--accent-border)]'
-                      : 'liquid-glass-surface hover:border-white/25'
+                      ? 'bq-card border-[var(--accent-border)]'
+                      : 'bq-card'
                 }`}
               >
+                {isFeatured && <CornerTicks accent />}
                 <div>
                   {/* Card Header */}
                   <div className="flex items-start justify-between gap-2">
@@ -726,7 +730,7 @@ export function PricingView({
                       </p>
                     </div>
                     {isFeatured && (
-                      <span className="shrink-0 bg-[var(--accent)] px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-[0.08em] text-[var(--accent-ink)]">
+                      <span className="shrink-0 rounded-[7px] bg-[var(--accent)] px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-[0.08em] text-[var(--accent-ink)]">
                         Popular
                       </span>
                     )}
@@ -757,9 +761,9 @@ export function PricingView({
                       e.stopPropagation();
                       onTopUp(bdt);
                     }}
-                    className={`mt-5 flex h-11 w-full items-center justify-center gap-2 text-[13.5px] font-bold tracking-[-0.01em] transition-all cursor-pointer ${
+                    className={`mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-[10px] text-[13.5px] font-bold tracking-[-0.01em] transition-all cursor-pointer active:scale-[0.985] ${
                       isFeatured
-                        ? 'bg-[var(--accent)] text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]'
+                        ? 'studio-btn-primary'
                         : 'border-0 bg-[var(--ink)] text-[#0A0A0B] hover:bg-white'
                     }`}
                   >
@@ -867,8 +871,10 @@ export function PricingView({
       {/* Interactive Custom Taka Calculator */}
       <section
         aria-label="Custom taka calculator"
-        className="liquid-glass-surface border border-dotted p-5 sm:p-6"
+        className="bq-panel bq-card-enter p-5 sm:p-6"
+        style={staggerStyle(6)}
       >
+        <CornerTicks />
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1">
             <div className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--accent)]">
@@ -920,11 +926,7 @@ export function PricingView({
               type="button"
               onClick={() => setTargetAudio((v) => !v)}
               aria-pressed={targetAudio}
-              className={`inline-flex h-[40px] items-center gap-1.5 px-3 font-mono text-[12px] font-semibold transition-colors cursor-pointer ${
-                targetAudio
-                  ? 'border border-dotted border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                  : 'border-0 bg-white/[0.06] text-[var(--muted)] hover:bg-white/[0.1] hover:text-[var(--ink)]'
-              }`}
+              className="bq-chip h-[40px] px-3 font-mono text-[12px] font-semibold cursor-pointer"
             >
               {targetAudio ? (
                 <Volume2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
@@ -996,7 +998,7 @@ export function PricingView({
           </div>
 
           <div className="grid grid-cols-3 gap-2.5">
-            <div className="border-0 bg-white/[0.05] p-3">
+            <div className="rounded-[12px] border border-dotted border-white/14 bg-black/35 p-3">
               <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--muted)]">
                 Credits
               </p>
@@ -1006,7 +1008,7 @@ export function PricingView({
                   : '—'}
               </p>
             </div>
-            <div className="border-0 bg-white/[0.05] p-3">
+            <div className="rounded-[12px] border border-dotted border-white/14 bg-black/35 p-3">
               <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--muted)]">
                 Up to videos
               </p>
@@ -1018,7 +1020,7 @@ export function PricingView({
                     : '—'}
               </p>
             </div>
-            <div className="border-0 bg-white/[0.05] p-3">
+            <div className="rounded-[12px] border border-dotted border-white/14 bg-black/35 p-3">
               <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--muted)]">
                 Up to images
               </p>
@@ -1115,7 +1117,7 @@ export function PricingView({
 
         {/* Video Models Table */}
         {(categoryTab === 'all' || categoryTab === 'video') && (
-          <div className="liquid-glass-surface overflow-hidden border border-dotted">
+          <div className="bq-panel overflow-hidden">
             <div className="flex items-center justify-between border-b border-dotted border-white/12 bg-white/[0.03] px-4 py-3 sm:px-5">
               <div className="flex items-center gap-2">
                 <Clapperboard className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.8} aria-hidden="true" />
@@ -1178,15 +1180,15 @@ export function PricingView({
                       </div>
 
                       {/* Spec */}
-                      <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11.5px] text-[var(--ink-secondary)]">
-                        <span className="border-0 bg-white/[0.06] px-2 py-0.5 tabular-nums">
+                      <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-[var(--ink-secondary)]">
+                        <span className="rounded-[7px] border border-dotted border-white/14 bg-white/[0.05] px-2 py-0.5 tabular-nums">
                           {row.testedSeconds}s
                         </span>
-                        <span className="border-0 bg-white/[0.06] px-2 py-0.5 tabular-nums">
+                        <span className="rounded-[7px] border border-dotted border-white/14 bg-white/[0.05] px-2 py-0.5 tabular-nums">
                           {row.testedResolution}
                         </span>
                         {row.testedAudio && (
-                          <span className="border-0 bg-[var(--accent-soft)] px-2 py-0.5 text-[var(--accent)]">
+                          <span className="rounded-[7px] border border-dotted border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 text-[var(--accent)]">
                             Audio
                           </span>
                         )}
@@ -1258,7 +1260,7 @@ export function PricingView({
                           }
                           aria-label={`Open ${row.name} in Video Studio`}
                           title={`Try ${row.name}`}
-                          className="inline-flex h-9 w-9 items-center justify-center border-0 bg-white/[0.07] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] cursor-pointer"
+                          className="bq-chip h-9 w-9 p-0 cursor-pointer hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
                         >
                           <ArrowUpRight className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
                         </button>
@@ -1273,7 +1275,7 @@ export function PricingView({
 
         {/* Image Models Table */}
         {(categoryTab === 'all' || categoryTab === 'image') && (
-          <div className="liquid-glass-surface overflow-hidden border border-dotted">
+          <div className="bq-panel overflow-hidden">
             <div className="flex items-center justify-between border-b border-dotted border-white/12 bg-white/[0.03] px-4 py-3 sm:px-5">
               <div className="flex items-center gap-2">
                 <ImageIcon className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.8} aria-hidden="true" />
@@ -1390,7 +1392,7 @@ export function PricingView({
                           onClick={() => onOpenImage({ model: row.id })}
                           aria-label={`Open ${row.name} in Image Studio`}
                           title={`Try ${row.name}`}
-                          className="inline-flex h-9 w-9 items-center justify-center border-0 bg-white/[0.07] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] cursor-pointer"
+                          className="bq-chip h-9 w-9 p-0 cursor-pointer hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
                         >
                           <ArrowUpRight className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
                         </button>
@@ -1405,7 +1407,7 @@ export function PricingView({
       </section>
 
       {/* Transparent Billing & Payment Footer Strip */}
-      <section className="liquid-glass-surface grid grid-cols-1 gap-3 border border-dotted p-5 sm:grid-cols-3 sm:p-6">
+      <section className="bq-panel grid grid-cols-1 gap-4 p-5 sm:grid-cols-3 sm:p-6">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2 text-[13px] font-bold text-[var(--ink)]">
             <ShieldCheck className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.9} aria-hidden="true" />

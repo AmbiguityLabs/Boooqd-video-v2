@@ -27,6 +27,7 @@ import {
 } from '../lib/navConfig';
 import { GoogleIcon } from './GoogleIcon';
 import { StudioDialog } from './ShellChrome';
+import { CornerTicks, staggerStyle } from './ui/CardPrimitives';
 
 interface SettingsDialogProps {
   open: boolean;
@@ -145,7 +146,8 @@ export function SettingsDialog({
     >
       <div className="mx-auto max-w-[680px] space-y-7">
         {/* Account */}
-        <section className="space-y-4 rounded-[var(--radius-panel)] border border-dotted border-white/14 bg-white/[0.045] p-5">
+        <section className="bq-panel bq-card-enter space-y-4 p-5" style={staggerStyle(0)}>
+          <CornerTicks />
           <h3 className="text-[14px] font-semibold text-[var(--ink)]">Account</h3>
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.09] text-[14px] font-semibold text-[var(--ink)]">
@@ -209,7 +211,8 @@ export function SettingsDialog({
           </div>
 
           {/* Live Interactive Preview */}
-          <div className="flex flex-col items-center gap-2 rounded-[var(--radius-panel)] border border-dotted border-white/14 bg-[radial-gradient(ellipse_at_bottom,rgba(215,255,0,0.06),rgba(12,12,16,0.82)_70%)] px-3 py-6">
+          <div className="bq-panel-stage bq-card-enter flex flex-col items-center gap-2 px-3 py-6" style={staggerStyle(1)}>
+            <CornerTicks accent />
             <div
               className={`${previewSurfaceClass} ${previewWidthClass} flex w-full items-center p-1.5 transition-all duration-200 ${
                 dockPrefs.showLabels ? 'h-[62px]' : 'h-[54px]'
@@ -275,7 +278,7 @@ export function SettingsDialog({
           </div>
 
           {/* Style Controls */}
-          <div className="space-y-4 rounded-[var(--radius-panel)] border border-dotted border-white/14 bg-white/[0.045] p-4 sm:p-5">
+          <div className="bq-panel bq-card-enter space-y-4 p-4 sm:p-5" style={staggerStyle(2)}>
             {/* Surface */}
             <div className="space-y-2">
               <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--muted)]">
@@ -414,11 +417,8 @@ export function SettingsDialog({
                         onClick={() => updatePref('accent', opt.id)}
                         aria-label={`Accent ${opt.label}`}
                         title={opt.label}
-                        className={`flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-chip)] border-0 transition-colors cursor-pointer ${
-                          active
-                            ? 'bg-white/[0.12] text-[var(--ink)]'
-                            : 'bg-white/[0.05] text-[var(--muted)] hover:bg-white/[0.09]'
-                        }`}
+                        className="bq-chip h-10 flex-1 justify-center gap-1.5 cursor-pointer"
+                        data-selected={active}
                       >
                         <span
                           className="h-3.5 w-3.5 rounded-full"
@@ -438,7 +438,7 @@ export function SettingsDialog({
             <h4 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--muted)]">
               In dock ({inDockItems.length}/{MAX_BOTTOM_NAV_ITEMS}) — tap icon to swap
             </h4>
-            <div className="divide-y divide-dotted divide-white/12 overflow-hidden rounded-[var(--radius-panel)] border border-dotted border-white/14 bg-white/[0.045]">
+            <div className="bq-panel bq-card-enter divide-y divide-dotted divide-white/12 overflow-hidden" style={staggerStyle(3)}>
               {inDockItems.map((item, idx) => {
                 const activeIconName = resolveNavIconName(item.id, dockPrefs);
                 const canRemove = bottomNavItems.length > MIN_BOTTOM_NAV_ITEMS;
@@ -543,7 +543,7 @@ export function SettingsDialog({
               <h4 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--muted)]">
                 Available to add
               </h4>
-              <div className="divide-y divide-dotted divide-white/12 overflow-hidden rounded-[var(--radius-panel)] border border-dotted border-white/14 bg-white/[0.045]">
+              <div className="bq-panel bq-card-enter divide-y divide-dotted divide-white/12 overflow-hidden" style={staggerStyle(4)}>
                 {notInDockItems.map((item) => {
                   const canAdd = bottomNavItems.length < MAX_BOTTOM_NAV_ITEMS;
                   return (

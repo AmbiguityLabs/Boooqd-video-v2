@@ -41,14 +41,14 @@ export function TakesStrip<T extends StudioTakeBase>({
               type="button"
               onClick={() => onSelect(take)}
               data-selected={isSelected}
-              className={`group relative flex shrink-0 flex-col items-start justify-between overflow-hidden text-left transition-all duration-150 cursor-pointer ${
+              className={`group relative flex shrink-0 flex-col items-start justify-between overflow-hidden text-left transition-all duration-150 cursor-pointer active:scale-[0.97] ${
                 isReel
-                  ? 'min-h-[54px] min-w-[116px] rounded-[8px] px-3 py-2'
-                  : 'min-h-[52px] min-w-[92px] rounded-[6px] px-2.5 py-2'
+                  ? 'min-h-[54px] min-w-[116px] rounded-[11px] px-3 py-2'
+                  : 'min-h-[52px] min-w-[94px] rounded-[11px] px-2.5 py-2'
               } ${
                 isSelected
-                  ? 'border border-dotted border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--ink)]'
-                  : 'border border-dotted border-white/12 bg-black/45 text-[var(--ink-secondary)] hover:border-white/28 hover:bg-black/65'
+                  ? 'border border-dotted border-[rgba(215,255,0,0.48)] bg-[var(--accent-soft)] text-[var(--ink)] shadow-[inset_0_1px_0_rgba(215,255,0,0.14),0_8px_20px_-14px_rgba(215,255,0,0.3)]'
+                  : 'border border-dotted border-white/14 bg-[rgba(18,18,22,0.78)] text-[var(--ink-secondary)] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] hover:-translate-y-[1px] hover:border-[rgba(215,255,0,0.28)] hover:bg-[rgba(24,24,30,0.9)]'
               }`}
             >
               <div className="flex w-full items-center justify-between gap-2">

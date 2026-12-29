@@ -41,9 +41,10 @@
     --overlay-scrim: rgba(10, 10, 11, 0.80);
 
     --radius-control: 10px;
-    --radius-panel: 14px;
-    --radius-card: 0px;
-    --radius-chip: 8px;
+    --radius-panel: 16px;
+    --radius-stage: 18px;
+    --radius-card: 14px;
+    --radius-chip: 9px;
 
     --space-1: 4px;
     --space-2: 8px;
@@ -153,19 +154,225 @@
     background-repeat: no-repeat, repeat;
   }
 
+  /* ── Unified boooqd Flagship Card, Panel & Chip System ── */
+  .bq-panel {
+    position: relative;
+    border-radius: var(--radius-panel);
+    background-color: #121215;
+    background-image:
+      radial-gradient(120% 85% at 0% 0%, rgba(215, 255, 0, 0.035) 0%, transparent 52%),
+      linear-gradient(
+        165deg,
+        rgba(30, 29, 34, 0.85) 0%,
+        rgba(15, 15, 19, 0.91) 56%,
+        rgba(10, 10, 13, 0.95) 100%
+      ),
+      url('./assets/images/texture_brushed_metal.jpg');
+    background-size: auto, auto, cover;
+    background-position: center, center, center;
+    border: 1px dotted rgba(255, 255, 255, 0.15);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.055),
+      0 22px 52px -28px rgba(0, 0, 0, 0.92);
+  }
+
+  .bq-panel-stage {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-stage);
+    border: 1px dotted rgba(255, 255, 255, 0.16);
+    background-color: #101013;
+    background-image:
+      radial-gradient(58% 72% at 50% 44%, rgba(215, 255, 0, 0.11) 0%, rgba(215, 255, 0, 0.025) 50%, transparent 78%),
+      linear-gradient(165deg, rgba(28, 27, 32, 0.85) 0%, rgba(14, 14, 17, 0.91) 55%, rgba(9, 9, 12, 0.95) 100%),
+      url('./assets/images/texture_obsidian_slate.jpg');
+    background-size: auto, auto, 480px 480px;
+    background-repeat: no-repeat, no-repeat, repeat;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 28px 68px -30px rgba(0, 0, 0, 0.94);
+  }
+
+  .bq-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    border: 1px dotted rgba(255, 255, 255, 0.15);
+    background-color: #111114;
+    background-image:
+      radial-gradient(120% 90% at 0% 0%, rgba(215, 255, 0, 0.048) 0%, transparent 55%),
+      linear-gradient(160deg, rgba(28, 27, 32, 0.85) 0%, rgba(15, 15, 18, 0.91) 58%, rgba(10, 10, 13, 0.95) 100%),
+      url('./assets/images/texture_brushed_metal.jpg');
+    background-size: auto, auto, cover;
+    background-position: center, center, center;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.055),
+      0 20px 46px -26px rgba(0, 0, 0, 0.92);
+    transition:
+      border-color 220ms var(--ease-out),
+      box-shadow 240ms var(--ease-out),
+      transform 240ms var(--ease-out),
+      background-color 180ms var(--ease-out);
+  }
+
+  .bq-card:hover {
+    border-color: rgba(215, 255, 0, 0.38);
+    transform: translate3d(0, -2.5px, 0);
+    box-shadow:
+      inset 0 1px 0 rgba(215, 255, 0, 0.11),
+      0 24px 52px -22px rgba(0, 0, 0, 0.95),
+      0 0 26px -14px rgba(215, 255, 0, 0.22);
+  }
+
+  .bq-card:active {
+    transform: translate3d(0, -0.5px, 0) scale(0.992);
+  }
+
+  .bq-card-accent {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    background-color: #14170F;
+    background-image:
+      radial-gradient(125% 95% at 0% 0%, rgba(215, 255, 0, 0.16) 0%, transparent 56%),
+      linear-gradient(
+        155deg,
+        rgba(215, 255, 0, 0.10) 0%,
+        rgba(22, 24, 17, 0.90) 48%,
+        rgba(12, 13, 11, 0.96) 100%
+      ),
+      url('./assets/images/texture_brushed_metal.jpg');
+    background-size: auto, auto, cover;
+    background-position: center, center, center;
+    border: 1px dotted rgba(215, 255, 0, 0.48);
+    box-shadow:
+      inset 0 1px 0 rgba(215, 255, 0, 0.16),
+      0 24px 58px -26px rgba(215, 255, 0, 0.24);
+    transition:
+      border-color 220ms var(--ease-out),
+      box-shadow 240ms var(--ease-out),
+      transform 240ms var(--ease-out);
+  }
+
+  .bq-card-accent:hover {
+    border-color: rgba(215, 255, 0, 0.72);
+    transform: translate3d(0, -3px, 0);
+    box-shadow:
+      inset 0 1px 0 rgba(215, 255, 0, 0.22),
+      0 28px 64px -22px rgba(0, 0, 0, 0.95),
+      0 0 34px -14px rgba(215, 255, 0, 0.34);
+  }
+
+  .bq-card-media {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    border: 1px dotted rgba(255, 255, 255, 0.14);
+    background-color: #111114;
+    background-image:
+      linear-gradient(165deg, rgba(26, 25, 30, 0.85) 0%, rgba(13, 13, 16, 0.94) 100%),
+      url('./assets/images/texture_brushed_metal.jpg');
+    background-size: auto, cover;
+    background-position: center, center;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.05),
+      0 18px 42px -26px rgba(0, 0, 0, 0.92);
+    transition:
+      border-color 220ms var(--ease-out),
+      box-shadow 240ms var(--ease-out),
+      transform 260ms var(--ease-out);
+  }
+
+  .bq-card-media:hover {
+    border-color: rgba(215, 255, 0, 0.38);
+    transform: translate3d(0, -2.5px, 0);
+    box-shadow:
+      inset 0 1px 0 rgba(215, 255, 0, 0.10),
+      0 26px 56px -22px rgba(0, 0, 0, 0.95),
+      0 0 28px -16px rgba(215, 255, 0, 0.24);
+  }
+
+  .bq-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: var(--radius-chip);
+    border: 1px dotted rgba(255, 255, 255, 0.13);
+    background-color: rgba(22, 22, 27, 0.86);
+    color: var(--ink-secondary);
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    transition:
+      background-color 180ms var(--ease-out),
+      border-color 180ms var(--ease-out),
+      color 180ms var(--ease-out),
+      transform 160ms var(--ease-out),
+      box-shadow 180ms var(--ease-out);
+  }
+
+  .bq-chip:hover:not(:disabled) {
+    background-color: rgba(34, 34, 41, 0.92);
+    border-color: rgba(255, 255, 255, 0.26);
+    color: var(--ink);
+  }
+
+  .bq-chip:active:not(:disabled) {
+    transform: scale(0.965);
+  }
+
+  .bq-chip[data-selected='true'],
+  .bq-chip[data-active='true'],
+  .bq-chip[aria-pressed='true'] {
+    background-color: var(--accent-soft);
+    border-color: rgba(215, 255, 0, 0.45);
+    color: var(--accent);
+    box-shadow:
+      inset 0 1px 0 rgba(215, 255, 0, 0.14),
+      0 8px 20px -12px rgba(215, 255, 0, 0.28);
+  }
+
+  .bq-chip:disabled {
+    background-color: rgba(255, 255, 255, 0.035);
+    border-color: rgba(255, 255, 255, 0.07);
+    color: var(--muted);
+    cursor: not-allowed;
+  }
+
+  .bq-skeleton {
+    border-radius: 10px;
+    background-color: #141418;
+    background-image: linear-gradient(
+      110deg,
+      rgba(255, 255, 255, 0.03) 0%,
+      rgba(255, 255, 255, 0.075) 50%,
+      rgba(255, 255, 255, 0.03) 100%
+    );
+    animation: bq-skeleton-pulse 1.9s ease-in-out infinite;
+  }
+
+  .bq-card-enter {
+    animation: bq-card-rise 440ms var(--ease-out) calc(var(--i, 0) * 38ms) both;
+  }
+
   .studio-panel {
     border-radius: var(--radius-panel);
     background-color: #121215;
     background-image:
+      radial-gradient(120% 85% at 0% 0%, rgba(215, 255, 0, 0.03) 0%, transparent 52%),
       linear-gradient(
         165deg,
-        rgba(30, 29, 34, 0.84) 0%,
-        rgba(16, 16, 19, 0.90) 56%,
-        rgba(10, 10, 13, 0.94) 100%
+        rgba(30, 29, 34, 0.85) 0%,
+        rgba(16, 16, 19, 0.91) 56%,
+        rgba(10, 10, 13, 0.95) 100%
       ),
       url('./assets/images/texture_brushed_metal.jpg');
-    background-size: auto, cover;
-    background-position: center, center;
+    background-size: auto, auto, cover;
+    background-position: center, center, center;
     border: 1px dotted rgba(255, 255, 255, 0.16);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.055),
@@ -176,26 +383,33 @@
     border-radius: var(--radius-card);
     background-color: #111114;
     background-image:
+      radial-gradient(120% 90% at 0% 0%, rgba(215, 255, 0, 0.04) 0%, transparent 55%),
       linear-gradient(
         160deg,
-        rgba(28, 27, 32, 0.82) 0%,
-        rgba(15, 15, 18, 0.88) 58%,
-        rgba(10, 10, 12, 0.93) 100%
+        rgba(28, 27, 32, 0.84) 0%,
+        rgba(15, 15, 18, 0.90) 58%,
+        rgba(10, 10, 12, 0.95) 100%
       ),
       url('./assets/images/texture_brushed_metal.jpg');
-    background-size: auto, cover;
-    background-position: center, center;
-    border: 1px dotted rgba(255, 255, 255, 0.14);
+    background-size: auto, auto, cover;
+    background-position: center, center, center;
+    border: 1px dotted rgba(255, 255, 255, 0.15);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.05),
-      0 16px 38px -24px rgba(0, 0, 0, 0.88);
-    transition: border-color var(--motion-hover) var(--ease-out),
-      transform var(--motion-hover) var(--ease-out);
+      inset 0 1px 0 rgba(255, 255, 255, 0.055),
+      0 18px 42px -26px rgba(0, 0, 0, 0.9);
+    transition:
+      border-color 220ms var(--ease-out),
+      box-shadow 240ms var(--ease-out),
+      transform 240ms var(--ease-out);
   }
 
   .studio-card:hover {
-    border-color: rgba(255, 255, 255, 0.24);
-    transform: translateY(-2px);
+    border-color: rgba(215, 255, 0, 0.36);
+    transform: translate3d(0, -2.5px, 0);
+    box-shadow:
+      inset 0 1px 0 rgba(215, 255, 0, 0.1),
+      0 24px 52px -22px rgba(0, 0, 0, 0.95),
+      0 0 24px -16px rgba(215, 255, 0, 0.22);
   }
 
   .studio-input {
@@ -276,8 +490,9 @@
     padding: 3px;
     gap: 2px;
     border-radius: var(--radius-control);
-    background-color: rgba(20, 20, 26, 0.80);
-    border: 0;
+    background-color: rgba(18, 18, 23, 0.90);
+    border: 1px dotted rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   }
 
   .studio-seg-btn {
@@ -290,18 +505,27 @@
     font-size: 13px;
     font-weight: 600;
     color: var(--muted);
-    border: 0;
-    transition: background-color var(--motion-hover) ease, color var(--motion-hover) ease;
+    border: 1px dotted transparent;
+    transition:
+      background-color 180ms var(--ease-out),
+      color 180ms var(--ease-out),
+      border-color 180ms var(--ease-out),
+      transform 140ms var(--ease-out);
   }
 
   .studio-seg-btn:hover:not(:disabled) {
     color: var(--ink);
   }
 
+  .studio-seg-btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
   .studio-seg-btn[data-active='true'] {
     background-color: rgba(255, 255, 255, 0.11);
+    border-color: rgba(255, 255, 255, 0.16);
     color: var(--ink);
-    box-shadow: none;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
   }
 
   .studio-chip {
@@ -312,48 +536,71 @@
     min-height: 36px;
     padding: 0 12px;
     border-radius: var(--radius-chip);
-    border: 0;
-    background-color: rgba(255, 255, 255, 0.075);
+    border: 1px dotted rgba(255, 255, 255, 0.13);
+    background-color: rgba(22, 22, 27, 0.86);
     color: var(--ink-secondary);
     font-size: 13px;
     font-weight: 500;
     white-space: nowrap;
-    transition: background-color var(--motion-hover) ease, color var(--motion-hover) ease;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    transition:
+      background-color 180ms var(--ease-out),
+      border-color 180ms var(--ease-out),
+      color 180ms var(--ease-out),
+      transform 150ms var(--ease-out),
+      box-shadow 180ms var(--ease-out);
   }
 
   .studio-chip:hover:not(:disabled) {
-    background-color: rgba(255, 255, 255, 0.115);
+    background-color: rgba(34, 34, 41, 0.92);
+    border-color: rgba(255, 255, 255, 0.25);
     color: var(--ink);
+  }
+
+  .studio-chip:active:not(:disabled) {
+    transform: scale(0.965);
   }
 
   .studio-chip[data-selected='true'] {
     background-color: var(--accent-soft);
+    border-color: rgba(215, 255, 0, 0.45);
     color: var(--accent);
-    box-shadow: inset 0 0 0 1px rgba(215, 255, 0, 0.25);
+    box-shadow:
+      inset 0 1px 0 rgba(215, 255, 0, 0.14),
+      0 8px 18px -12px rgba(215, 255, 0, 0.26);
   }
 
   .studio-chip:disabled {
     background-color: rgba(255, 255, 255, 0.035);
-    border: 0;
+    border-color: rgba(255, 255, 255, 0.06);
     color: var(--muted);
     cursor: not-allowed;
   }
 
   .studio-modal-row {
-    border-radius: 10px;
-    border: 1px dotted transparent;
-    background-color: transparent;
-    transition: border-color var(--motion-hover) ease, background-color var(--motion-hover) ease;
+    border-radius: 12px;
+    border: 1px dotted rgba(255, 255, 255, 0.11);
+    background-color: rgba(18, 18, 22, 0.72);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+    transition:
+      border-color 180ms var(--ease-out),
+      background-color 180ms var(--ease-out),
+      transform 180ms var(--ease-out),
+      box-shadow 180ms var(--ease-out);
   }
 
   .studio-modal-row:hover:not(:disabled) {
-    border-color: transparent;
-    background-color: rgba(255, 255, 255, 0.07);
+    border-color: rgba(215, 255, 0, 0.34);
+    background-color: rgba(28, 28, 34, 0.88);
+    transform: translate3d(0, -1.5px, 0);
   }
 
   .studio-modal-row[data-selected='true'] {
-    background-color: rgba(215, 255, 0, 0.08);
+    background-color: rgba(215, 255, 0, 0.09);
     border: 1px dotted var(--accent-border);
+    box-shadow:
+      inset 0 1px 0 rgba(215, 255, 0, 0.12),
+      0 10px 24px -16px rgba(215, 255, 0, 0.28);
   }
 
   /* Soft cinematic contrast scrim for overlay typography on imagery */
@@ -1003,9 +1250,11 @@
   position: relative;
   overflow: hidden;
   border-radius: 16px;
-  border: 0;
+  border: 1px dotted rgba(255, 255, 255, 0.14);
   background-color: #0F0F12;
-  box-shadow: 0 28px 64px -28px rgba(0, 0, 0, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.055),
+    0 28px 64px -28px rgba(0, 0, 0, 0.92);
 }
 
 .cinema-spotlight-stage {
@@ -1058,6 +1307,26 @@
   100% {
     transform: translate3d(185%, 0, 0) skewX(-22deg);
     opacity: 0;
+  }
+}
+
+@keyframes bq-card-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes bq-skeleton-pulse {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.92;
   }
 }
 
@@ -1243,11 +1512,16 @@
   .cinema-reveal-init,
   .cinema-reveal-active,
   .cinema-spotlight-active,
+  .bq-card-enter,
   .sheet-slide-up {
     opacity: 1 !important;
     transform: none !important;
     filter: none !important;
     animation: none !important;
+  }
+  .bq-skeleton {
+    animation: none !important;
+    opacity: 0.72 !important;
   }
   .cinema-hero-media-in {
     opacity: 0.62 !important;
@@ -1274,6 +1548,11 @@
   .liquid-glass-surface-strong,
   .liquid-glass-surface-subtle,
   .liquid-glass-accent,
+  .bq-panel,
+  .bq-panel-stage,
+  .bq-card,
+  .bq-card-accent,
+  .bq-card-media,
   .studio-panel,
   .studio-card,
   .cinema-glass-panel,
@@ -1301,6 +1580,7 @@
   .studio-btn-primary,
   .studio-btn-secondary,
   .studio-chip,
+  .bq-chip,
   .studio-seg-btn {
     min-height: 44px;
   }

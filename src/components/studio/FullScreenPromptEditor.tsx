@@ -92,12 +92,12 @@ export function FullScreenPromptEditor({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="slab-opaque-slate fixed inset-0 z-[85] flex h-[100dvh] w-full flex-col text-[var(--ink)] outline-none"
+      className="slab-opaque-slate isolate fixed inset-0 z-[110] flex h-[100dvh] w-full flex-col bg-[#0B0B0D] text-[var(--ink)] outline-none"
     >
       {/* Header */}
-      <header className="slab-opaque-metal flex shrink-0 items-center justify-between gap-3 border-b border-dotted border-white/14 px-4 pb-3 pt-[max(14px,env(safe-area-inset-top))] sm:px-6">
+      <header className="slab-opaque-metal flex shrink-0 items-center justify-between gap-3 border-b border-dotted border-white/14 bg-[#111114] px-4 pb-3 pt-[max(14px,env(safe-area-inset-top))] sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-white/[0.07]">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-dotted border-white/14 bg-white/[0.06]">
             <ModelLogo modelId={modelId} modelName={modelName} kind={kind} size={20} />
           </div>
           <div className="min-w-0">

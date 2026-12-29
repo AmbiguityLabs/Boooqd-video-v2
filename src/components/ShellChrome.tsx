@@ -766,13 +766,13 @@ export function StudioDialog({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="slab-opaque-slate fixed inset-0 z-[80] flex h-[100dvh] w-full flex-col overflow-hidden border-0 text-[var(--ink)] outline-none"
+      className="slab-opaque-slate isolate fixed inset-0 z-[100] flex h-[100dvh] w-full flex-col overflow-hidden border-0 bg-[#0B0B0D] text-[var(--ink)] outline-none"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
       {!hideHeader && (
-        <header className="slab-opaque-metal sticky top-0 z-20 shrink-0 border-b border-dotted border-white/14">
+        <header className="slab-opaque-metal sticky top-0 z-20 shrink-0 border-b border-dotted border-white/14 bg-[#111114]">
           <div className="mx-auto flex h-[var(--header-h)] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3">
               {/* Mobile-only Back button (B6) */}
@@ -786,7 +786,7 @@ export function StudioDialog({
               </button>
 
               {badge && (
-                <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-white/[0.08] text-[var(--ink-secondary)] md:flex">
+                <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-dotted border-white/14 bg-white/[0.06] text-[var(--accent)] md:flex">
                   {badge}
                 </div>
               )}
@@ -825,7 +825,7 @@ export function StudioDialog({
         </button>
       )}
 
-      <div className="flex-1 overflow-y-auto overflow-x-hidden">
+      <div className="slab-opaque-slate flex-1 overflow-y-auto overflow-x-hidden bg-[#0B0B0D]">
         {fullBleed ? (
           <div className="min-h-full w-full">{children}</div>
         ) : (
