@@ -14,8 +14,9 @@ export interface VideoCapabilitySpec {
   supportsDraft: boolean;
 }
 
-// Derived strictly from verified worker/adapters/* validation rules (since /api/v1/catalog/video/:id does not expose input_schema yet).
-const VERIFIED_VIDEO_SPECS: Record<string, VideoCapabilitySpec> = {
+// Derived strictly from verified worker/adapters/* validation rules.
+// NOTE: Backend request pending for /api/v1/catalog/video/:id to expose input_schema directly (D7).
+export const VERIFIED_VIDEO_SPECS: Record<string, VideoCapabilitySpec> = {
   'kling-v4.5-preview': {
     resolutions: ['480p', '1080p'],
     defaultResolution: '1080p',
@@ -49,30 +50,56 @@ export function getVideoModelSpec(modelId: string, inputModes: string[] = [], ca
   };
 }
 
+export function getDurationPresets(spec: Pick<VideoCapabilitySpec, 'minSeconds' | 'maxSeconds'>): number[] {
+  const candidates = [4, 5, 6, 8, 10, 12, 15, 20, 30, 45];
+  const filtered = candidates.filter((d) => d >= spec.minSeconds && d <= spec.maxSeconds);
+  if (filtered.length > 0) return filtered;
+  return [spec.minSeconds];
+}
+
+export function stripPreviewSuffix(id: string): string {
+  return id.replace(/[-_]?preview$/i, '');
+}
+
 export function deriveImageFamily(modelId: string): string {
-  const id = modelId.toLowerCase();
-  if (id.includes('nano-banana') || id.includes('imagen')) return 'Google';
+  const id = stripPreviewSuffix(modelId).toLowerCase();
   if (id.includes('seedream')) return 'Seedream';
   if (id.includes('gpt-image')) return 'GPT Image';
   if (id.includes('flux')) return 'FLUX';
   if (id.includes('ideogram')) return 'Ideogram';
-  if (id.includes('kling') || id.includes('kolors')) return 'Kling';
-  if (id.includes('wan') || id.includes('qwen')) return 'Qwen / Wan';
+  if (id.includes('nano-banana')) return 'Nano Banana';
+  if (id.includes('imagen')) return 'Imagen';
+  if (id.includes('kolors')) return 'Kolors';
   if (id.includes('recraft')) return 'Recraft';
-  if (id.includes('minimax')) return 'MiniMax';
-  const head = id.split(/[-_/]/)[0] || 'Other';
-  return head.charAt(0).toUpperCase() + head.slice(1);
+  if (id.includes('qwen')) return 'Qwen';
+  if (id.includes('wan')) return 'Wan';
+  return formatModelName(id.split(/[-_/]/)[0] || 'Other');
 }
 
 export function formatModelName(id: string): string {
-  return id
+  return stripPreviewSuffix(id)
     .replace(/[_/]+/g, ' ')
     .replace(/-/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
     .replace(/\b\w/g, (ch) => ch.toUpperCase())
     .replace(/\bGpt\b/g, 'GPT')
     .replace(/\bV(\d)/g, 'v$1')
     .replace(/\b2k\b/gi, '2K')
     .replace(/\b4k\b/gi, '4K');
+}
+
+export function resolveModelDisplayName(
+  modelId: string | null | undefined,
+  videoModels: Array<{ id: string; name?: string }> = [],
+  imageModels: Array<{ id: string; name?: string }> = [],
+): string {
+  if (!modelId) return 'Untitled model';
+  const v = videoModels.find((m) => m.id === modelId);
+  if (v?.name && v.name.trim()) return v.name.trim();
+  const im = imageModels.find((m) => m.id === modelId);
+  if (im?.name && im.name.trim()) return im.name.trim();
+  return formatModelName(modelId);
 }
 
 export function getSchemaFieldType(prop: JsonSchemaProperty | undefined): string {

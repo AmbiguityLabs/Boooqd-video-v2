@@ -32,11 +32,22 @@ import {
 } from '../lib/api';
 import { aspectRatioToCss } from '../lib/aspect';
 import { useAuth } from '../lib/auth';
-import { formatModelName, humanizeFieldName } from '../lib/schema';
+import { humanizeFieldName, resolveModelDisplayName } from '../lib/schema';
 import { getCachedJobPrompt } from '../lib/storage';
-import type { GenerationItem, PromptCacheEntry, VideoJobItem } from '../types/studio';
+import {
+  captureVideoPosterFromElement,
+  getCachedVideoPoster,
+  saveCachedVideoPoster,
+} from '../lib/videoPosterCache';
+import type {
+  CatalogImageModel,
+  GenerationItem,
+  PromptCacheEntry,
+  VideoJobItem,
+  VideoModelSummary,
+} from '../types/studio';
 
-type LibraryFilter = 'all' | 'video' | 'image' | 'active';
+type LibraryFilter = 'all' | 'video' | 'image';
 
 type UnifiedItem =
   | { kind: 'video'; id: string; createdAt: string; createdMs: number; data: VideoJobItem }
@@ -51,7 +62,7 @@ interface LibraryStack {
 
 const PAGE_SIZE = 24;
 const MAX_CONCURRENT_MEDIA = 3;
-const MISSING_PROMPT_TEXT = 'এই device-এ prompt পাওয়া যায়নি';
+const MISSING_PROMPT_TEXT = 'Prompt isn’t saved on this device';
 
 function isActiveStatus(status: string): boolean {
   return status === 'queued' || status === 'sending' || status === 'running';
@@ -285,7 +296,7 @@ class MediaFetchQueue {
 function StatusIndicator({ status }: { status: string }) {
   if (isActiveStatus(status)) {
     return (
-      <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--accent)]">
+      <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--accent)]">
         <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" strokeWidth={1.75} aria-hidden="true" />
         <span>{formatStatusLabel(status)}</span>
       </span>
@@ -293,17 +304,51 @@ function StatusIndicator({ status }: { status: string }) {
   }
   if (status === 'failed') {
     return (
-      <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--danger)]">
+      <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--danger)]">
         <XCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
         <span>Failed</span>
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--ok)]">
+    <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--ok)]">
       <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
       <span>Ready</span>
     </span>
+  );
+}
+
+/** Shows cached IndexedDB poster JPEG for opened videos, else neutral ratio tile + play icon (never auto-downloads video blob). */
+function VideoPosterTile({ id }: { id: string }) {
+  const [posterUrl, setPosterUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void getCachedVideoPoster(id).then((url) => {
+      if (alive && url) setPosterUrl(url);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+
+  return (
+    <div className="relative flex h-full w-full items-center justify-center bg-[var(--surface-subtle)] text-[var(--ink)] transition-colors group-hover:bg-[var(--surface-elevated)]">
+      {posterUrl && (
+        <img
+          src={posterUrl}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      )}
+      <span
+        className={`relative z-10 flex h-12 w-12 items-center justify-center rounded-full border border-[var(--line-strong)] transition-transform group-hover:scale-105 ${
+          posterUrl ? 'bg-[var(--overlay-scrim)] text-[var(--ink)]' : 'bg-[var(--surface-elevated)] text-[var(--ink)]'
+        }`}
+      >
+        <Play className="h-5 w-5 translate-x-[1px]" strokeWidth={1.75} aria-hidden="true" />
+      </span>
+    </div>
   );
 }
 
@@ -512,25 +557,36 @@ function DetailMedia({
       controls
       playsInline
       preload="metadata"
-      className="max-h-[68dvh] w-full rounded-[var(--radius-control)] bg-black object-contain"
+      onLoadedData={(e) => {
+        const videoEl = e.currentTarget;
+        const poster = captureVideoPosterFromElement(videoEl);
+        if (poster) {
+          void saveCachedVideoPoster(item.id, poster);
+        }
+      }}
+      className="max-h-[68dvh] w-full rounded-[var(--radius-control)] bg-[var(--bg)] object-contain"
     />
   ) : (
     <img
       key={item.id}
       src={media.url}
       alt="Generated output"
-      className="max-h-[68dvh] w-full rounded-[var(--radius-control)] bg-black object-contain"
+      className="max-h-[68dvh] w-full rounded-[var(--radius-control)] bg-[var(--bg)] object-contain"
     />
   );
 }
 
 export function LibraryView({
   creditsPerBdt,
+  videoModels = [],
+  imageModels = [],
   onRequireAuth,
   onOpenStudio,
   onRecreate,
 }: {
   creditsPerBdt: number | null;
+  videoModels?: VideoModelSummary[];
+  imageModels?: CatalogImageModel[];
   onRequireAuth: (note?: string) => void;
   onOpenStudio: (kind: 'video' | 'image') => void;
   onRecreate: (payload: {
@@ -653,8 +709,8 @@ export function LibraryView({
 
   const handleLoadMore = useCallback(async () => {
     if (!token || loadingMore) return;
-    const fetchVideos = (filter === 'all' || filter === 'video' || filter === 'active') && videoHasMore;
-    const fetchImages = (filter === 'all' || filter === 'image' || filter === 'active') && imageHasMore;
+    const fetchVideos = (filter === 'all' || filter === 'video') && videoHasMore;
+    const fetchImages = (filter === 'all' || filter === 'image') && imageHasMore;
     if (!fetchVideos && !fetchImages) return;
 
     setLoadingMore(true);
@@ -763,7 +819,6 @@ export function LibraryView({
   const filteredItems = useMemo<UnifiedItem[]>(() => {
     if (filter === 'video') return allItems.filter((i) => i.kind === 'video');
     if (filter === 'image') return allItems.filter((i) => i.kind === 'image');
-    if (filter === 'active') return allItems.filter((i) => isActiveStatus(i.data.status));
     return allItems;
   }, [allItems, filter]);
 
@@ -798,18 +853,22 @@ export function LibraryView({
   );
 
   const visibleStacks = useMemo(() => buildStacks(filteredItems), [buildStacks, filteredItems]);
-  // Full stack lookup (so opening a stack in Active filter still keeps full history if all share prompt)
   const fullStackMap = useMemo(() => {
     const map = new Map<string, LibraryStack>();
     for (const s of buildStacks(allItems)) map.set(s.key, s);
     return map;
   }, [buildStacks, allItems]);
 
-  // Group visible stacks by local timezone day
-  const dayGroups = useMemo(() => {
+  // Separate active ("In progress") jobs above date groups (G3)
+  const { inProgressStacks, dayGroups } = useMemo(() => {
+    const activeStacks: LibraryStack[] = [];
     const order: string[] = [];
     const map = new Map<string, { label: string; stacks: LibraryStack[] }>();
     for (const stack of visibleStacks) {
+      if (isActiveStatus(stack.representative.data.status)) {
+        activeStacks.push(stack);
+        continue;
+      }
       const dayKey = localDayKey(stack.representative.createdMs);
       if (!map.has(dayKey)) {
         order.push(dayKey);
@@ -817,7 +876,10 @@ export function LibraryView({
       }
       map.get(dayKey)!.stacks.push(stack);
     }
-    return order.map((key) => ({ key, ...map.get(key)! }));
+    return {
+      inProgressStacks: activeStacks,
+      dayGroups: order.map((key) => ({ key, ...map.get(key)! })),
+    };
   }, [visibleStacks]);
 
   const selectedStack = selectedStackKey ? fullStackMap.get(selectedStackKey) || null : null;
@@ -953,6 +1015,12 @@ export function LibraryView({
       ? extensionFromContentType(activeDetailMedia.contentType, activeDetailItem.kind)
       : null;
 
+  const resolveModelName = useCallback(
+    (modelId: string | null | undefined) =>
+      resolveModelDisplayName(modelId, videoModels, imageModels),
+    [videoModels, imageModels],
+  );
+
   const detailSettingsRows = useMemo(() => {
     if (!activeDetailItem) return [];
     const rows: Array<{ label: string; value: string }> = [];
@@ -960,7 +1028,7 @@ export function LibraryView({
     if (model) {
       rows.push({
         label: 'Model',
-        value: activeDetailItem.kind === 'video' ? model : formatModelName(model),
+        value: resolveModelName(model),
       });
     }
     if (activeDetailItem.kind === 'video') {
@@ -991,13 +1059,13 @@ export function LibraryView({
       }
     }
     return rows;
-  }, [activeDetailItem, activeDetailCached]);
+  }, [activeDetailItem, activeDetailCached, resolveModelName]);
 
   if (!token) {
     return (
       <div className="flex min-h-[68vh] flex-col items-center justify-center bg-[var(--bg)] px-4 pb-24 pt-10 text-center">
         <div className="w-full max-w-sm space-y-4 rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] p-7">
-          <h1 className="text-[20px] font-bold tracking-[-0.02em] text-[var(--ink)]">Library</h1>
+          <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-[var(--ink)]">Library</h1>
           <p className="text-[14px] text-[var(--muted)]">
             Sign in to view your generated videos and images.
           </p>
@@ -1018,7 +1086,7 @@ export function LibraryView({
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
         {/* Header & Filters */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="text-[22px] font-bold tracking-[-0.02em] text-[var(--ink)] sm:text-[26px]">
+          <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
             Library
           </h1>
 
@@ -1029,7 +1097,6 @@ export function LibraryView({
                   { id: 'all', label: 'All' },
                   { id: 'video', label: 'Video' },
                   { id: 'image', label: 'Image' },
-                  { id: 'active', label: 'Active' },
                 ] as const
               ).map((tab) => (
                 <button
@@ -1037,12 +1104,9 @@ export function LibraryView({
                   type="button"
                   role="tab"
                   aria-selected={filter === tab.id}
+                  data-active={filter === tab.id}
                   onClick={() => setFilter(tab.id)}
-                  className={`studio-seg-btn ${
-                    filter === tab.id
-                      ? 'bg-[var(--surface-elevated)] text-[var(--ink)]'
-                      : 'text-[var(--muted)] hover:text-[var(--ink)]'
-                  }`}
+                  className="studio-seg-btn cursor-pointer"
                 >
                   {tab.label}
                 </button>
@@ -1054,12 +1118,12 @@ export function LibraryView({
               onClick={() => void loadFirstPage()}
               disabled={loading}
               aria-label="Refresh library"
-              className="studio-btn-secondary inline-flex h-11 w-11 items-center justify-center disabled:opacity-50 cursor-pointer"
+              className="studio-btn-secondary inline-flex h-11 w-11 items-center justify-center cursor-pointer sm:h-10 sm:w-10"
             >
               {loading ? (
-                <Loader2 className="h-[18px] w-[18px] animate-spin" strokeWidth={1.5} aria-hidden="true" />
+                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.6} aria-hidden="true" />
               ) : (
-                <RefreshCw className="h-[18px] w-[18px]" strokeWidth={1.5} aria-hidden="true" />
+                <RefreshCw className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
               )}
             </button>
           </div>
@@ -1083,59 +1147,58 @@ export function LibraryView({
                 className="overflow-hidden rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)]"
               >
                 <Skeleton className="aspect-[3/4] w-full rounded-none" />
-                <div className="flex items-center justify-between gap-2 px-2.5 py-2">
-                  <Skeleton className="h-3.5 w-14" />
-                  <Skeleton className="h-3.5 w-10" />
+                <div className="space-y-1.5 px-3 py-2.5">
+                  <Skeleton className="h-3.5 w-3/4" />
+                  <Skeleton className="h-3 w-1/2" />
                 </div>
               </div>
             ))}
           </div>
         ) : totalLoadedCount === 0 && !error ? (
-          /* True empty state: one line + Create button */
           <div className="flex flex-col items-center justify-center gap-4 rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] px-6 py-16 text-center">
-            <p className="text-[15px] text-[var(--muted)]">
-              Nothing created yet.
-            </p>
+            <p className="text-[14px] text-[var(--muted)]">Nothing created yet.</p>
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               <button
                 type="button"
                 onClick={() => onOpenStudio('video')}
-                className="studio-btn-primary h-11 px-5 text-[14px] cursor-pointer"
+                className="studio-btn-primary h-[44px] px-5 text-[14px] cursor-pointer"
               >
-                Create
+                Create video
               </button>
               <button
                 type="button"
                 onClick={() => onOpenStudio('image')}
-                className="studio-btn-secondary h-11 px-5 text-[14px] cursor-pointer"
+                className="studio-btn-secondary h-[44px] px-5 text-[14px] cursor-pointer"
               >
                 Create image
               </button>
             </div>
           </div>
         ) : visibleStacks.length === 0 ? (
-          /* Filter empty state: distinct from true empty */
           <div className="flex flex-col items-center justify-center gap-4 rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] px-6 py-14 text-center">
-            <p className="text-[14.5px] text-[var(--muted)]">
-              {filter === 'active'
-                ? 'No active jobs right now.'
-                : filter === 'video'
-                  ? 'No videos in your library yet.'
-                  : 'No images in your library yet.'}
+            <p className="text-[14px] text-[var(--muted)]">
+              {filter === 'video'
+                ? 'No videos in your library yet.'
+                : 'No images in your library yet.'}
             </p>
             <button
               type="button"
               onClick={() => setFilter('all')}
-              className="studio-btn-secondary h-11 px-5 text-[14px] cursor-pointer"
+              className="studio-btn-secondary h-[44px] px-5 text-[14px] cursor-pointer"
             >
               Show all
             </button>
           </div>
         ) : (
           <div className="space-y-8">
-            {dayGroups.map((group) => (
+            {[
+              ...(inProgressStacks.length > 0
+                ? [{ key: '__in_progress__', label: 'In progress', stacks: inProgressStacks }]
+                : []),
+              ...dayGroups,
+            ].map((group) => (
               <section key={group.key} className="space-y-3">
-                <h2 className="text-[13px] font-medium tracking-[0.02em] text-[var(--muted)]">
+                <h2 className="text-[14px] font-medium text-[var(--muted)]">
                   {group.label}
                 </h2>
 
@@ -1151,12 +1214,8 @@ export function LibraryView({
                       ? item.data.aspect_ratio || '16:9'
                       : cached?.aspectRatio || '3:4';
                     const costText = formatCreditNumber(item.data.cost, creditsPerBdt, 'cost');
-                    const refunded =
-                      failed &&
-                      typeof item.data.refunded_credits === 'number' &&
-                      item.data.refunded_credits > 0
-                        ? formatCreditNumber(item.data.refunded_credits, creditsPerBdt, 'balance')
-                        : null;
+                    const displayTitle =
+                      cached?.prompt?.trim() || resolveModelName(item.data.model);
 
                     return (
                       <article
@@ -1173,12 +1232,7 @@ export function LibraryView({
                         >
                           {ready ? (
                             isVideo ? (
-                              /* Video cards NEVER auto-download in the grid: placeholder + play icon */
-                              <div className="flex h-full w-full flex-col items-center justify-center bg-black/90 text-[var(--ink)] transition-colors group-hover:bg-black">
-                                <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--surface-elevated)] text-[var(--ink)] transition-transform group-hover:scale-105">
-                                  <Play className="h-5 w-5 translate-x-[1px]" strokeWidth={1.75} aria-hidden="true" />
-                                </span>
-                              </div>
+                              <VideoPosterTile id={item.id} />
                             ) : (
                               <LazyImageThumb
                                 id={item.id}
@@ -1201,26 +1255,27 @@ export function LibraryView({
                           )}
 
                           {stack.count > 1 && (
-                            <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-[var(--line-strong)] bg-black/80 px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--ink)] tabular-nums">
+                            <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-[var(--line-strong)] bg-[var(--overlay-scrim)] px-2 py-0.5 font-mono text-[12px] font-medium tabular-nums text-[var(--ink)]">
                               <Layers className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                              <span>{stack.count} takes</span>
+                              <span>{stack.count}</span>
                             </span>
                           )}
                         </button>
 
-                        {/* Minimal card metadata: status, duration/type, cost (+ refund only on failed & refunded_credits > 0) */}
-                        <div className="space-y-1 px-2.5 py-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <StatusIndicator status={item.data.status} />
-                            <span className="font-mono text-[11.5px] text-[var(--muted)] tabular-nums">
+                        {/* G1: 1-line prompt (fallback model name) + 5s ৳80 (no Ready badge on done cards) */}
+                        <div className="space-y-0.5 px-3 py-2.5">
+                          <p
+                            dir="auto"
+                            className="truncate text-[14px] font-medium text-[var(--ink)]"
+                          >
+                            {displayTitle}
+                          </p>
+                          <div className="flex items-center justify-between gap-2 text-[12px] text-[var(--muted)]">
+                            <span className="font-mono tabular-nums">
                               {isVideo ? `${item.data.seconds}s` : 'Image'} · ৳{costText}
                             </span>
+                            {(active || failed) && <StatusIndicator status={item.data.status} />}
                           </div>
-                          {refunded && (
-                            <p className="font-mono text-[11px] text-[var(--ok)] tabular-nums">
-                              Refunded ৳{refunded}
-                            </p>
-                          )}
                         </div>
                       </article>
                     );
@@ -1235,7 +1290,7 @@ export function LibraryView({
                   type="button"
                   onClick={() => void handleLoadMore()}
                   disabled={loadingMore}
-                  className="studio-btn-secondary inline-flex h-11 items-center gap-2 px-6 text-[14px] disabled:opacity-50 cursor-pointer"
+                  className="studio-btn-secondary inline-flex min-h-[44px] items-center gap-2 px-6 text-[14px] cursor-pointer"
                 >
                   {loadingMore && (
                     <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
@@ -1248,27 +1303,19 @@ export function LibraryView({
         )}
       </div>
 
-      {/* Full-Screen Detail Dialog */}
+      {/* Full-Screen Detail Dialog (A5, G4) */}
       <StudioDialog
         open={Boolean(selectedStack && activeDetailItem)}
         fullBleed
-        title={
-          activeDetailItem
-            ? activeDetailItem.kind === 'video'
-              ? activeDetailItem.data.model || 'Video'
-              : formatModelName(activeDetailItem.data.model)
-            : ''
-        }
+        title={activeDetailItem ? resolveModelName(activeDetailItem.data.model) : ''}
         subtitle={
-          selectedStack && activeDetailItem
-            ? `${selectedStack.count > 1 ? `Take ${clampedTakeIdx + 1} of ${selectedStack.count} · ` : ''}${formatStatusLabel(activeDetailItem.data.status)} · ৳${formatCreditNumber(activeDetailItem.data.cost, creditsPerBdt, 'cost')}`
-            : undefined
+          activeDetailItem ? formatDateTimeLocal(activeDetailItem.createdMs) : undefined
         }
         badge={
           activeDetailItem?.kind === 'video' ? (
-            <Clapperboard className="h-[18px] w-[18px]" strokeWidth={1.75} />
+            <Clapperboard className="h-4 w-4" strokeWidth={1.6} />
           ) : (
-            <ImageIcon className="h-[18px] w-[18px]" strokeWidth={1.75} />
+            <ImageIcon className="h-4 w-4" strokeWidth={1.6} />
           )
         }
         onClose={handleCloseDetail}
@@ -1403,12 +1450,12 @@ export function LibraryView({
                         type="button"
                         disabled={clampedTakeIdx <= 0}
                         onClick={() => scrollMobileToTake(Math.max(0, clampedTakeIdx - 1))}
-                        className="studio-btn-secondary inline-flex h-11 items-center gap-1.5 px-4 text-[13.5px] disabled:opacity-40 cursor-pointer"
+                        className="studio-btn-secondary inline-flex h-11 items-center gap-1.5 px-4 text-[14px] cursor-pointer"
                       >
                         <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                         <span>Prev</span>
                       </button>
-                      <span className="font-mono text-[12.5px] text-[var(--muted)] tabular-nums">
+                      <span className="font-mono text-[12px] text-[var(--muted)] tabular-nums">
                         Take {clampedTakeIdx + 1} / {selectedStack.count}
                       </span>
                       <button
@@ -1417,7 +1464,7 @@ export function LibraryView({
                         onClick={() =>
                           scrollMobileToTake(Math.min(selectedStack.count - 1, clampedTakeIdx + 1))
                         }
-                        className="studio-btn-secondary inline-flex h-11 items-center gap-1.5 px-4 text-[13.5px] disabled:opacity-40 cursor-pointer"
+                        className="studio-btn-secondary inline-flex h-11 items-center gap-1.5 px-4 text-[14px] cursor-pointer"
                       >
                         <span>Next</span>
                         <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -1442,9 +1489,6 @@ export function LibraryView({
               <div className="space-y-5">
                 <div className="flex items-center justify-between gap-3">
                   <StatusIndicator status={activeDetailItem.data.status} />
-                  <span className="font-mono text-[12.5px] text-[var(--muted)] tabular-nums">
-                    ৳{formatCreditNumber(activeDetailItem.data.cost, creditsPerBdt, 'cost')}
-                  </span>
                 </div>
 
                 {/* Refund shown ONLY on failed when refunded_credits > 0 */}
@@ -1459,11 +1503,10 @@ export function LibraryView({
                     </div>
                   )}
 
-                {/* Prompt */}
                 <div className="space-y-2 border-t border-[var(--line)] pt-4">
                   <p className="text-[12px] font-medium text-[var(--muted)]">Prompt</p>
                   {activeDetailCached?.prompt?.trim() ? (
-                    <p className="text-[14.5px] leading-relaxed text-[var(--ink)]">
+                    <p dir="auto" className="text-[14px] leading-relaxed text-[var(--ink)]">
                       {activeDetailCached.prompt}
                     </p>
                   ) : (
@@ -1471,27 +1514,21 @@ export function LibraryView({
                   )}
                 </div>
 
-                {/* Settings & Date */}
+                {/* Settings & Details (Date is in subtitle; Cost shown once here — G4) */}
                 <div className="space-y-2 border-t border-[var(--line)] pt-4">
                   <p className="text-[12px] font-medium text-[var(--muted)]">Details</p>
-                  <dl className="space-y-1.5 text-[13px]">
+                  <dl className="space-y-1.5 text-[14px]">
                     {detailSettingsRows.map((row) => (
                       <div key={row.label} className="flex items-start justify-between gap-4">
                         <dt className="shrink-0 text-[var(--muted)]">{row.label}</dt>
-                        <dd className="text-right font-mono text-[var(--ink)] tabular-nums break-words">
+                        <dd className="break-words text-right font-mono tabular-nums text-[var(--ink)]">
                           {row.value}
                         </dd>
                       </div>
                     ))}
                     <div className="flex items-start justify-between gap-4">
-                      <dt className="shrink-0 text-[var(--muted)]">Date</dt>
-                      <dd className="text-right font-mono text-[var(--ink)] tabular-nums">
-                        {formatDateTimeLocal(activeDetailItem.createdMs)}
-                      </dd>
-                    </div>
-                    <div className="flex items-start justify-between gap-4">
                       <dt className="shrink-0 text-[var(--muted)]">Cost</dt>
-                      <dd className="text-right font-mono text-[var(--ink)] tabular-nums">
+                      <dd className="text-right font-mono tabular-nums text-[var(--ink)]">
                         ৳{formatCreditNumber(activeDetailItem.data.cost, creditsPerBdt, 'cost')}
                       </dd>
                     </div>
@@ -1547,7 +1584,7 @@ export function LibraryView({
                     <button
                       type="button"
                       disabled
-                      className="studio-btn-secondary flex h-11 items-center justify-center gap-2 px-4 text-[13.5px] opacity-40"
+                      className="studio-btn-secondary flex h-11 items-center justify-center gap-2 px-4 text-[14px]"
                     >
                       <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                       <span>Download</span>
@@ -1562,7 +1599,7 @@ export function LibraryView({
                         void handleCopyPrompt(activeDetailCached.prompt);
                       }
                     }}
-                    className="studio-btn-secondary flex h-11 items-center justify-center gap-2 px-4 text-[13.5px] disabled:opacity-40 cursor-pointer"
+                    className="studio-btn-secondary flex h-11 items-center justify-center gap-2 px-4 text-[14px] cursor-pointer"
                   >
                     {copiedPrompt ? (
                       <>
@@ -1590,7 +1627,7 @@ export function LibraryView({
                           type="button"
                           disabled={cancellingId === activeDetailItem.id}
                           onClick={() => void handleCancel(activeDetailItem)}
-                          className="h-10 rounded-[var(--radius-control)] bg-[var(--danger)] px-3 text-[13px] font-semibold text-white disabled:opacity-50 cursor-pointer"
+                          className="h-10 rounded-[var(--radius-control)] bg-[var(--danger)] px-3 text-[14px] font-semibold text-white cursor-pointer disabled:bg-[var(--surface-elevated)] disabled:text-[var(--muted)] disabled:border disabled:border-[var(--line)] disabled:cursor-not-allowed"
                         >
                           {cancellingId === activeDetailItem.id ? 'Cancelling…' : 'Confirm cancel'}
                         </button>

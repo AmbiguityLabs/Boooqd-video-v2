@@ -41,12 +41,11 @@ const HOSTED_RETURN_KEY = 'boooqd.hosted_checkout_pending.v1';
 
 type PaymentStep = 'amount' | 'order' | 'send' | 'verify' | 'receipt';
 
-const STEP_LIST: { id: PaymentStep; label: string }[] = [
+const STEP_LIST: { id: Exclude<PaymentStep, 'receipt'>; label: string }[] = [
   { id: 'amount', label: 'Amount' },
   { id: 'order', label: 'Order' },
   { id: 'send', label: 'Send' },
   { id: 'verify', label: 'Verify' },
-  { id: 'receipt', label: 'Receipt' },
 ];
 
 interface StoredPendingOrder {
@@ -481,41 +480,37 @@ export function WalletView({
     }
   };
 
-  const currentStepIndex = STEP_LIST.findIndex((s) => s.id === step);
+  const currentStepIndex =
+    step === 'receipt'
+      ? STEP_LIST.length
+      : STEP_LIST.findIndex((s) => s.id === step);
+  const displayStepNum = Math.min(STEP_LIST.length, Math.max(1, currentStepIndex + 1));
+  const currentStepLabel =
+    step === 'receipt'
+      ? 'Done'
+      : STEP_LIST[Math.max(0, currentStepIndex)]?.label || 'Amount';
 
   return (
     <section className="mx-auto flex w-full max-w-[640px] flex-col gap-6 px-4 pb-28 pt-6 md:pb-14 md:pt-8">
-      {/* 1. Large Balance (Skeleton on load, ErrorState on fail, never fake ৳0) */}
+      <h1 className="sr-only">Wallet</h1>
+
+      {/* 1. Large Balance (no email beside Balance — H4) */}
       <div className="rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-6">
         <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-medium text-[var(--muted)]">Balance</span>
+          <span className="text-[12px] font-medium text-[var(--muted)]">Balance</span>
 
           {!token ? (
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-[15px] text-[var(--ink-secondary)]">
-                Sign in to view your wallet balance.
-              </p>
-              <button
-                type="button"
-                onClick={() => onRequireAuth('Sign in to manage your wallet.')}
-                className="studio-btn-primary h-11 shrink-0 px-5 text-[14px] cursor-pointer"
-              >
-                Sign in
-              </button>
-            </div>
+            <p className="text-[14px] text-[var(--ink-secondary)]">
+              Sign in to view your wallet balance and add credits.
+            </p>
           ) : walletLoading && !wallet ? (
             <Skeleton className="h-12 w-40" />
           ) : walletError ? (
             <ErrorState message={walletError} onRetry={onRefreshWallet} retryLabel="Retry" />
           ) : balanceText !== null ? (
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="font-mono text-[40px] font-semibold leading-none tracking-[-0.03em] text-[var(--ink)] tabular-nums sm:text-[48px]">
-                {balanceText}
-              </span>
-              {user?.email && (
-                <span className="truncate text-[13px] text-[var(--muted)]">{user.email}</span>
-              )}
-            </div>
+            <span className="font-mono text-[40px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-[var(--ink)]">
+              {balanceText}
+            </span>
           ) : (
             <Skeleton className="h-12 w-40" />
           )}
@@ -532,43 +527,65 @@ export function WalletView({
       )}
 
       {/* 2 & 3. Amount & Payment Flow */}
-      <div className="rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-6 space-y-5">
-        {/* Step indicator */}
-        <ol className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1" aria-label="Payment steps">
-          {STEP_LIST.map((item, idx) => {
-            const active = idx === currentStepIndex;
-            const done = idx < currentStepIndex;
-            return (
-              <li
-                key={item.id}
-                aria-current={active ? 'step' : undefined}
-                className={`flex shrink-0 items-center gap-1.5 text-[12px] ${
-                  active
-                    ? 'font-semibold text-[var(--accent)]'
-                    : done
-                      ? 'text-[var(--ink-secondary)]'
-                      : 'text-[var(--text-muted)]'
-                }`}
-              >
-                <span
-                  className={`flex h-5 w-5 items-center justify-center rounded-full border font-mono text-[11px] tabular-nums ${
-                    active
-                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                      : done
-                        ? 'border-[var(--line-strong)] bg-[var(--surface-elevated)] text-[var(--ink)]'
-                        : 'border-[var(--line)] text-[var(--text-muted)]'
-                  }`}
-                >
-                  {idx + 1}
-                </span>
-                <span>{item.label}</span>
-                {idx < STEP_LIST.length - 1 && (
-                  <span className="mx-1 h-px w-3 bg-[var(--line)]" aria-hidden="true" />
-                )}
-              </li>
-            );
-          })}
-        </ol>
+      <div className="space-y-5 rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-6">
+        {/* 4-step indicator excluding Receipt (A3) */}
+        {token && step !== 'receipt' && (
+          <div className="space-y-2.5">
+            {/* Mobile: Step X of 4 + 4-segment bar */}
+            <div className="space-y-2 sm:hidden">
+              <p className="font-mono text-[12px] font-medium tabular-nums text-[var(--ink-secondary)]">
+                Step {displayStepNum} of 4: <span className="font-sans text-[var(--ink)]">{currentStepLabel}</span>
+              </p>
+              <div className="grid grid-cols-4 gap-1.5" aria-hidden="true">
+                {STEP_LIST.map((item, idx) => (
+                  <span
+                    key={item.id}
+                    className={`h-1 rounded-full ${
+                      idx <= currentStepIndex ? 'bg-[var(--accent)]' : 'bg-[var(--line-strong)]'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Desktop (>=640px): full 4 labels */}
+            <ol className="hidden items-center justify-between gap-2 sm:flex" aria-label="Payment steps">
+              {STEP_LIST.map((item, idx) => {
+                const active = idx === currentStepIndex;
+                const done = idx < currentStepIndex;
+                return (
+                  <li
+                    key={item.id}
+                    aria-current={active ? 'step' : undefined}
+                    className={`flex flex-1 items-center gap-2 text-[12px] ${
+                      active
+                        ? 'font-semibold text-[var(--ink)]'
+                        : done
+                          ? 'text-[var(--ink-secondary)]'
+                          : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border font-mono text-[12px] tabular-nums ${
+                        active
+                          ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--ink)]'
+                          : done
+                            ? 'border-[var(--line-strong)] bg-[var(--surface-elevated)] text-[var(--ink)]'
+                            : 'border-[var(--line)] text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {idx + 1}
+                    </span>
+                    <span className="truncate">{item.label}</span>
+                    {idx < STEP_LIST.length - 1 && (
+                      <span className="h-px flex-1 bg-[var(--line)]" aria-hidden="true" />
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        )}
 
         {methodsLoading && (
           <div className="space-y-3">
@@ -613,56 +630,70 @@ export function WalletView({
               </div>
             )}
 
-            <div className="space-y-1.5">
-              <label htmlFor="wallet-amount" className="block text-[13px] font-medium text-[var(--ink-secondary)]">
-                Custom amount {minTopup !== null && maxTopup !== null ? `(৳${minTopup}–৳${maxTopup.toLocaleString('en-US')})` : ''}
-              </label>
-              <input
-                id="wallet-amount"
-                type="number"
-                min={minTopup ?? undefined}
-                max={maxTopup ?? undefined}
-                value={amount || ''}
-                onChange={(e) => {
-                  setAmount(Number(e.target.value) || 0);
-                  setError(null);
-                }}
-                className="studio-input h-12 w-full px-4 font-mono text-[16px] tabular-nums"
-              />
-              {amountError && (
-                <p className="text-[12.5px] text-[var(--danger)]">{amountError}</p>
-              )}
-            </div>
-
-            {directVerifyAvailable && (
+            {!token ? (
               <button
                 type="button"
-                disabled={busy || Boolean(amountError)}
-                onClick={() => void handleCreateOrder()}
-                className="studio-btn-primary flex h-12 w-full items-center justify-center gap-2 px-5 text-[15px] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                onClick={() => onRequireAuth('Sign in to add money to your wallet.')}
+                className="studio-btn-primary flex h-[52px] w-full items-center justify-center px-5 text-[14px] cursor-pointer"
               >
-                {busy && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />}
-                <span>Create order · ৳{amount.toLocaleString('en-US')}</span>
+                Sign in to add money
               </button>
-            )}
+            ) : (
+              <>
+                <div className="space-y-1.5">
+                  <label htmlFor="wallet-amount" className="block text-[12px] font-medium text-[var(--ink-secondary)]">
+                    Custom amount {minTopup !== null && maxTopup !== null ? `(৳${minTopup}–৳${maxTopup.toLocaleString('en-US')})` : ''}
+                  </label>
+                  <input
+                    id="wallet-amount"
+                    type="number"
+                    min={minTopup ?? undefined}
+                    max={maxTopup ?? undefined}
+                    value={amount || ''}
+                    onChange={(e) => {
+                      setAmount(Number(e.target.value) || 0);
+                      setError(null);
+                    }}
+                    className="studio-input h-12 w-full px-4 font-mono text-[16px] tabular-nums"
+                  />
+                  {amountError && (
+                    <p className="text-[12px] text-[var(--danger)]">{amountError}</p>
+                  )}
+                </div>
 
-            {hostedCheckoutAvailable && (
-              <button
-                type="button"
-                disabled={hostedBusy || Boolean(amountError)}
-                onClick={() => void handleHosted()}
-                className="studio-btn-secondary flex h-12 w-full items-center justify-center gap-2 px-5 text-[14px] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {hostedBusy && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />}
-                <span>Pay with hosted checkout</span>
-                <ExternalLink className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-              </button>
-            )}
+                {directVerifyAvailable && (
+                  <button
+                    type="button"
+                    disabled={busy || Boolean(amountError)}
+                    onClick={() => void handleCreateOrder()}
+                    className="studio-btn-primary flex h-[52px] w-full items-center justify-center gap-2 px-5 font-mono text-[14px] tabular-nums cursor-pointer"
+                  >
+                    {busy && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />}
+                    <span>Add ৳{amount.toLocaleString('en-US')}</span>
+                  </button>
+                )}
 
-            {!directVerifyAvailable && !hostedCheckoutAvailable && (
-              <p className="rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface-subtle)] px-4 py-3 text-[13px] text-[var(--muted)]">
-                Top-up payments are currently unavailable.
-              </p>
+                {hostedCheckoutAvailable && (
+                  <div className="flex justify-center">
+                    <button
+                      type="button"
+                      disabled={hostedBusy || Boolean(amountError)}
+                      onClick={() => void handleHosted()}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3 text-[14px] text-[var(--muted)] underline-offset-4 transition-colors hover:text-[var(--ink)] hover:underline cursor-pointer disabled:text-[var(--text-muted)] disabled:cursor-not-allowed"
+                    >
+                      {hostedBusy && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />}
+                      <span>Pay on a checkout page</span>
+                      <ExternalLink className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+
+                {!directVerifyAvailable && !hostedCheckoutAvailable && (
+                  <p className="rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface-subtle)] px-4 py-3 text-[14px] text-[var(--muted)]">
+                    Top-up payments are currently unavailable.
+                  </p>
+                )}
+              </>
             )}
           </div>
         )}
@@ -748,7 +779,7 @@ export function WalletView({
                     type="button"
                     disabled={!activeMethod}
                     onClick={() => setStep('send')}
-                    className="studio-btn-primary h-12 flex-1 px-5 text-[15px] cursor-pointer disabled:opacity-50"
+                    className="studio-btn-primary h-12 flex-1 px-5 text-[15px] cursor-pointer"
                   >
                     Next: send money
                   </button>
@@ -938,14 +969,14 @@ export function WalletView({
                     type="button"
                     disabled={busy}
                     onClick={() => setStep('send')}
-                    className="studio-btn-secondary h-12 px-5 text-[14px] cursor-pointer disabled:opacity-50"
+                    className="studio-btn-secondary h-12 px-5 text-[14px] cursor-pointer"
                   >
                     Back
                   </button>
                   <button
                     type="submit"
                     disabled={busy || isExpired}
-                    className="studio-btn-primary flex h-12 flex-1 items-center justify-center gap-2 px-5 text-[15px] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                    className="studio-btn-primary flex h-12 flex-1 items-center justify-center gap-2 px-5 text-[15px] cursor-pointer disabled:cursor-not-allowed"
                   >
                     {busy && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />}
                     <span>{busy ? 'Verifying…' : 'Verify payment'}</span>
@@ -999,128 +1030,123 @@ export function WalletView({
         )}
       </div>
 
-      {/* 4. History (Orders & Ledger — independent loading, empty, error) */}
-      <div className="rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] overflow-hidden">
-        <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-3">
-          <h2 className="text-[15px] font-semibold text-[var(--ink)]">History</h2>
-          <div className="studio-segmented" role="tablist" aria-label="Wallet history">
-            {(['orders', 'ledger'] as const).map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                role="tab"
-                aria-selected={historyTab === tab}
-                onClick={() => setHistoryTab(tab)}
-                className={`studio-seg-btn ${
-                  historyTab === tab
-                    ? 'bg-[var(--surface-elevated)] text-[var(--ink)]'
-                    : 'text-[var(--muted)] hover:text-[var(--ink)]'
-                }`}
-              >
-                {tab === 'orders' ? 'Orders' : 'Ledger'}
-              </button>
-            ))}
+      {/* 4. History (hidden when signed out — H1; borderless EmptyState — H5) */}
+      {token && (
+        <div className="overflow-hidden rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)]">
+          <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-3">
+            <h2 className="text-[16px] font-semibold text-[var(--ink)]">History</h2>
+            <div className="studio-segmented" role="tablist" aria-label="Wallet history">
+              {(['orders', 'ledger'] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={historyTab === tab}
+                  data-active={historyTab === tab}
+                  onClick={() => setHistoryTab(tab)}
+                  className="studio-seg-btn cursor-pointer"
+                >
+                  {tab === 'orders' ? 'Orders' : 'Ledger'}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
 
-        {!token ? (
-          <div className="p-4">
-            <EmptyState
-              title="Sign in to view history"
-              description="Your top-up orders and credit ledger appear here."
-              action={{ label: 'Sign in', onClick: () => onRequireAuth('Sign in to view your wallet history.') }}
-            />
-          </div>
-        ) : historyTab === 'orders' ? (
-          ordersLoading ? (
+          {historyTab === 'orders' ? (
+            ordersLoading ? (
+              <div className="space-y-2 p-4">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Skeleton key={i} className="h-12 w-full" />
+                ))}
+              </div>
+            ) : ordersError ? (
+              <div className="p-4">
+                <ErrorState message={ordersError} onRetry={() => void loadOrders()} />
+              </div>
+            ) : orders.length === 0 ? (
+              <EmptyState
+                borderless
+                title="No orders yet"
+                description="Top-up orders will appear here."
+              />
+            ) : (
+              <div className="divide-y divide-[var(--line-subtle)]">
+                {orders.map((ord) => {
+                  const status = orderStatusMeta(ord.status);
+                  const reason = ord.failure_reason
+                    ? sanitizeUserMessage(ord.failure_reason, 'Payment could not be completed.')
+                    : null;
+                  return (
+                    <div key={ord.id} className="flex items-start justify-between gap-3 px-4 py-3.5 text-[14px]">
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="font-mono font-medium tabular-nums text-[var(--ink)]">
+                          ৳{ord.amount_bdt.toLocaleString('en-US')}
+                        </p>
+                        <p className="truncate text-[12px] text-[var(--muted)]">
+                          {ord.trx_id || new Date(ord.created_at).toLocaleDateString()}
+                        </p>
+                        {reason && (
+                          <p className="text-[12px] text-[var(--danger)]">{reason}</p>
+                        )}
+                      </div>
+                      <span className={`inline-flex shrink-0 items-center gap-1.5 text-[12px] font-medium ${status.className}`}>
+                        {status.icon}
+                        <span>{status.label}</span>
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )
+          ) : ledgerLoading ? (
             <div className="space-y-2 p-4">
               {Array.from({ length: 4 }).map((_, i) => (
                 <Skeleton key={i} className="h-12 w-full" />
               ))}
             </div>
-          ) : ordersError ? (
+          ) : ledgerError ? (
             <div className="p-4">
-              <ErrorState message={ordersError} onRetry={() => void loadOrders()} />
+              <ErrorState message={ledgerError} onRetry={() => void loadLedger()} />
             </div>
-          ) : orders.length === 0 ? (
-            <div className="p-4">
-              <EmptyState title="No orders yet" description="Top-up orders will appear here." />
-            </div>
+          ) : ledger.length === 0 ? (
+            <EmptyState
+              borderless
+              title="No credit activity yet"
+              description="Credit additions and deductions appear here."
+            />
           ) : (
             <div className="divide-y divide-[var(--line-subtle)]">
-              {orders.map((ord) => {
-                const status = orderStatusMeta(ord.status);
-                const reason = ord.failure_reason
-                  ? sanitizeUserMessage(ord.failure_reason, 'Payment could not be completed.')
-                  : null;
+              {ledger.map((entry) => {
+                const isCredit = entry.delta >= 0;
+                const formatted = formatCreditNumber(
+                  Math.abs(entry.delta),
+                  wallet?.credits_per_bdt ?? creditsPerBdt,
+                  'cost',
+                );
                 return (
-                  <div key={ord.id} className="flex items-start justify-between gap-3 px-4 py-3.5 text-[13px]">
+                  <div key={entry.id} className="flex items-center justify-between gap-3 px-4 py-3.5 text-[14px]">
                     <div className="min-w-0 space-y-0.5">
-                      <p className="font-mono font-medium text-[var(--ink)] tabular-nums">
-                        ৳{ord.amount_bdt.toLocaleString('en-US')}
+                      <p className="truncate font-medium capitalize text-[var(--ink)]">
+                        {entry.reason.replace(/_/g, ' ')}
                       </p>
-                      <p className="truncate text-[12px] text-[var(--muted)]">
-                        {ord.trx_id || new Date(ord.created_at).toLocaleDateString()}
+                      <p className="text-[12px] text-[var(--muted)]">
+                        {new Date(entry.created_at).toLocaleDateString()}
                       </p>
-                      {reason && (
-                        <p className="text-[12px] text-[var(--danger)]">{reason}</p>
-                      )}
                     </div>
-                    <span className={`inline-flex shrink-0 items-center gap-1.5 font-medium ${status.className}`}>
-                      {status.icon}
-                      <span>{status.label}</span>
+                    <span
+                      className={`shrink-0 font-mono font-medium tabular-nums ${
+                        isCredit ? 'text-[var(--ok)]' : 'text-[var(--ink-secondary)]'
+                      }`}
+                    >
+                      {isCredit ? '+' : '-'}৳{formatted}
                     </span>
                   </div>
                 );
               })}
             </div>
-          )
-        ) : ledgerLoading ? (
-          <div className="space-y-2 p-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-12 w-full" />
-            ))}
-          </div>
-        ) : ledgerError ? (
-          <div className="p-4">
-            <ErrorState message={ledgerError} onRetry={() => void loadLedger()} />
-          </div>
-        ) : ledger.length === 0 ? (
-          <div className="p-4">
-            <EmptyState title="No credit activity yet" description="Credit additions and deductions appear here." />
-          </div>
-        ) : (
-          <div className="divide-y divide-[var(--line-subtle)]">
-            {ledger.map((entry) => {
-              const isCredit = entry.delta >= 0;
-              const formatted = formatCreditNumber(
-                Math.abs(entry.delta),
-                wallet?.credits_per_bdt ?? creditsPerBdt,
-                'cost',
-              );
-              return (
-                <div key={entry.id} className="flex items-center justify-between gap-3 px-4 py-3.5 text-[13px]">
-                  <div className="min-w-0 space-y-0.5">
-                    <p className="truncate font-medium capitalize text-[var(--ink)]">
-                      {entry.reason.replace(/_/g, ' ')}
-                    </p>
-                    <p className="text-[12px] text-[var(--muted)]">
-                      {new Date(entry.created_at).toLocaleDateString()}
-                    </p>
-                  </div>
-                  <span
-                    className={`shrink-0 font-mono font-medium tabular-nums ${
-                      isCredit ? 'text-[var(--ok)]' : 'text-[var(--ink-secondary)]'
-                    }`}
-                  >
-                    {isCredit ? '+' : '-'}৳{formatted}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }

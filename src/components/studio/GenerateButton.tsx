@@ -4,24 +4,24 @@ import type { PrimaryActionState } from './studioUtils';
 
 export function GenerateButton({
   state,
-  loading = false,
+  loading,
   onClick,
-  className = '',
 }: {
   state: PrimaryActionState;
-  loading?: boolean;
+  loading: boolean;
   onClick: () => void;
-  className?: string;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={state.disabled}
-      className={`studio-btn-primary inline-flex h-12 w-full items-center justify-center gap-2 px-5 text-[15px] font-semibold tabular-nums cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${className}`.trim()}
+      className="studio-btn-primary inline-flex h-[52px] w-full items-center justify-center gap-2 px-5 font-mono text-[14px] font-semibold tabular-nums cursor-pointer"
     >
-      {loading && <Loader2 className="h-4 w-4 animate-spin shrink-0" strokeWidth={1.75} aria-hidden="true" />}
-      <span className="truncate">{state.label}</span>
+      {loading && (
+        <Loader2 className="h-4 w-4 shrink-0 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+      )}
+      <span>{state.label}</span>
     </button>
   );
 }

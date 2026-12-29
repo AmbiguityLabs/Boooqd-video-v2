@@ -1,95 +1,26 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ChevronDown,
+  ArrowLeft,
+  LogIn,
   LogOut,
   Menu,
+  Search,
   SlidersHorizontal,
-  User,
   X,
 } from 'lucide-react';
 import {
-  ALL_NAV_ITEMS,
   NAV_ITEM_MAP,
   type AppRoute,
   type NavItemId,
 } from '../lib/navConfig';
 import { BrandLogo } from './BrandLogo';
-import { ScrollProgressRail } from './MotionChrome';
 import { useFocusTrap } from '../lib/useFocusTrap';
 
 export type { AppRoute };
 
-/** SVG optical displacement filter powering crystal-clear liquid glass refraction (not frosted blur) */
-function LiquidGlassRefractionFilter() {
-  return (
-    <svg
-      aria-hidden="true"
-      width="0"
-      height="0"
-      className="pointer-events-none fixed left-0 top-0 h-0 w-0 overflow-hidden"
-    >
-      <defs>
-        <filter
-          id="liquid-glass-refract"
-          x="-10%"
-          y="-10%"
-          width="120%"
-          height="120%"
-          colorInterpolationFilters="sRGB"
-        >
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.012 0.045"
-            numOctaves="2"
-            seed="7"
-            result="noise"
-          />
-          <feGaussianBlur in="noise" stdDeviation="2.5" result="smoothNoise" />
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="smoothNoise"
-            scale="18"
-            xChannelSelector="R"
-            yChannelSelector="G"
-            result="displaced"
-          />
-          <feGaussianBlur in="displaced" stdDeviation="0.45" result="cleanGlass" />
-        </filter>
-        <filter
-          id="liquid-pill-refract"
-          x="-20%"
-          y="-20%"
-          width="140%"
-          height="140%"
-          colorInterpolationFilters="sRGB"
-        >
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.016 0.038"
-            numOctaves="2"
-            seed="11"
-            result="pillNoise"
-          />
-          <feGaussianBlur in="pillNoise" stdDeviation="2.2" result="smoothPillNoise" />
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="smoothPillNoise"
-            scale="26"
-            xChannelSelector="R"
-            yChannelSelector="G"
-            result="pillDisplaced"
-          />
-          <feGaussianBlur in="pillDisplaced" stdDeviation="0.3" result="cleanLens" />
-        </filter>
-      </defs>
-    </svg>
-  );
-}
-
-/** Pure OLED top bar with monochrome wordmark left + Account CTA & collapsible clear-glass menu right */
+/** Pure OLED top bar with wordmark left + secondary wallet/sign-in chip and 3-row menu right */
 export function SiteHeader({
   active,
-  bottomNavItems,
   onSelectNavItem,
   onOpenSettings,
   onSignIn,
@@ -109,9 +40,6 @@ export function SiteHeader({
   userEmail?: string | null;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({
-    account: false,
-  });
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -132,41 +60,29 @@ export function SiteHeader({
     };
   }, [menuOpen]);
 
-  const desktopAlwaysItems = new Set<NavItemId>(['wallet', 'search', 'settings']);
   const desktopNavItems: { id: AppRoute; label: string }[] = [
     { id: 'home', label: 'Explore' },
     { id: 'video', label: 'Video' },
     { id: 'image', label: 'Image' },
     { id: 'library', label: 'Library' },
   ];
-  const menuItems = ALL_NAV_ITEMS.filter(
-    (item) => !bottomNavItems.includes(item.id) || desktopAlwaysItems.has(item.id),
-  );
-  const toggleSection = (key: string) =>
-    setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
-
-  const runNavItem = (id: NavItemId) => {
-    setMenuOpen(false);
-    onSelectNavItem(id);
-  };
 
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--bg)]">
-      <LiquidGlassRefractionFilter />
-      <div className="mx-auto flex h-14 md:h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-[var(--header-h)] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-6 lg:gap-8">
           <button
             type="button"
             onClick={onNavigateHome}
-            className="animate-brand-in group flex shrink-0 items-center gap-2.5 whitespace-nowrap cursor-pointer"
+            className="flex min-h-[44px] shrink-0 items-center gap-2.5 whitespace-nowrap cursor-pointer sm:min-h-[40px]"
           >
-            <BrandLogo className="h-6 w-6 transition-transform duration-300 ease-[cubic-bezier(0.22,1.32,0.36,1)] group-hover:rotate-[-10deg] group-hover:scale-105" />
-            <span className="text-[17px] font-bold tracking-[-0.025em] text-white transition-all duration-300 group-hover:tracking-[-0.01em]">
+            <BrandLogo className="h-6 w-6" />
+            <span className="text-[16px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
               boooqd
             </span>
           </button>
 
-          <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-1">
+          <nav aria-label="Primary navigation" className="hidden items-center gap-1 md:flex">
             {desktopNavItems.map((nav) => {
               const isActive = active === nav.id;
               return (
@@ -194,11 +110,16 @@ export function SiteHeader({
           </nav>
         </div>
 
-        <div className="animate-header-cta-in flex items-center gap-2.5 shrink-0">
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={() => (userEmail ? onSelectNavItem('wallet') : onSignIn())}
-            className="studio-btn-primary chroma-sweep inline-flex h-10 min-w-[84px] items-center justify-center gap-1.5 px-4 text-[13px] whitespace-nowrap shrink-0 cursor-pointer"
+            aria-label={
+              userEmail
+                ? `Wallet, balance ${balanceLabel || 'unavailable'}`
+                : 'Sign in'
+            }
+            className="studio-btn-secondary inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-[14px] cursor-pointer sm:min-h-[40px]"
           >
             {userEmail ? (
               <span className="font-mono tabular-nums">{balanceLabel || 'Wallet'}</span>
@@ -207,117 +128,43 @@ export function SiteHeader({
             )}
           </button>
 
-          {/* Clean top-right collapsible menu */}
           <div ref={menuRef} className="relative">
             <button
               type="button"
               onClick={() => setMenuOpen((v) => !v)}
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen}
-              className={`flex h-11 w-11 md:h-10 md:w-10 items-center justify-center rounded-[11px] border transition-all duration-200 cursor-pointer ${
+              className={`flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border transition-colors cursor-pointer sm:h-10 sm:w-10 ${
                 menuOpen
-                  ? 'border-white/35 bg-white/10 text-white rotate-90'
-                  : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)] hover:text-white'
+                  ? 'border-[var(--line-strong)] bg-[var(--surface-hover)] text-[var(--ink)]'
+                  : 'border-[var(--line)] bg-[var(--surface-elevated)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]'
               }`}
             >
-              {menuOpen ? <X className="h-4.5 w-4.5 -rotate-90" strokeWidth={2} /> : <Menu className="h-4.5 w-4.5" strokeWidth={2} />}
+              {menuOpen ? (
+                <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <Menu className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              )}
             </button>
 
             {menuOpen && (
               <div
                 role="menu"
                 aria-label="Navigation menu"
-                className="animate-popover-in liquid-menu-panel absolute right-0 top-[calc(100%+10px)] z-50 w-72 max-h-[80vh] overflow-y-auto p-3 space-y-2"
+                className="popover-in liquid-menu-panel absolute right-0 top-[calc(100%+8px)] z-50 w-56 p-1.5"
               >
-                {/* Menu items: unpinned everywhere, plus Wallet/Search/Settings always on desktop */}
-                {menuItems.length > 0 && (
-                  <div className="space-y-1">
-                    {menuItems.map((item, idx) => {
-                      const Icon = item.icon;
-                      const isActive = item.kind === 'route' && active === item.id;
-                      const pinnedOnMobile = bottomNavItems.includes(item.id);
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          role="menuitem"
-                          onClick={() => runNavItem(item.id)}
-                          style={{ animationDelay: `${idx * 45}ms` }}
-                          className={`animate-menu-item ${
-                            pinnedOnMobile ? 'hidden md:flex' : 'flex'
-                          } w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors cursor-pointer ${
-                            isActive
-                              ? 'bg-white/12 text-white'
-                              : 'text-white hover:bg-white/8'
-                          }`}
-                        >
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/8 text-[var(--ink-secondary)]">
-                            <Icon className="h-4 w-4" strokeWidth={1.85} />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="truncate text-[13px] font-semibold leading-tight">
-                              {item.label}
-                            </p>
-                            <p className="truncate text-[11.5px] text-[var(--muted)]">
-                              {item.description}
-                            </p>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* Collapsible Account section (no theme controls) */}
-                <div className="border-t border-white/10 pt-1.5">
-                  <button
-                    type="button"
-                    onClick={() => toggleSection('account')}
-                    aria-expanded={Boolean(expanded.account)}
-                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-[12.5px] font-semibold text-[var(--ink-secondary)] hover:bg-white/6 hover:text-white cursor-pointer"
-                  >
-                    <span>Account</span>
-                    <ChevronDown
-                      className={`h-4 w-4 text-[var(--muted)] transition-transform duration-150 ${
-                        expanded.account ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
-
-                  {expanded.account && (
-                    <div className="mt-1 space-y-0.5 pl-2">
-                      {userEmail ? (
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setMenuOpen(false);
-                            onSignOut();
-                          }}
-                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[12.5px] text-[var(--danger)] hover:bg-[var(--danger-bg)] cursor-pointer"
-                        >
-                          <LogOut className="h-3.5 w-3.5" />
-                          <span>Sign out</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setMenuOpen(false);
-                            onSignIn();
-                          }}
-                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[12.5px] text-[var(--ink-secondary)] hover:bg-white/6 hover:text-white cursor-pointer"
-                        >
-                          <User className="h-3.5 w-3.5" />
-                          <span>Sign in</span>
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* Direct Dock Customization Action */}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onSelectNavItem('search');
+                  }}
+                  className="flex min-h-[44px] w-full items-center gap-3 rounded-[8px] px-3 text-[14px] font-medium text-[var(--ink)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                >
+                  <Search className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
+                  <span>Search models</span>
+                </button>
                 <button
                   type="button"
                   role="menuitem"
@@ -325,17 +172,43 @@ export function SiteHeader({
                     setMenuOpen(false);
                     onOpenSettings();
                   }}
-                  className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/6 px-4 text-[13px] font-medium text-white hover:bg-white/12 transition-colors cursor-pointer"
+                  className="flex min-h-[44px] w-full items-center gap-3 rounded-[8px] px-3 text-[14px] font-medium text-[var(--ink)] hover:bg-[var(--surface-hover)] cursor-pointer"
                 >
-                  <SlidersHorizontal className="h-4 w-4" />
-                  <span>Customize bottom bar</span>
+                  <SlidersHorizontal className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
+                  <span>Settings</span>
                 </button>
+                {userEmail ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onSignOut();
+                    }}
+                    className="flex min-h-[44px] w-full items-center gap-3 rounded-[8px] px-3 text-[14px] font-medium text-[var(--danger)] hover:bg-[var(--danger-bg)] cursor-pointer"
+                  >
+                    <LogOut className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+                    <span>Sign out</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onSignIn();
+                    }}
+                    className="flex min-h-[44px] w-full items-center gap-3 rounded-[8px] px-3 text-[14px] font-medium text-[var(--ink)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                  >
+                    <LogIn className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
+                    <span>Sign in</span>
+                  </button>
+                )}
               </div>
             )}
           </div>
         </div>
       </div>
-      <ScrollProgressRail />
     </header>
   );
 }
@@ -630,11 +503,11 @@ export function LiquidGlassBottomBar({
 
   const pillVisible = pillSlot >= -0.25 && count > 0;
   const dropTransform = isFloating
-    ? `translate3d(0, -4px, 0) scale(${(1.10 + stretch.x).toFixed(3)}, ${(1.20 - stretch.y).toFixed(3)})`
-    : 'translate3d(0, 0, 0) scale(0.92, 0.92)';
+    ? `translate3d(0, -2px, 0) scale(${(1.03 + stretch.x * 0.4).toFixed(3)}, ${(1.06 - stretch.y * 0.4).toFixed(3)})`
+    : 'translate3d(0, 0, 0) scale(1, 1)';
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(14px,env(safe-area-inset-bottom))] md:hidden">
+    <div className="liquid-dock-scrim pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pt-6 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden">
       <nav
         ref={navRef}
         aria-label="Bottom navigation dock"
@@ -642,46 +515,30 @@ export function LiquidGlassBottomBar({
         onPointerMove={handlePointerMove}
         onPointerUp={(e) => finishPointer(e, false)}
         onPointerCancel={(e) => finishPointer(e, true)}
-        className="liquid-dock-shell pointer-events-auto flex h-[64px] w-full select-none items-center p-1.5"
+        className="liquid-dock-shell pointer-events-auto flex h-[64px] w-full select-none items-center p-1"
         style={{
-          maxWidth: `${Math.min(480, Math.max(236, count * 92))}px`,
+          maxWidth: `${Math.min(480, Math.max(248, count * 92))}px`,
           touchAction: 'none',
         }}
       >
-        {/* Clipped optical refraction dock base (allows floating pill to rise outside dock edges) */}
-        <div aria-hidden="true" className="liquid-dock-backdrop">
-          <span className="liquid-dock-refract" />
-          <span className="liquid-dock-rim" />
-          <span className="liquid-dock-sheen" />
-          <span className="liquid-dock-caustic" />
-        </div>
-
-        {/* Slideable floating crystal-clear liquid droplet (hidden when idle on selected tab) */}
         {pillVisible && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-1.5 bottom-1.5 left-1.5 z-[2]"
+            className="pointer-events-none absolute top-1 bottom-1 left-1 z-[1]"
             style={{
-              width: `calc((100% - 12px) / ${count})`,
+              width: `calc((100% - 8px) / ${count})`,
               transform: `translate3d(${pillSlot * 100}%, 0, 0)`,
               transition: isDragging
                 ? 'none'
-                : 'transform 340ms cubic-bezier(0.22, 1.15, 0.36, 1)',
+                : 'transform 260ms cubic-bezier(0.16, 1, 0.3, 1)',
               willChange: 'transform',
             }}
           >
             <div
-              className="liquid-active-drop h-full w-full"
-              data-floating={isFloating ? 'true' : 'false'}
+              className="liquid-active-drop static inset-auto h-full w-full"
               data-dragging={isDragging ? 'true' : 'false'}
-              style={{
-                transform: dropTransform,
-              }}
-            >
-              <span className="liquid-drop-rim" />
-              <span className="liquid-drop-glint" />
-              <span className="liquid-drop-caustic" />
-            </div>
+              style={{ transform: dropTransform }}
+            />
           </div>
         )}
 
@@ -691,7 +548,6 @@ export function LiquidGlassBottomBar({
           const Icon = def.icon;
           const isActive = def.kind === 'route' && active === id;
           const isLensTarget = isFloating ? highlightIdx === idx : isActive;
-          const isMagnified = isFloating && highlightIdx === idx;
           return (
             <button
               key={id}
@@ -699,24 +555,19 @@ export function LiquidGlassBottomBar({
               draggable={false}
               onClick={() => handleKeyboardClick(idx)}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative z-10 flex h-full flex-1 flex-col items-center justify-center gap-0.5 rounded-full whitespace-nowrap transition-[transform,color,opacity,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
-                isMagnified
-                  ? '-translate-y-[3px] scale-[1.09] text-white [filter:drop-shadow(0_2px_8px_rgba(0,0,0,0.92))_drop-shadow(0_0_10px_rgba(218,234,255,0.28))]'
-                  : isLensTarget
-                    ? 'text-white [filter:drop-shadow(0_1px_4px_rgba(0,0,0,0.88))_drop-shadow(0_0_8px_rgba(218,234,255,0.20))]'
-                    : isFloating
-                      ? 'text-[var(--ink-secondary)] drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]'
-                      : 'text-[var(--ink-secondary)] hover:text-white/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]'
+              className={`relative z-10 flex h-full flex-1 flex-col items-center justify-center gap-1 rounded-full whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                isLensTarget
+                  ? 'text-[var(--ink)]'
+                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
               }`}
             >
               <Icon
-                className={`h-[20px] w-[20px] transition-transform duration-200 ${
-                  isLensTarget ? 'scale-105' : ''
-                }`}
-                strokeWidth={isLensTarget ? 2.3 : 1.75}
+                className="h-5 w-5"
+                strokeWidth={isLensTarget ? 2 : 1.6}
+                aria-hidden="true"
               />
               <span
-                className={`text-[10.5px] leading-none tracking-[0.01em] ${
+                className={`text-[12px] leading-none ${
                   isLensTarget ? 'font-semibold' : 'font-medium'
                 }`}
               >
@@ -761,58 +612,49 @@ export function StudioDialog({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="anim-screen-enter fixed inset-0 z-50 flex h-[100dvh] w-full flex-col bg-black text-white overflow-hidden outline-none"
+      className="screen-enter fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-[var(--bg)] text-[var(--ink)] outline-none"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
       {!hideHeader && (
-        <header className="sticky top-0 z-20 shrink-0 border-b border-white/[0.08] bg-[var(--bg)]">
-          <div className="mx-auto flex h-14 md:h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-            <div className="flex min-w-0 items-center gap-3.5">
+        <header className="sticky top-0 z-20 shrink-0 border-b border-[var(--line)] bg-[var(--bg)]">
+          <div className="mx-auto flex h-[var(--header-h)] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+            <div className="flex min-w-0 items-center gap-3">
+              {/* Mobile-only Back button (B6) */}
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Go back"
-                className="studio-btn-secondary inline-flex h-10 shrink-0 items-center gap-2 px-3.5 text-[13px] cursor-pointer"
+                className="studio-btn-secondary inline-flex h-11 w-11 shrink-0 items-center justify-center cursor-pointer md:hidden"
               >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  className="h-4 w-4"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M19 12H5" />
-                  <path d="m12 19-7-7 7-7" />
-                </svg>
-                <span className="hidden sm:inline">Back</span>
+                <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
 
-              {badge && <div className="hidden sm:flex studio-modal-badge">{badge}</div>}
+              {badge && (
+                <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface-elevated)] text-[var(--ink-secondary)] md:flex">
+                  {badge}
+                </div>
+              )}
 
               <div className="min-w-0">
-                <h2 className="truncate text-[16px] sm:text-[18px] font-semibold leading-snug tracking-[-0.02em] text-white">
+                <h2 className="truncate text-[16px] font-semibold leading-snug tracking-[-0.02em] text-[var(--ink)]">
                   {title}
                 </h2>
                 {subtitle && (
-                  <p className="truncate text-[12px] text-zinc-400">
-                    {subtitle}
-                  </p>
+                  <p className="truncate text-[12px] text-[var(--muted)]">{subtitle}</p>
                 )}
               </div>
             </div>
 
+            {/* Desktop-only X close button (B6) */}
             <button
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="studio-dialog-close"
+              className="studio-btn-secondary hidden h-10 w-10 shrink-0 items-center justify-center cursor-pointer md:flex"
             >
-              <X className="h-4 w-4" strokeWidth={2} />
+              <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
           </div>
         </header>
@@ -823,9 +665,9 @@ export function StudioDialog({
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="studio-dialog-close fixed right-4 top-4 z-30 sm:right-6 sm:top-6"
+          className="studio-btn-secondary fixed right-4 top-4 z-30 flex h-11 w-11 items-center justify-center cursor-pointer sm:right-6 sm:top-6 sm:h-10 sm:w-10"
         >
-          <X className="h-4 w-4" strokeWidth={2} />
+          <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
         </button>
       )}
 
@@ -833,7 +675,7 @@ export function StudioDialog({
         {fullBleed ? (
           <div className="min-h-full w-full">{children}</div>
         ) : (
-          <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-10 pb-[max(32px,env(safe-area-inset-bottom))]">
+          <div className="mx-auto w-full max-w-[1440px] px-4 py-6 pb-[max(32px,env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">
             {children}
           </div>
         )}

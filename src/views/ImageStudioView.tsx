@@ -8,11 +8,12 @@ import {
   ImagePlus,
   Loader2,
   Maximize2,
-  Search,
   SlidersHorizontal,
   Sparkles,
   X,
 } from 'lucide-react';
+import { ModelButton } from '../components/ModelButton';
+import { buildImageModelListItems, ModelList } from '../components/ModelList';
 import { StudioDialog } from '../components/ShellChrome';
 import { ErrorState, Skeleton } from '../components/States';
 import { GenerateButton } from '../components/studio/GenerateButton';
@@ -41,7 +42,6 @@ import {
 import { useAuth } from '../lib/auth';
 import {
   buildDefaultImageValues,
-  deriveImageFamily,
   formatModelName,
   getSchemaFieldType,
   humanizeFieldName,
@@ -288,7 +288,7 @@ export function ImageStudioView({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerQuery, setPickerQuery] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [optionDialogKey, setOptionDialogKey] = useState<'aspect' | 'quality' | 'resolution' | null>(null);
+  const [optionDialogKey, setOptionDialogKey] = useState<'aspect' | 'quality' | 'resolution' | 'extra' | null>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
 
   // Upload & submit states
@@ -1043,14 +1043,13 @@ export function ImageStudioView({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [executePrimaryAction, pickerOpen, settingsOpen, optionDialogKey, zoomOpen]);
 
-  const filteredModels = useMemo(() => {
+  const modelListItems = useMemo(() => {
+    const all = buildImageModelListItems(imageModels);
     const q = pickerQuery.trim().toLowerCase();
-    if (!q) return imageModels;
-    return imageModels.filter((m) => {
-      const title = formatModelName(m.id).toLowerCase();
-      const family = deriveImageFamily(m.id).toLowerCase();
-      return title.includes(q) || family.includes(q) || m.id.toLowerCase().includes(q);
-    });
+    if (!q) return all;
+    return all.filter(
+      (m) => m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q),
+    );
   }, [imageModels, pickerQuery]);
 
   const activeFrameRatio = selectedTake?.aspect_ratio || activeAspect;
@@ -1065,6 +1064,9 @@ export function ImageStudioView({
       ? `Refunded ${bdt}`
       : `Refunded ${formatCreditNumber(refunded, creditsPerBdt, 'balance')} credits`;
   }, [selectedTake, creditsPerBdt]);
+
+  const singleExtraField =
+    classified.settingsFields.length === 1 ? classified.settingsFields[0] : null;
 
   const currentOptionDialog = useMemo(() => {
     if (optionDialogKey === 'aspect' && classified.aspectKey && classified.aspectProp?.enum) {
@@ -1088,8 +1090,20 @@ export function ImageStudioView({
         options: classified.resolutionProp.enum,
       };
     }
+    if (
+      optionDialogKey === 'extra' &&
+      singleExtraField &&
+      singleExtraField.kind === 'enum' &&
+      Array.isArray(singleExtraField.prop.enum)
+    ) {
+      return {
+        key: singleExtraField.key,
+        title: singleExtraField.prop.title || humanizeFieldName(singleExtraField.key),
+        options: singleExtraField.prop.enum,
+      };
+    }
     return null;
-  }, [optionDialogKey, classified]);
+  }, [optionDialogKey, classified, singleExtraField]);
 
   const ignoredRefsNotice = !schemaLoading && schema && !canUploadRef && uploads.length > 0;
   const downloadExt = imageMime.includes('jpeg') || imageMime.includes('jpg')
@@ -1100,33 +1114,26 @@ export function ImageStudioView({
 
   return (
     <section
-      className="mx-auto flex w-full max-w-[760px] flex-col gap-4 px-4 pb-[300px] pt-5 md:pb-[220px] md:pt-7"
+      className="mx-auto flex min-h-[calc(100dvh-var(--header-h)-84px-env(safe-area-inset-bottom))] w-full max-w-[760px] flex-col gap-4 px-4 pb-[calc(280px+env(safe-area-inset-bottom))] pt-4 md:min-h-[calc(100dvh-var(--header-h))] md:pb-[216px] md:pt-5"
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      {/* Top: Model button */}
-      <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
+      <h1 className="sr-only">Image studio</h1>
+
+      {/* Top: Model button (D3) */}
+      <div className="flex shrink-0 items-center justify-between gap-3">
+        <ModelButton
+          kind="image"
+          name={currentModel ? formatModelName(currentModel.id) : 'Choose a model'}
           onClick={() => setPickerOpen(true)}
-          className="studio-btn-secondary inline-flex h-11 max-w-full items-center gap-2.5 px-4 text-[14px] cursor-pointer"
-        >
-          <Sparkles className="h-[18px] w-[18px] shrink-0 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
-          <span className="truncate font-medium text-[var(--ink)]">
-            {currentModel ? formatModelName(currentModel.id) : 'Choose a model'}
-          </span>
-          <ChevronDown className="h-4 w-4 shrink-0 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
-          {currentModel && !currentModel.enabled && (
-            <span className="shrink-0 text-[12px] text-[var(--warn)]">Unavailable</span>
-          )}
-        </button>
+        />
 
         {selectedTake && (
           <button
             type="button"
             onClick={() => setSelectedTakeId(null)}
-            className="text-[13px] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+            className="min-h-[44px] px-2 text-[14px] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer sm:min-h-[40px]"
           >
             New frame
           </button>
@@ -1165,10 +1172,10 @@ export function ImageStudioView({
         </div>
       )}
 
-      {/* Middle: Large frame in selected ratio */}
+      {/* Middle: Flex-fit frame above floating composer (E3) */}
       <StudioFrame
+        kind="image"
         aspectRatio={activeFrameRatio}
-        maxHeightCss="56dvh"
         selectedTake={selectedTake}
         pollError={selectedTakePollError}
         nowMs={nowMs}
@@ -1219,7 +1226,7 @@ export function ImageStudioView({
                       type="button"
                       disabled={isUploading || uploads.length >= classified.imageMaxItems}
                       onClick={() => void handleUseAsReference()}
-                      className="studio-btn-secondary inline-flex h-10 items-center gap-1.5 px-3 text-[12.5px] cursor-pointer disabled:opacity-50"
+                      className="studio-btn-secondary inline-flex h-10 items-center gap-1.5 px-3 text-[12.5px] cursor-pointer"
                     >
                       <ImagePlus className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                       <span className="hidden sm:inline">Use as reference</span>
@@ -1324,7 +1331,7 @@ export function ImageStudioView({
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isUploading || uploads.length >= classified.imageMaxItems}
                   aria-label="Upload reference image"
-                  className="studio-btn-secondary flex h-11 w-11 shrink-0 items-center justify-center text-[var(--muted)] cursor-pointer disabled:opacity-50"
+                  className="studio-btn-secondary flex h-11 w-11 shrink-0 items-center justify-center text-[var(--muted)] cursor-pointer"
                 >
                   {isUploading ? (
                     <span className="font-mono text-[11px] tabular-nums text-[var(--ink)]">
@@ -1344,12 +1351,13 @@ export function ImageStudioView({
               <textarea
                 id="image-prompt-input"
                 ref={promptRef}
+                dir="auto"
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 onPaste={handlePromptPaste}
-                rows={1}
-                placeholder="Describe the image you want to create…"
-                className="w-full max-h-[112px] resize-none overflow-y-auto bg-transparent px-1 py-2 text-[15px] leading-snug text-[var(--ink)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                rows={2}
+                placeholder="Describe your image…"
+                className="min-h-[48px] max-h-[112px] w-full resize-none overflow-y-auto bg-transparent px-1 py-2 text-[14px] leading-snug text-[var(--ink)] placeholder:text-[var(--text-muted)] focus:outline-none"
               />
             </div>
           </div>
@@ -1409,13 +1417,58 @@ export function ImageStudioView({
                     </button>
                   )}
 
-                  {classified.settingsFields.length > 0 && (
+                  {/* E2: Single extra field renders inline as chip; 2+ open full-screen Settings */}
+                  {singleExtraField &&
+                    (singleExtraField.kind === 'enum' && Array.isArray(singleExtraField.prop.enum) ? (
+                      <button
+                        type="button"
+                        onClick={() => setOptionDialogKey('extra')}
+                        className="studio-chip shrink-0 gap-1 uppercase cursor-pointer"
+                      >
+                        <span>
+                          {String(
+                            values[singleExtraField.key] ??
+                              singleExtraField.prop.default ??
+                              singleExtraField.prop.enum[0],
+                          )}
+                        </span>
+                        <ChevronDown className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
+                      </button>
+                    ) : singleExtraField.kind === 'boolean' ? (
+                      <button
+                        type="button"
+                        data-selected={Boolean(values[singleExtraField.key] ?? singleExtraField.prop.default)}
+                        aria-pressed={Boolean(values[singleExtraField.key] ?? singleExtraField.prop.default)}
+                        onClick={() =>
+                          setValues((prev) => ({
+                            ...prev,
+                            [singleExtraField.key]: !Boolean(
+                              prev[singleExtraField.key] ?? singleExtraField.prop.default,
+                            ),
+                          }))
+                        }
+                        className="studio-chip shrink-0 cursor-pointer"
+                      >
+                        <span>{singleExtraField.prop.title || humanizeFieldName(singleExtraField.key)}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setSettingsOpen(true)}
+                        className="studio-chip shrink-0 gap-1.5 cursor-pointer"
+                      >
+                        <SlidersHorizontal className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+                        <span>{singleExtraField.prop.title || humanizeFieldName(singleExtraField.key)}</span>
+                      </button>
+                    ))}
+
+                  {classified.settingsFields.length >= 2 && (
                     <button
                       type="button"
                       onClick={() => setSettingsOpen(true)}
-                      className="studio-chip shrink-0 gap-1.5"
+                      className="studio-chip shrink-0 gap-1.5 cursor-pointer"
                     >
-                      <SlidersHorizontal className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                      <SlidersHorizontal className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
                       <span>Settings</span>
                     </button>
                   )}
@@ -1435,72 +1488,29 @@ export function ImageStudioView({
         </div>
       </div>
 
-      {/* Model Picker Dialog */}
+      {/* Model Picker Dialog using shared ModelList (F1-F3) */}
       <StudioDialog
         open={pickerOpen}
         title="Choose an image model"
-        subtitle="Controls load directly from each model schema"
-        badge={<Sparkles className="h-[18px] w-[18px]" strokeWidth={1.5} />}
+        badge={<Sparkles className="h-4 w-4" strokeWidth={1.6} />}
+        fullBleed
         onClose={() => setPickerOpen(false)}
       >
-        <div className="space-y-4">
-          {imageModels.length > 6 && (
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[var(--muted)]" strokeWidth={1.5} />
-              <input
-                type="search"
-                autoFocus
-                value={pickerQuery}
-                onChange={(e) => setPickerQuery(e.target.value)}
-                placeholder="Search image models…"
-                className="studio-input h-12 w-full pl-11 pr-4 text-[15px]"
-              />
-            </div>
-          )}
-
-          {filteredModels.length === 0 ? (
-            <p className="py-12 text-center text-[14px] text-[var(--muted)]">
-              No matching models.
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredModels.map((model) => {
-                const isSelected = model.id === selectedModel;
-                return (
-                  <button
-                    key={model.id}
-                    type="button"
-                    disabled={!model.enabled}
-                    onClick={() => {
-                      setSelectedModel(model.id);
-                      setPickerOpen(false);
-                      setPickerQuery('');
-                    }}
-                    data-selected={isSelected}
-                    className={`studio-card flex min-h-[60px] items-center justify-between gap-3 p-4 text-left ${
-                      model.enabled ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-[14px] font-medium text-[var(--ink)]">
-                        {formatModelName(model.id)}
-                      </p>
-                      <p className="truncate text-[12px] text-[var(--muted)]">
-                        {model.enabled ? deriveImageFamily(model.id) : `${deriveImageFamily(model.id)} · Unavailable`}
-                      </p>
-                    </div>
-                    {isSelected && (
-                      <Check className="h-[18px] w-[18px] shrink-0 text-[var(--accent)]" strokeWidth={1.75} aria-hidden="true" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <ModelList
+          items={modelListItems}
+          selectedId={selectedModel}
+          query={pickerQuery}
+          onQueryChange={setPickerQuery}
+          searchPlaceholder="Search image models…"
+          onSelect={(item) => {
+            setSelectedModel(item.id);
+            setPickerOpen(false);
+            setPickerQuery('');
+          }}
+        />
       </StudioDialog>
 
-      {/* Chip Option List Dialog (ratio / quality / resolution) */}
+      {/* Chip Option List Dialog (ratio / quality / resolution / single extra enum) */}
       <StudioDialog
         open={Boolean(currentOptionDialog)}
         title={currentOptionDialog?.title || ''}
@@ -1508,7 +1518,7 @@ export function ImageStudioView({
         onClose={() => setOptionDialogKey(null)}
       >
         {currentOptionDialog && (
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
+          <div className="mx-auto grid max-w-[760px] grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
             {currentOptionDialog.options.map((opt) => {
               const strVal = String(opt);
               const isSelected = String(values[currentOptionDialog.key] ?? '') === strVal;
@@ -1522,7 +1532,9 @@ export function ImageStudioView({
                     setOptionDialogKey(null);
                   }}
                   className={`studio-card flex h-12 items-center justify-between gap-2 px-4 text-[14px] cursor-pointer ${
-                    isSelected ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--ink)]' : 'text-[var(--ink-secondary)]'
+                    isSelected
+                      ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--ink)]'
+                      : 'text-[var(--ink-secondary)]'
                   }`}
                 >
                   <span className="truncate font-mono tabular-nums capitalize">{strVal}</span>
@@ -1536,45 +1548,40 @@ export function ImageStudioView({
         )}
       </StudioDialog>
 
-      {/* Settings Dialog (remaining schema fields) */}
+      {/* Settings Dialog (remaining schema fields — chips instead of native select) */}
       <StudioDialog
         open={settingsOpen}
         title="Model settings"
         subtitle={currentModel ? formatModelName(currentModel.id) : undefined}
-        badge={<SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={1.5} />}
+        badge={<SlidersHorizontal className="h-4 w-4" strokeWidth={1.6} />}
         onClose={() => setSettingsOpen(false)}
       >
-        <div className="mx-auto max-w-xl space-y-5">
+        <div className="mx-auto max-w-[640px] space-y-6">
           {classified.settingsFields.map(({ key, prop, kind }) => {
             const label = prop.title || humanizeFieldName(key);
             const currentVal = values[key] ?? prop.default;
 
             if (kind === 'enum' && Array.isArray(prop.enum)) {
               return (
-                <div key={key} className="space-y-1.5">
-                  <label htmlFor={`img-setting-${key}`} className="block text-[13px] font-medium text-[var(--ink)]">
-                    {label}
-                  </label>
-                  <select
-                    id={`img-setting-${key}`}
-                    value={currentVal === undefined || currentVal === null ? '' : String(currentVal)}
-                    onChange={(e) => {
-                      const raw = e.target.value;
-                      const matched = prop.enum?.find((o) => String(o) === raw);
-                      setValues((prev) => ({
-                        ...prev,
-                        [key]: raw === '' ? undefined : matched ?? raw,
-                      }));
-                    }}
-                    className="studio-input h-11 w-full px-3.5 text-[14px]"
-                  >
-                    <option value="">Default</option>
-                    {prop.enum.map((opt) => (
-                      <option key={String(opt)} value={String(opt)}>
-                        {String(opt)}
-                      </option>
-                    ))}
-                  </select>
+                <div key={key} className="space-y-2">
+                  <p className="text-[14px] font-medium text-[var(--ink)]">{label}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {prop.enum.map((opt) => {
+                      const strVal = String(opt);
+                      const isSelected = String(currentVal ?? '') === strVal;
+                      return (
+                        <button
+                          key={strVal}
+                          type="button"
+                          data-selected={isSelected}
+                          onClick={() => setValues((prev) => ({ ...prev, [key]: opt }))}
+                          className="studio-chip font-mono cursor-pointer"
+                        >
+                          {strVal}
+                        </button>
+                      );
+                    })}
+                  </div>
                   {prop.description && (
                     <p className="text-[12px] text-[var(--muted)]">{prop.description}</p>
                   )}

@@ -1,3 +1,5 @@
+> **OUTDATED** — This audit references deleted files (e.g. `StudioView.tsx`) and earlier commits. Do not treat as current source of truth.
+
 # Design Audit Report — boooqd
 
 > **Scope:** Task 1 (শুধু read-only audit report; কোনো source code বদলানো, delete বা install করা হয়নি)।  

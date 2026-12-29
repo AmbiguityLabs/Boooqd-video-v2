@@ -361,6 +361,8 @@ export function App() {
         {route === 'library' && (
           <LibraryView
             creditsPerBdt={creditsPerBdt}
+            videoModels={videoModels}
+            imageModels={imageModels}
             onRequireAuth={handleRequireAuth}
             onOpenStudio={(kind) => navigate(kind)}
             onRecreate={handleRecreateFromLibrary}
