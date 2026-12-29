@@ -9,10 +9,11 @@ import {
   Lock,
   Mail,
 } from 'lucide-react';
+import { AmbientBackdrop } from './AmbientBackdrop';
 import type { AppRoute } from './ShellChrome';
 import { BrandLogo } from './BrandLogo';
 import { useAuth } from '../lib/auth';
-import { STUDIO_BACKDROPS } from '../lib/studioAssets';
+import { SCREEN_ART } from '../lib/studioAssets';
 import { useFocusTrap } from '../lib/useFocusTrap';
 
 type AuthMode = 'signin' | 'signup' | 'magic';
@@ -186,67 +187,85 @@ export function AuthSheet({
       aria-label="Account sign-in"
       className="screen-enter fixed inset-0 z-50 h-[100dvh] w-full overflow-y-auto bg-[var(--bg)] text-[var(--ink)] outline-none"
     >
-      <div className="mx-auto flex min-h-[100dvh] w-full max-w-[980px] flex-col px-4 py-6 pb-[max(28px,env(safe-area-inset-bottom))] sm:px-6 lg:justify-center">
+      <AmbientBackdrop
+        src={SCREEN_ART.authThreshold.src}
+        position={SCREEN_ART.authThreshold.position}
+        variant="threshold"
+        opacityClass="opacity-60"
+      />
+      <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-[1020px] flex-col px-4 py-6 pb-[max(28px,env(safe-area-inset-bottom))] sm:px-6 lg:justify-center">
         <div className="mb-5 flex items-center">
           <button
             type="button"
             onClick={onClose}
             aria-label="Go back"
-            className="studio-btn-secondary inline-flex h-11 items-center gap-2 px-4 text-[14px] cursor-pointer"
+            className="studio-btn-secondary inline-flex h-11 items-center gap-2 bg-black/50 px-4 text-[14px] backdrop-blur-md cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
             <span>Back</span>
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.06fr_1fr] lg:items-stretch">
-          {/* Desktop cinematic editorial visual */}
-          <div className="relative hidden min-h-[540px] overflow-hidden rounded-[32px] border border-[var(--line-strong)] bg-[var(--surface)] lg:flex lg:flex-col lg:justify-between">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.08fr_1fr] lg:items-stretch">
+          {/* Desktop cinematic doorway threshold */}
+          <div className="cinema-frame-sheen relative hidden min-h-[580px] overflow-hidden rounded-none border border-white/15 bg-black/45 lg:flex lg:flex-col lg:justify-between">
             {!artFailed && (
               <img
-                src={STUDIO_BACKDROPS.authVisual}
-                alt="Warm apricot silk floating in soft studio lighting"
+                src={SCREEN_ART.authThreshold.src}
+                alt={SCREEN_ART.authThreshold.alt}
+                style={{ objectPosition: SCREEN_ART.authThreshold.position }}
                 referrerPolicy="no-referrer"
                 onError={() => setArtFailed(true)}
-                className="absolute inset-0 h-full w-full object-cover"
+                className="video-frame-reveal absolute inset-0 h-full w-full object-cover"
               />
             )}
-            <div className="cinema-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
+            <div className="cinema-vignette pointer-events-none absolute inset-0" aria-hidden="true" />
 
             <div className="relative z-10 flex items-center gap-2.5 p-7">
-              <BrandLogo className="h-6 w-6" />
-              <span className="text-[16px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
-                boooqd
-              </span>
+              <div className="flex items-center gap-2.5 rounded-full border border-white/15 bg-black/35 px-3.5 py-2 backdrop-blur-md">
+                <BrandLogo className="h-5 w-5" />
+                <span className="text-[15px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
+                  boooqd
+                </span>
+              </div>
             </div>
 
-            <div className="relative z-10 space-y-2 p-7">
-              <p className="text-[26px] font-semibold leading-[1.2] tracking-[-0.02em] text-[var(--ink)]">
+            <div className="cinema-glass-caption relative z-10 space-y-1.5 px-7 py-6">
+              <p className="text-[12px] font-medium text-[var(--ink-secondary)]">
+                {SCREEN_ART.authThreshold.title}
+              </p>
+              <p className="text-[24px] font-semibold leading-[1.22] tracking-[-0.02em] text-[var(--ink)]">
                 Turn quiet ideas into moving cinema.
               </p>
-              <p className="text-[14px] text-[var(--ink-secondary)]">
-                Your prompts, saved takes, and taka balance stay ready across sessions.
+              <p className="text-[13px] text-[var(--ink-secondary)]">
+                {SCREEN_ART.authThreshold.significance}
               </p>
             </div>
           </div>
 
-          {/* Rounded soft form card */}
-          <div className="studio-panel flex flex-col gap-5 rounded-[32px] p-5 sm:p-8">
-            {/* Compact rounded banner on mobile/tablet */}
+          {/* Translucent smoked-glass sign-in card */}
+          <div className="cinema-glass-panel flex flex-col gap-5 rounded-[32px] p-5 sm:p-8">
+            {/* Luminous rounded doorway banner on mobile/tablet */}
             {!artFailed && (
-              <div className="relative h-28 w-full overflow-hidden rounded-[22px] border border-[var(--line)] bg-[var(--surface-elevated)] lg:hidden">
+              <div className="cinema-frame-sheen relative aspect-[16/9] w-full overflow-hidden rounded-none border border-white/15 bg-black/45 lg:hidden">
                 <img
-                  src={STUDIO_BACKDROPS.authMobileBanner}
-                  alt="Soft twilight dunes bathed in warm copper sunset light"
+                  src={SCREEN_ART.authThreshold.src}
+                  alt={SCREEN_ART.authThreshold.alt}
+                  style={{ objectPosition: '50% 42%' }}
                   referrerPolicy="no-referrer"
                   onError={() => setArtFailed(true)}
-                  className="h-full w-full object-cover"
+                  className="video-frame-reveal h-full w-full object-cover"
                 />
-                <div className="cinema-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
-                <div className="absolute bottom-3 left-4 flex items-center gap-2">
-                  <BrandLogo className="h-5 w-5" />
-                  <span className="text-[14px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
-                    boooqd
+                <div className="cinema-vignette pointer-events-none absolute inset-0" aria-hidden="true" />
+                <div className="cinema-glass-caption absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 px-4 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <BrandLogo className="h-4 w-4" />
+                    <span className="text-[13px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
+                      boooqd
+                    </span>
+                  </div>
+                  <span className="truncate text-[12px] text-[var(--ink-secondary)]">
+                    {SCREEN_ART.authThreshold.title}
                   </span>
                 </div>
               </div>

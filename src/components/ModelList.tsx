@@ -1,7 +1,9 @@
 import React, { useMemo } from 'react';
-import { Check, Film, Image as ImageIcon, Search, X } from 'lucide-react';
+import { Check, Search, X } from 'lucide-react';
 import type { CatalogImageModel, VideoModelSummary } from '../types/studio';
+import { resolveModelLogo } from '../lib/modelLogos';
 import { formatModelName } from '../lib/schema';
+import { ModelLogo } from './ModelLogo';
 import { EmptyState, ErrorState, Skeleton } from './States';
 
 function formatBdt(amount: number): string {
@@ -183,8 +185,9 @@ export function ModelList({
           {sortedItems.map((item, idx) => {
             const isSelected = selectedId != null && item.id === selectedId;
             const isHighlighted = highlightedIndex === idx;
-            const Icon = item.kind === 'video' ? Film : ImageIcon;
+            const logoInfo = resolveModelLogo(item.id, item.name);
             const metaParts = [
+              ...(logoInfo ? [logoInfo.company] : []),
               item.kind === 'video' ? 'Video' : 'Image',
               ...item.capabilities.filter((c) => c.toLowerCase() !== item.kind),
             ];
@@ -206,13 +209,13 @@ export function ModelList({
                     : 'cursor-not-allowed bg-[var(--surface-elevated)] text-[var(--muted)]'
                 }`}
               >
-                <div className="flex min-w-0 items-start gap-3">
-                  <Icon
-                    className={`mt-0.5 h-4 w-4 shrink-0 ${
-                      item.enabled ? 'text-[var(--muted)]' : 'text-[var(--text-muted)]'
-                    }`}
-                    strokeWidth={1.6}
-                    aria-hidden="true"
+                <div className="flex min-w-0 items-center gap-3">
+                  <ModelLogo
+                    modelId={item.id}
+                    modelName={item.name}
+                    kind={item.kind}
+                    size={22}
+                    muted={!item.enabled}
                   />
                   <div className="min-w-0">
                     <div

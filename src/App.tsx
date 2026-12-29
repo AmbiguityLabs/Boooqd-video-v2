@@ -305,7 +305,7 @@ export function App() {
         userEmail={user?.email || null}
       />
 
-      <main className="flex-1">
+      <main className="relative z-10 flex-1">
         {route === 'home' && (
           <HomeView
             showcase={showcase}

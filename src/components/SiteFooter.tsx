@@ -9,7 +9,7 @@ export function SiteFooter({
   onNavigate: (route: AppRoute) => void;
 }) {
   return (
-    <footer className="border-t border-[var(--line)] bg-[var(--bg)] pb-[calc(104px+env(safe-area-inset-bottom))] pt-8 md:pb-10">
+    <footer className="relative z-10 border-t border-[var(--line)] bg-black/70 backdrop-blur-md pb-[calc(104px+env(safe-area-inset-bottom))] pt-8 md:pb-10">
       <div className="mx-auto flex max-w-[1200px] flex-col gap-4 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <BrandLogo className="h-5 w-5 shrink-0" />

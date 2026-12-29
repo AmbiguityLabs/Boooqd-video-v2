@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
+import { AmbientBackdrop } from '../components/AmbientBackdrop';
 import { EmptyState, ErrorState, Skeleton } from '../components/States';
 import {
   ApiError,
@@ -23,7 +24,7 @@ import {
   sanitizeUserMessage,
   verifyTopupPayment,
 } from '../lib/api';
-import { STUDIO_BACKDROPS } from '../lib/studioAssets';
+import { SCREEN_ART } from '../lib/studioAssets';
 import { useAuth } from '../lib/auth';
 import type {
   LedgerEntry,
@@ -492,45 +493,60 @@ export function WalletView({
       : STEP_LIST[Math.max(0, currentStepIndex)]?.label || 'Amount';
 
   return (
-    <section className="mx-auto flex w-full max-w-[640px] flex-col gap-6 px-4 pb-28 pt-6 md:pb-14 md:pt-8">
+    <section className="relative mx-auto flex w-full max-w-[660px] flex-col gap-6 px-4 pb-28 pt-6 md:pb-14 md:pt-8">
+      <AmbientBackdrop
+        src={SCREEN_ART.walletVault.src}
+        position={SCREEN_ART.walletVault.position}
+        variant="vault"
+        opacityClass="opacity-55"
+      />
       <h1 className="sr-only">Wallet</h1>
 
-      {/* 1. Large Balance with subtle cinematic backdrop (no email beside Balance — H4) */}
-      <div className="relative overflow-hidden rounded-[30px] border border-[var(--line-strong)] bg-[var(--surface)] p-6 shadow-[0_22px_48px_-26px_rgba(0,0,0,0.9)] sm:p-7">
+      {/* 1. Luminous Balance centerpiece showcasing smoked amber glass & bronze */}
+      <div className="cinema-frame-sheen relative z-10 overflow-hidden rounded-none border border-white/15 bg-black/45">
         <img
-          src={STUDIO_BACKDROPS.walletBanner}
-          alt=""
-          aria-hidden="true"
+          src={SCREEN_ART.walletVault.src}
+          alt={SCREEN_ART.walletVault.alt}
+          style={{ objectPosition: SCREEN_ART.walletVault.position }}
           referrerPolicy="no-referrer"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
+          className="video-frame-reveal pointer-events-none absolute inset-0 h-full w-full object-cover"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(0,0,0,0.82)_0%,rgba(0,0,0,0.55)_55%,rgba(0,0,0,0.84)_100%)]"
+          className="pointer-events-none absolute inset-0 bg-[linear-gradient(125deg,rgba(0,0,0,0.72)_0%,rgba(0,0,0,0.30)_52%,rgba(0,0,0,0.56)_100%)]"
         />
-        <div className="relative z-10 flex flex-col gap-2">
-          <span className="text-[12px] font-medium text-[var(--ink-secondary)]">Balance</span>
+        <div className="relative z-10 flex min-h-[168px] flex-col justify-between p-6 sm:min-h-[188px] sm:p-7">
+          <div className="flex flex-col gap-2">
+            <span className="text-[12px] font-medium text-[var(--ink-secondary)]">Balance</span>
 
-          {!token ? (
-            <p className="text-[14px] text-[var(--ink-secondary)]">
-              Sign in to view your wallet balance and add credits.
-            </p>
-          ) : walletLoading && !wallet ? (
-            <Skeleton className="h-12 w-40" />
-          ) : walletError ? (
-            <ErrorState message={walletError} onRetry={onRefreshWallet} retryLabel="Retry" />
-          ) : balanceText !== null ? (
-            <span className="font-mono text-[42px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-[var(--ink)]">
-              {balanceText}
-            </span>
-          ) : (
-            <Skeleton className="h-12 w-40" />
-          )}
+            {!token ? (
+              <p className="max-w-sm text-[14px] text-[var(--ink-secondary)]">
+                Sign in to view your wallet balance and add credits.
+              </p>
+            ) : walletLoading && !wallet ? (
+              <Skeleton className="h-12 w-40" />
+            ) : walletError ? (
+              <ErrorState message={walletError} onRetry={onRefreshWallet} retryLabel="Retry" />
+            ) : balanceText !== null ? (
+              <span className="font-mono text-[44px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-[var(--ink)] drop-shadow-[0_2px_18px_rgba(0,0,0,0.65)]">
+                {balanceText}
+              </span>
+            ) : (
+              <Skeleton className="h-12 w-40" />
+            )}
+          </div>
+        </div>
+        <div className="cinema-glass-caption relative z-10 flex items-center justify-between gap-3 px-6 py-3 sm:px-7">
+          <p className="truncate text-[12px] text-[var(--ink-secondary)]">
+            <span className="font-medium text-[var(--ink)]">{SCREEN_ART.walletVault.title}</span>
+            <span className="mx-1.5" aria-hidden="true">·</span>
+            <span>{SCREEN_ART.walletVault.significance}</span>
+          </p>
         </div>
       </div>
 
       {hostedReturnNotice && (
-        <div className="flex items-start gap-2.5 rounded-[20px] border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-3 text-[13px] text-[var(--ink-secondary)]">
+        <div className="cinema-glass-card relative z-10 flex items-start gap-2.5 rounded-[20px] px-4 py-3 text-[13px] text-[var(--ink-secondary)]">
           <Clock className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
           <span>
             Returned from checkout. Balance has been refreshed — check Orders below for payment status.
@@ -539,7 +555,7 @@ export function WalletView({
       )}
 
       {/* 2 & 3. Amount & Payment Flow */}
-      <div className="studio-panel space-y-5 rounded-[30px] p-5 sm:p-6">
+      <div className="cinema-glass-panel relative z-10 space-y-5 rounded-[30px] p-5 sm:p-6">
         {/* 4-step indicator excluding Receipt (A3) */}
         {token && step !== 'receipt' && (
           <div className="space-y-2.5">
@@ -1044,7 +1060,7 @@ export function WalletView({
 
       {/* 4. History (hidden when signed out — H1; borderless EmptyState — H5) */}
       {token && (
-        <div className="overflow-hidden rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)]">
+        <div className="cinema-glass-panel relative z-10 overflow-hidden rounded-[var(--radius-panel)]">
           <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-3">
             <h2 className="text-[16px] font-semibold text-[var(--ink)]">History</h2>
             <div className="studio-segmented" role="tablist" aria-label="Wallet history">

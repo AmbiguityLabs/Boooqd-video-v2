@@ -7,10 +7,11 @@ import {
   Play,
   RotateCcw,
 } from 'lucide-react';
+import { AmbientBackdrop } from '../components/AmbientBackdrop';
 import { ErrorState, Skeleton } from '../components/States';
 import { aspectRatioToCss } from '../lib/aspect';
 import { prefersReducedMotion } from '../lib/motion';
-import { CREATIVE_MOODS, STUDIO_BACKDROPS } from '../lib/studioAssets';
+import { CREATIVE_MOODS, SCREEN_ART } from '../lib/studioAssets';
 import type { ShowcaseItem } from '../types/studio';
 
 const MAX_AUTOPLAY_VIDEOS = 2;
@@ -119,7 +120,7 @@ function ShowcaseVideoTile({
   const realPrompt = typeof item.prompt === 'string' && item.prompt.trim() ? item.prompt.trim() : null;
 
   return (
-    <article className="studio-card group overflow-hidden rounded-[26px]">
+    <article className="studio-card group overflow-hidden rounded-none">
       <div
         ref={containerRef}
         className="relative w-full overflow-hidden bg-[var(--bg)]"
@@ -277,10 +278,8 @@ export function HomeView({
   const showShowcaseSection =
     showcaseLoading || Boolean(showcaseError) || showcase.length > 0;
 
-  const heroFallbackSrc =
-    composerMode === 'image'
-      ? STUDIO_BACKDROPS.homeHeroImage
-      : STUDIO_BACKDROPS.homeHeroVideo;
+  const heroArt =
+    composerMode === 'image' ? SCREEN_ART.homeHeroImage : SCREEN_ART.homeHeroVideo;
 
   const heroRatio =
     composerMode === 'image'
@@ -288,8 +287,14 @@ export function HomeView({
       : { w: 16, h: 9 };
 
   return (
-    <div className="bg-[var(--bg)] pb-16 text-[var(--ink)]">
-      <div className="mx-auto max-w-[1200px] space-y-14 px-4 sm:px-6 lg:px-8">
+    <div className="relative min-h-[calc(100dvh-var(--header-h))] bg-[var(--bg)] pb-16 text-[var(--ink)]">
+      <AmbientBackdrop
+        src={heroArt.src}
+        position={heroArt.position}
+        variant="hero"
+        opacityClass="opacity-50"
+      />
+      <div className="relative z-10 mx-auto max-w-[1200px] space-y-14 px-4 sm:px-6 lg:px-8">
         {/* Top cinematic hero + unified rounded composer */}
         <section className="relative mx-auto flex w-full max-w-[820px] flex-col items-center gap-6 pt-6 md:pt-10">
           {/* Soft warm ember glow behind the hero stage */}
@@ -310,7 +315,7 @@ export function HomeView({
           {/* Rounded cinematic hero stage: live /showcase video when ready, curated editorial art otherwise */}
           <div className="studio-frame-stage relative z-10 h-[36dvh] min-h-[220px] max-h-[380px] flex-none sm:h-[42dvh]">
             <div
-              className="studio-frame-box relative flex max-h-full max-w-full items-center justify-center overflow-hidden rounded-[32px] border border-[var(--line-strong)] bg-[var(--surface)] shadow-[0_28px_64px_-28px_rgba(0,0,0,0.95)]"
+              className="studio-frame-box relative flex max-h-full max-w-full items-center justify-center overflow-hidden rounded-none border border-[var(--line-strong)] bg-[var(--surface)] shadow-[0_28px_64px_-28px_rgba(0,0,0,0.95)]"
               style={{
                 aspectRatio: `${heroRatio.w} / ${heroRatio.h}`,
                 width: `min(100cqw, calc(100cqh * ${heroRatio.w} / ${heroRatio.h}))`,
@@ -362,26 +367,23 @@ export function HomeView({
                 <>
                   <img
                     key={composerMode}
-                    src={heroFallbackSrc}
-                    alt={
-                      composerMode === 'image'
-                        ? 'Warm apricot silk drifting in soft studio light'
-                        : 'Traveler standing on a misty dusk rooftop overlooking warm glowing city lights'
-                    }
+                    src={heroArt.src}
+                    alt={heroArt.alt}
+                    style={{ objectPosition: heroArt.position }}
                     referrerPolicy="no-referrer"
                     onError={() => setHeroImageFailed(true)}
                     className="video-frame-reveal h-full w-full object-cover"
                   />
-                  <div className="cinema-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 px-5 pb-4 sm:px-6 sm:pb-5">
-                    <div className="space-y-0.5 text-left">
+                  <div className="cinema-vignette pointer-events-none absolute inset-0" aria-hidden="true" />
+                  <div className="cinema-glass-caption pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 px-5 py-3.5 sm:px-6">
+                    <div className="min-w-0 space-y-0.5 text-left">
                       <p className="text-[12px] text-[var(--ink-secondary)]">
-                        {composerMode === 'image' ? 'Image studio · 4:5 portrait' : 'Video studio · 16:9 cinema'}
-                      </p>
-                      <p className="text-[15px] font-medium text-[var(--ink)] sm:text-[16px]">
                         {composerMode === 'image'
-                          ? 'Sculpted light & tactile textures'
-                          : 'Mood, motion & gentle grain'}
+                          ? 'Image studio · 4:5 portrait'
+                          : 'Video studio · 16:9 cinema'}
+                      </p>
+                      <p className="truncate text-[15px] font-medium text-[var(--ink)] sm:text-[16px]">
+                        {heroArt.title} — {heroArt.significance}
                       </p>
                     </div>
                   </div>
@@ -390,10 +392,10 @@ export function HomeView({
             </div>
           </div>
 
-          {/* Soft, rounded unified composer panel */}
+          {/* Translucent smoked-glass unified composer panel */}
           <form
             onSubmit={handleSubmit}
-            className="studio-panel relative z-10 w-full rounded-[30px] p-3.5 sm:p-4"
+            className="cinema-glass-panel relative z-10 w-full rounded-[30px] p-3.5 sm:p-4"
           >
             <label htmlFor="home-prompt-input" className="sr-only">
               Prompt
@@ -471,19 +473,19 @@ export function HomeView({
                     onOpenImage({ prompt: mood.prompt });
                   }
                 }}
-                className={`studio-card group relative overflow-hidden rounded-[28px] bg-[var(--surface)] text-left cursor-pointer ${mood.spanClass} ${mood.aspectClass}`}
+                className={`studio-card group relative overflow-hidden rounded-none bg-[var(--surface)] text-left cursor-pointer ${mood.spanClass} ${mood.aspectClass}`}
               >
                 <img
                   src={mood.image}
                   alt={mood.alt}
                   referrerPolicy="no-referrer"
                   loading="lazy"
-                  className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                  className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
                 />
-                <div className="cinema-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
-                <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-5">
+                <div className="cinema-vignette pointer-events-none absolute inset-0" aria-hidden="true" />
+                <div className="cinema-glass-caption absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 px-5 py-4 transition-colors duration-200 group-hover:bg-black/55">
                   <div className="min-w-0 space-y-0.5">
-                    <p className="text-[12px] text-[var(--ink-secondary)]">
+                    <p className="truncate text-[12px] text-[var(--ink-secondary)]">
                       {mood.subtitle}
                     </p>
                     <p className="truncate text-[18px] font-semibold tracking-[-0.015em] text-[var(--ink)]">
@@ -492,7 +494,7 @@ export function HomeView({
                   </div>
                   <span
                     aria-hidden="true"
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/20 bg-black/45 text-[var(--ink)] transition-transform duration-200 ease-out group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:border-[var(--accent-border)] group-hover:bg-[var(--accent-soft)]"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/25 bg-black/35 text-[var(--ink)] backdrop-blur-md transition-transform duration-200 ease-out group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:border-[var(--accent-border)] group-hover:bg-[var(--accent-soft)]"
                   >
                     <ArrowUpRight className="h-4 w-4" strokeWidth={1.75} />
                   </span>
@@ -522,7 +524,7 @@ export function HomeView({
                 {Array.from({ length: 6 }).map((_, idx) => (
                   <div
                     key={idx}
-                    className="overflow-hidden rounded-[26px] border border-[var(--line)] bg-[var(--surface)]"
+                    className="overflow-hidden rounded-none border border-[var(--line)] bg-[var(--surface)]"
                   >
                     <Skeleton className="aspect-video w-full rounded-none" />
                     <div className="p-4">

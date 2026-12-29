@@ -10,6 +10,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { AmbientBackdrop } from '../components/AmbientBackdrop';
 import { ModelButton } from '../components/ModelButton';
 import { buildVideoModelListItems, ModelList } from '../components/ModelList';
 import { StudioDialog } from '../components/ShellChrome';
@@ -46,6 +47,7 @@ import {
   saveVideoTakes,
   type VideoTake,
 } from '../lib/storage';
+import { SCREEN_ART } from '../lib/studioAssets';
 import type { EstimateResult, UploadedRef, VideoModelSummary } from '../types/studio';
 
 type InlineControlKey = 'duration' | 'ratio' | 'resolution' | null;
@@ -779,17 +781,25 @@ export function VideoStudioView({
 
   return (
     <section
-      className="mx-auto flex min-h-[calc(100dvh-var(--header-h)-84px-env(safe-area-inset-bottom))] w-full max-w-[760px] flex-col gap-3 px-4 pb-[calc(92px+env(safe-area-inset-bottom))] pt-4 md:min-h-[calc(100dvh-var(--header-h))] md:pb-6 md:pt-5"
+      className="relative mx-auto flex min-h-[calc(100dvh-var(--header-h)-84px-env(safe-area-inset-bottom))] w-full max-w-[760px] flex-col gap-3 px-4 pb-[calc(92px+env(safe-area-inset-bottom))] pt-4 md:min-h-[calc(100dvh-var(--header-h))] md:pb-6 md:pt-5"
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
+      <AmbientBackdrop
+        src={SCREEN_ART.videoStudio.src}
+        position={SCREEN_ART.videoStudio.position}
+        variant="studio"
+        opacityClass="opacity-50"
+      />
+      <div className="relative z-10 flex flex-1 flex-col gap-3">
       <h1 className="sr-only">Video studio</h1>
 
       {/* 1. Model selector */}
       <div className="flex shrink-0 items-center justify-between gap-3">
         <ModelButton
           kind="video"
+          modelId={selectedModel}
           name={currentModel ? currentModel.name : 'Choose a model'}
           onClick={() => setPickerOpen(true)}
         />
@@ -891,7 +901,7 @@ export function VideoStudioView({
             onPaste={handlePromptPaste}
             rows={2}
             placeholder="Describe the scene, camera motion, and light…"
-            className="studio-input min-h-[72px] w-full resize-none px-4 py-3 text-[14px] leading-relaxed"
+            className="studio-input min-h-[72px] w-full resize-none bg-black/55 px-4 py-3 text-[14px] leading-relaxed backdrop-blur-md"
           />
         </div>
 
@@ -947,7 +957,7 @@ export function VideoStudioView({
                   <img
                     src={ref.previewUrl}
                     alt={`${frameLabel} frame`}
-                    className="h-8 w-8 rounded-[6px] object-cover"
+                    className="h-8 w-8 rounded-none object-cover"
                   />
                 ) : (
                   <ImagePlus className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
@@ -980,7 +990,7 @@ export function VideoStudioView({
                 ? 'Select aspect ratio'
                 : 'Select resolution'
           }
-          className="flex shrink-0 flex-wrap gap-2 rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] p-3"
+          className="cinema-glass-panel flex shrink-0 flex-wrap gap-2 rounded-[var(--radius-panel)] p-3"
         >
           {openInline === 'duration' &&
             durationOptions.map((sec) => (
@@ -1101,6 +1111,8 @@ export function VideoStudioView({
           selectedId={selectedTakeId}
           onSelect={handleSelectTake}
         />
+      </div>
+
       </div>
 
       {/* Full-Screen Model Picker Dialog using shared ModelList (F1-F3) */}

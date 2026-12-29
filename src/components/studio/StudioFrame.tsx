@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { AlertCircle, Loader2, RefreshCw, X } from 'lucide-react';
 import { formatElapsed, type StudioTakeBase } from './studioUtils';
-import { STUDIO_BACKDROPS } from '../../lib/studioAssets';
+import { SCREEN_ART } from '../../lib/studioAssets';
 
 function parseAspectRatio(value: string): { w: number; h: number } {
   const parts = value.split(':').map((n) => Number(n));
@@ -48,13 +48,12 @@ export function StudioFrame({
 
   const ratio = parseAspectRatio(aspectRatio);
   const idleCopy = kind === 'image' ? 'Your image appears here' : 'Your video appears here';
-  const idleBackdrop =
-    kind === 'image' ? STUDIO_BACKDROPS.imageIdle : STUDIO_BACKDROPS.videoIdle;
+  const stageArt = kind === 'image' ? SCREEN_ART.imageStudio : SCREEN_ART.videoStudio;
 
   return (
     <div className="studio-frame-stage" style={maxHeightCss ? { maxHeight: maxHeightCss } : undefined}>
       <div
-        className="studio-frame-box short-h-compact-frame relative flex max-h-full max-w-full items-center justify-center overflow-hidden rounded-[30px] border border-[var(--line-strong)] bg-[var(--surface)] shadow-[0_24px_56px_-28px_rgba(0,0,0,0.92)]"
+        className="studio-frame-box short-h-compact-frame cinema-frame-sheen relative flex max-h-full max-w-full items-center justify-center overflow-hidden rounded-none border border-white/15 bg-black/55 backdrop-blur-md"
         style={{
           aspectRatio: `${ratio.w} / ${ratio.h}`,
           width: `min(100cqw, calc(100cqh * ${ratio.w} / ${ratio.h}))`,
@@ -63,22 +62,48 @@ export function StudioFrame({
         {!selectedTake && (
           <>
             <img
-              src={idleBackdrop}
+              src={stageArt.src}
+              alt={stageArt.alt}
+              referrerPolicy="no-referrer"
+              style={{ objectPosition: stageArt.position }}
+              className="video-frame-reveal pointer-events-none absolute inset-0 h-full w-full object-cover"
+            />
+            <div aria-hidden="true" className="cinema-vignette pointer-events-none absolute inset-0" />
+            <div className="cinema-glass-caption absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-4 px-5 py-3.5 text-left">
+              <div className="min-w-0 space-y-0.5">
+                <p className="truncate text-[13px] font-medium text-[var(--ink)]">
+                  {stageArt.title}
+                </p>
+                <p className="truncate text-[12px] text-[var(--ink-secondary)]">
+                  {stageArt.significance}
+                </p>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="font-mono text-[12px] font-medium tabular-nums text-[var(--ink)]">
+                  {aspectRatio}
+                </p>
+                <p className="hidden text-[12px] text-[var(--ink-secondary)] sm:block">
+                  {idleCopy}
+                </p>
+              </div>
+            </div>
+          </>
+        )}
+
+        {selectedTake && selectedTake.status !== 'done' && (
+          <>
+            <img
+              src={stageArt.src}
               alt=""
               aria-hidden="true"
               referrerPolicy="no-referrer"
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-40"
+              style={{ objectPosition: stageArt.position }}
+              className="pointer-events-none absolute inset-0 h-full w-full scale-105 object-cover opacity-20 blur-md"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(0,0,0,0.38)_0%,rgba(0,0,0,0.78)_100%)]"
+              className="pointer-events-none absolute inset-0 bg-black/55"
             />
-            <div className="relative z-10 flex flex-col items-center justify-center gap-1.5 px-6 text-center">
-              <span className="font-mono text-[14px] font-medium tabular-nums text-[var(--ink)]">
-                {aspectRatio}
-              </span>
-              <span className="text-[14px] text-[var(--ink-secondary)]">{idleCopy}</span>
-            </div>
           </>
         )}
 

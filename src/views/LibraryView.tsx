@@ -17,9 +17,11 @@ import {
   RotateCcw,
   XCircle,
 } from 'lucide-react';
+import { AmbientBackdrop } from '../components/AmbientBackdrop';
+import { ModelLogo } from '../components/ModelLogo';
 import { StudioDialog } from '../components/ShellChrome';
 import { ErrorState, Skeleton } from '../components/States';
-import { STUDIO_BACKDROPS } from '../lib/studioAssets';
+import { SCREEN_ART } from '../lib/studioAssets';
 import {
   ApiError,
   cancelGeneration,
@@ -515,7 +517,7 @@ function DetailMedia({
 
   if (!ready) {
     return (
-      <div className="flex aspect-video w-full max-w-full flex-col items-center justify-center gap-2 rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] px-6 text-center text-[13.5px] text-[var(--muted)]">
+      <div className="flex aspect-video w-full max-w-full flex-col items-center justify-center gap-2 rounded-none border border-[var(--line)] bg-[var(--surface)] px-6 text-center text-[13.5px] text-[var(--muted)]">
         {isActiveStatus(item.data.status) && (
           <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" strokeWidth={1.5} aria-hidden="true" />
         )}
@@ -532,7 +534,7 @@ function DetailMedia({
 
   if (failed) {
     return (
-      <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] px-6 text-center">
+      <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-none border border-[var(--line)] bg-[var(--surface)] px-6 text-center">
         <AlertCircle className="h-6 w-6 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
         <p className="text-[13.5px] text-[var(--muted)]">Could not load media.</p>
         <button
@@ -548,7 +550,7 @@ function DetailMedia({
   }
 
   if (loading || !media) {
-    return <Skeleton className="aspect-video w-full max-h-[68dvh] rounded-[var(--radius-panel)]" />;
+    return <Skeleton className="aspect-video w-full max-h-[68dvh] rounded-none" />;
   }
 
   return item.kind === 'video' ? (
@@ -565,14 +567,14 @@ function DetailMedia({
           void saveCachedVideoPoster(item.id, poster);
         }
       }}
-      className="max-h-[68dvh] w-full rounded-[var(--radius-control)] bg-[var(--bg)] object-contain"
+      className="max-h-[68dvh] w-full rounded-none bg-[var(--bg)] object-contain"
     />
   ) : (
     <img
       key={item.id}
       src={media.url}
       alt="Generated output"
-      className="max-h-[68dvh] w-full rounded-[var(--radius-control)] bg-[var(--bg)] object-contain"
+      className="max-h-[68dvh] w-full rounded-none bg-[var(--bg)] object-contain"
     />
   );
 }
@@ -1064,20 +1066,35 @@ export function LibraryView({
 
   if (!token) {
     return (
-      <div className="flex min-h-[68vh] flex-col items-center justify-center bg-[var(--bg)] px-4 pb-24 pt-10 text-center">
-        <div className="studio-panel w-full max-w-sm overflow-hidden rounded-[32px]">
-          <div className="relative h-40 w-full overflow-hidden bg-[var(--surface-elevated)]">
+      <div className="relative flex min-h-[calc(100dvh-var(--header-h))] flex-col items-center justify-center bg-[var(--bg)] px-4 pb-28 pt-10 text-center">
+        <AmbientBackdrop
+          src={SCREEN_ART.libraryArchive.src}
+          position={SCREEN_ART.libraryArchive.position}
+          variant="archive"
+          opacityClass="opacity-55"
+        />
+        <div className="cinema-glass-panel cinema-frame-sheen relative z-10 w-full max-w-[440px] overflow-hidden rounded-none">
+          <div className="relative aspect-[16/10] w-full overflow-hidden bg-black/50">
             <img
-              src={STUDIO_BACKDROPS.librarySignedOut}
-              alt="Rounded terracotta and cream ceramic vases in soft sunlight"
+              src={SCREEN_ART.libraryArchive.src}
+              alt={SCREEN_ART.libraryArchive.alt}
+              style={{ objectPosition: SCREEN_ART.libraryArchive.position }}
               referrerPolicy="no-referrer"
-              className="h-full w-full object-cover"
+              className="video-frame-reveal h-full w-full object-cover"
             />
-            <div className="cinema-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
+            <div className="cinema-vignette pointer-events-none absolute inset-0" aria-hidden="true" />
+            <div className="cinema-glass-caption absolute inset-x-0 bottom-0 px-5 py-3 text-left">
+              <p className="text-[12px] font-medium text-[var(--ink)]">
+                {SCREEN_ART.libraryArchive.title}
+              </p>
+              <p className="text-[12px] text-[var(--ink-secondary)]">
+                {SCREEN_ART.libraryArchive.significance}
+              </p>
+            </div>
           </div>
           <div className="space-y-4 p-7">
-            <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--ink)]">Library</h1>
-            <p className="text-[14px] text-[var(--muted)]">
+            <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-[var(--ink)]">Library</h1>
+            <p className="text-[14px] text-[var(--ink-secondary)]">
               Sign in to view your generated videos and images.
             </p>
             <button
@@ -1094,8 +1111,14 @@ export function LibraryView({
   }
 
   return (
-    <div className="bg-[var(--bg)] pb-24 pt-5 text-[var(--ink)] md:pb-12">
-      <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
+    <div className="relative min-h-[calc(100dvh-var(--header-h))] bg-[var(--bg)] pb-24 pt-5 text-[var(--ink)] md:pb-12">
+      <AmbientBackdrop
+        src={totalLoadedCount === 0 && initialLoaded ? SCREEN_ART.libraryEmpty.src : SCREEN_ART.libraryArchive.src}
+        position={totalLoadedCount === 0 && initialLoaded ? SCREEN_ART.libraryEmpty.position : SCREEN_ART.libraryArchive.position}
+        variant="archive"
+        opacityClass="opacity-45"
+      />
+      <div className="relative z-10 mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
         {/* Header & Filters */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
@@ -1156,7 +1179,7 @@ export function LibraryView({
             {Array.from({ length: 10 }).map((_, idx) => (
               <div
                 key={idx}
-                className="overflow-hidden rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)]"
+                className="overflow-hidden rounded-none border border-[var(--line)] bg-[var(--surface)]"
               >
                 <Skeleton className="aspect-[3/4] w-full rounded-none" />
                 <div className="space-y-1.5 px-3 py-2.5">
@@ -1167,19 +1190,28 @@ export function LibraryView({
             ))}
           </div>
         ) : totalLoadedCount === 0 && !error ? (
-          <div className="studio-panel mx-auto flex max-w-md flex-col items-center justify-center overflow-hidden rounded-[32px] text-center">
-            <div className="relative h-44 w-full overflow-hidden bg-[var(--surface-elevated)]">
+          <div className="cinema-glass-panel cinema-frame-sheen mx-auto flex max-w-[460px] flex-col items-center justify-center overflow-hidden rounded-none text-center">
+            <div className="relative aspect-[16/10] w-full overflow-hidden bg-black/50">
               <img
-                src={STUDIO_BACKDROPS.libraryEmpty}
-                alt="Soft magnolia petals behind curved smoked glass in warm sunlight"
+                src={SCREEN_ART.libraryEmpty.src}
+                alt={SCREEN_ART.libraryEmpty.alt}
+                style={{ objectPosition: SCREEN_ART.libraryEmpty.position }}
                 referrerPolicy="no-referrer"
-                className="h-full w-full object-cover"
+                className="video-frame-reveal h-full w-full object-cover"
               />
-              <div className="cinema-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
+              <div className="cinema-vignette pointer-events-none absolute inset-0" aria-hidden="true" />
+              <div className="cinema-glass-caption absolute inset-x-0 bottom-0 px-5 py-3 text-left">
+                <p className="text-[12px] font-medium text-[var(--ink)]">
+                  {SCREEN_ART.libraryEmpty.title}
+                </p>
+                <p className="text-[12px] text-[var(--ink-secondary)]">
+                  {SCREEN_ART.libraryEmpty.significance}
+                </p>
+              </div>
             </div>
             <div className="flex flex-col items-center gap-4 px-6 py-7">
-              <p className="text-[15px] font-medium text-[var(--ink)]">Nothing created yet.</p>
-              <p className="text-[13px] text-[var(--muted)]">
+              <p className="text-[16px] font-medium text-[var(--ink)]">Nothing created yet.</p>
+              <p className="text-[14px] text-[var(--ink-secondary)]">
                 Your finished videos and images will gather here neatly.
               </p>
               <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
@@ -1246,7 +1278,7 @@ export function LibraryView({
                     return (
                       <article
                         key={stack.key}
-                        className="studio-card group overflow-hidden rounded-[24px]"
+                        className="studio-card group overflow-hidden rounded-none"
                       >
                         <button
                           type="button"
@@ -1416,7 +1448,7 @@ export function LibraryView({
                               ))}
                             </select>
                           </div>
-                          <div className="flex min-h-[280px] items-center justify-center rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--bg)] p-2">
+                          <div className="flex min-h-[280px] items-center justify-center rounded-none border border-[var(--line)] bg-[var(--bg)] p-2">
                             <DetailMedia
                               item={paneItem}
                               token={token}
@@ -1547,8 +1579,16 @@ export function LibraryView({
                     {detailSettingsRows.map((row) => (
                       <div key={row.label} className="flex items-start justify-between gap-4">
                         <dt className="shrink-0 text-[var(--muted)]">{row.label}</dt>
-                        <dd className="break-words text-right font-mono tabular-nums text-[var(--ink)]">
-                          {row.value}
+                        <dd className="flex items-center justify-end gap-2 break-words text-right font-mono tabular-nums text-[var(--ink)]">
+                          {row.label === 'Model' && (
+                            <ModelLogo
+                              modelId={activeDetailItem.data.model}
+                              modelName={row.value}
+                              kind={activeDetailItem.kind}
+                              size={16}
+                            />
+                          )}
+                          <span>{row.value}</span>
                         </dd>
                       </div>
                     ))}

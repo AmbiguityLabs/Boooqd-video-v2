@@ -12,6 +12,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { AmbientBackdrop } from '../components/AmbientBackdrop';
 import { ModelButton } from '../components/ModelButton';
 import { buildImageModelListItems, ModelList } from '../components/ModelList';
 import { StudioDialog } from '../components/ShellChrome';
@@ -55,6 +56,7 @@ import {
   saveImageTakes,
   type ImageTake,
 } from '../lib/storage';
+import { SCREEN_ART } from '../lib/studioAssets';
 import type {
   CatalogImageModel,
   EstimateResult,
@@ -1114,17 +1116,25 @@ export function ImageStudioView({
 
   return (
     <section
-      className="mx-auto flex min-h-[calc(100dvh-var(--header-h)-84px-env(safe-area-inset-bottom))] w-full max-w-[760px] flex-col gap-4 px-4 pb-[calc(280px+env(safe-area-inset-bottom))] pt-4 md:min-h-[calc(100dvh-var(--header-h))] md:pb-[216px] md:pt-5"
+      className="relative mx-auto flex min-h-[calc(100dvh-var(--header-h)-84px-env(safe-area-inset-bottom))] w-full max-w-[760px] flex-col gap-4 px-4 pb-[calc(280px+env(safe-area-inset-bottom))] pt-4 md:min-h-[calc(100dvh-var(--header-h))] md:pb-[216px] md:pt-5"
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
+      <AmbientBackdrop
+        src={SCREEN_ART.imageStudio.src}
+        position={SCREEN_ART.imageStudio.position}
+        variant="studio"
+        opacityClass="opacity-50"
+      />
+      <div className="relative z-10 flex flex-1 flex-col gap-4">
       <h1 className="sr-only">Image studio</h1>
 
       {/* Top: Model button (D3) */}
       <div className="flex shrink-0 items-center justify-between gap-3">
         <ModelButton
           kind="image"
+          modelId={selectedModel}
           name={currentModel ? formatModelName(currentModel.id) : 'Choose a model'}
           onClick={() => setPickerOpen(true)}
         />
@@ -1273,10 +1283,12 @@ export function ImageStudioView({
         </div>
       )}
 
-      {/* Floating solid composer (no glass/blur per spec) */}
+      </div>
+
+      {/* Translucent smoked-glass floating composer letting the prism light glow softly through */}
       <div
-        className={`fixed left-1/2 z-30 w-[calc(100%-24px)] max-w-[760px] -translate-x-1/2 rounded-[var(--radius-panel)] border bg-[var(--surface-elevated)] p-3 shadow-[0_18px_48px_-16px_rgba(0,0,0,0.9)] transition-[bottom] duration-150 md:bottom-5 ${
-          dragActive ? 'border-[var(--accent)]' : 'border-[var(--line)]'
+        className={`cinema-glass-panel fixed left-1/2 z-30 w-[calc(100%-24px)] max-w-[760px] -translate-x-1/2 rounded-[var(--radius-panel)] p-3 transition-[bottom] duration-150 md:bottom-5 ${
+          dragActive ? 'border-[var(--accent)]' : 'border-white/15'
         } ${
           keyboardOpen
             ? 'bottom-3'
@@ -1296,7 +1308,7 @@ export function ImageStudioView({
                     <img
                       src={ref.previewUrl}
                       alt={ref.name}
-                      className="h-9 w-9 rounded-[6px] object-cover"
+                      className="h-9 w-9 rounded-none object-cover"
                     />
                   ) : (
                     <ImageIcon className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
