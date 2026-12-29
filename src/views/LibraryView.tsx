@@ -17,11 +17,10 @@ import {
   RotateCcw,
   XCircle,
 } from 'lucide-react';
-import { AmbientBackdrop } from '../components/AmbientBackdrop';
 import { ModelLogo } from '../components/ModelLogo';
 import { StudioDialog } from '../components/ShellChrome';
 import { ErrorState, Skeleton } from '../components/States';
-import { SCREEN_ART } from '../lib/studioAssets';
+import { CREATIVE_MOODS, SCREEN_ART } from '../lib/studioAssets';
 import {
   ApiError,
   cancelGeneration,
@@ -1066,124 +1065,157 @@ export function LibraryView({
 
   if (!token) {
     return (
-      <div className="relative flex min-h-[calc(100dvh-var(--header-h))] flex-col items-center justify-center bg-[var(--bg)] px-4 pb-28 pt-10 text-center">
-        <AmbientBackdrop
-          src={SCREEN_ART.libraryArchive.src}
-          position={SCREEN_ART.libraryArchive.position}
-          variant="archive"
-          opacityClass="opacity-55"
-        />
-        <div className="cinema-glass-panel cinema-frame-sheen relative z-10 w-full max-w-[440px] overflow-hidden rounded-none">
-          <div className="relative aspect-[16/10] w-full overflow-hidden bg-black/50">
-            <img
-              src={SCREEN_ART.libraryArchive.src}
-              alt={SCREEN_ART.libraryArchive.alt}
-              style={{ objectPosition: SCREEN_ART.libraryArchive.position }}
-              referrerPolicy="no-referrer"
-              className="video-frame-reveal h-full w-full object-cover"
-            />
-            <div className="cinema-vignette pointer-events-none absolute inset-0" aria-hidden="true" />
-            <div className="cinema-glass-caption absolute inset-x-0 bottom-0 px-5 py-3 text-left">
-              <p className="text-[12px] font-medium text-[var(--ink)]">
-                {SCREEN_ART.libraryArchive.title}
-              </p>
-              <p className="text-[12px] text-[var(--ink-secondary)]">
-                {SCREEN_ART.libraryArchive.significance}
-              </p>
+      <div className="flex min-h-[calc(100dvh-var(--header-h))] flex-col items-center justify-center bg-[var(--bg)] px-4 pb-28 pt-10 text-center">
+        <div className="flex w-full max-w-[420px] flex-col items-center gap-6">
+          {/* Fanned sharp 0px preview plates (Higgsfield 17) */}
+          <div className="relative flex h-[176px] w-[260px] items-center justify-center" aria-hidden="true">
+            <div className="absolute h-[142px] w-[112px] -translate-x-[58px] translate-y-2 -rotate-[11deg] overflow-hidden rounded-none border border-white/15 bg-[#151518] shadow-[0_18px_40px_rgba(0,0,0,0.65)]">
+              <img
+                src={CREATIVE_MOODS[3].image}
+                alt=""
+                className="h-full w-full object-cover opacity-80"
+              />
+            </div>
+            <div className="absolute h-[142px] w-[112px] translate-x-[58px] translate-y-2 rotate-[11deg] overflow-hidden rounded-none border border-white/15 bg-[#151518] shadow-[0_18px_40px_rgba(0,0,0,0.65)]">
+              <img
+                src={SCREEN_ART.libraryEmpty.src}
+                alt=""
+                style={{ objectPosition: SCREEN_ART.libraryEmpty.position }}
+                className="h-full w-full object-cover opacity-80"
+              />
+            </div>
+            <div className="relative z-10 h-[156px] w-[124px] overflow-hidden rounded-none border border-white/22 bg-[#18181B] shadow-[0_24px_56px_rgba(0,0,0,0.85)]">
+              <img
+                src={SCREEN_ART.libraryArchive.src}
+                alt={SCREEN_ART.libraryArchive.alt}
+                style={{ objectPosition: SCREEN_ART.libraryArchive.position }}
+                className="h-full w-full object-cover"
+              />
             </div>
           </div>
-          <div className="space-y-4 p-7">
-            <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-[var(--ink)]">Library</h1>
-            <p className="text-[14px] text-[var(--ink-secondary)]">
+
+          <div className="space-y-2">
+            <h1 className="text-[22px] font-bold uppercase tracking-[-0.02em] text-[var(--ink)]">
+              Assets
+            </h1>
+            <p className="text-[14px] text-[var(--muted)]">
               Sign in to view your generated videos and images.
             </p>
-            <button
-              type="button"
-              onClick={() => onRequireAuth('Sign in to access your library.')}
-              className="studio-btn-primary h-12 w-full px-5 text-[14px] cursor-pointer"
-            >
-              Sign in
-            </button>
           </div>
+          <button
+            type="button"
+            onClick={() => onRequireAuth('Sign in to access your library.')}
+            className="studio-btn-primary h-11 px-7 text-[13px] font-bold uppercase tracking-[0.02em] cursor-pointer"
+          >
+            Sign in
+          </button>
         </div>
       </div>
     );
   }
 
-  return (
-    <div className="relative min-h-[calc(100dvh-var(--header-h))] bg-[var(--bg)] pb-24 pt-5 text-[var(--ink)] md:pb-12">
-      <AmbientBackdrop
-        src={totalLoadedCount === 0 && initialLoaded ? SCREEN_ART.libraryEmpty.src : SCREEN_ART.libraryArchive.src}
-        position={totalLoadedCount === 0 && initialLoaded ? SCREEN_ART.libraryEmpty.position : SCREEN_ART.libraryArchive.position}
-        variant="archive"
-        opacityClass="opacity-45"
-      />
-      <div className="relative z-10 mx-auto flex max-w-[1440px] flex-col gap-5 px-4 sm:px-6 lg:flex-row lg:items-start lg:gap-7 lg:px-8">
-        {/* Desktop left filter rail (strictly real API categories) */}
-        <aside
-          aria-label="Library filters"
-          className="hidden lg:sticky lg:top-[calc(var(--header-h)+20px)] lg:flex lg:w-[216px] lg:shrink-0 lg:flex-col lg:gap-4"
-        >
-          <div className="flex items-center justify-between px-1">
-            <h1 className="text-[18px] font-extrabold uppercase tracking-[-0.02em] text-[var(--ink)]">
-              Library
-            </h1>
-            <button
-              type="button"
-              onClick={() => void loadFirstPage()}
-              disabled={loading}
-              aria-label="Refresh library"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)] cursor-pointer disabled:opacity-50"
-            >
-              {loading ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.8} aria-hidden="true" />
-              ) : (
-                <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
-              )}
-            </button>
-          </div>
+  const activeFilterLabel =
+    filter === 'video' ? 'Video' : filter === 'image' ? 'Image' : 'All assets';
+  const activeFilterCount =
+    filter === 'video' ? videos.length : filter === 'image' ? images.length : totalLoadedCount;
 
-          <nav className="flex flex-col gap-1" role="tablist" aria-label="Filter library">
-            {(
-              [
-                { id: 'all', label: 'All assets', count: totalLoadedCount },
-                { id: 'video', label: 'Video', count: videos.length },
-                { id: 'image', label: 'Image', count: images.length },
-              ] as const
-            ).map((tab) => {
-              const active = filter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setFilter(tab.id)}
-                  className={`flex h-10 w-full items-center justify-between rounded-[8px] px-3 text-[13px] font-medium transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]'
-                      : 'border border-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface)] hover:text-[var(--ink)]'
+  return (
+    <div className="flex min-h-[calc(100dvh-var(--header-h))] flex-col bg-[var(--bg)] text-[var(--ink)] lg:flex-row">
+      {/* Desktop flush full-height left obsidian sidebar (Higgsfield 17, strictly real API filters) */}
+      <aside
+        aria-label="Asset filters"
+        className="hidden lg:sticky lg:top-[var(--header-h)] lg:flex lg:h-[calc(100dvh-var(--header-h))] lg:w-[220px] lg:shrink-0 lg:flex-col lg:border-r lg:border-[var(--line)] lg:bg-[var(--surface)] lg:px-3 lg:py-5"
+      >
+        <div className="mb-4 flex items-center justify-between px-2.5">
+          <h1 className="text-[15px] font-bold uppercase tracking-[0.01em] text-[var(--ink)]">
+            Assets
+          </h1>
+          <button
+            type="button"
+            onClick={() => void loadFirstPage()}
+            disabled={loading}
+            aria-label="Refresh library"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--ink)] cursor-pointer disabled:opacity-50"
+          >
+            {loading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.8} aria-hidden="true" />
+            ) : (
+              <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+            )}
+          </button>
+        </div>
+
+        <nav className="flex flex-col gap-0.5" role="tablist" aria-label="Filter library">
+          {(
+            [
+              { id: 'all', label: 'All assets', count: totalLoadedCount },
+              { id: 'video', label: 'Video', count: videos.length },
+              { id: 'image', label: 'Image', count: images.length },
+            ] as const
+          ).map((tab) => {
+            const active = filter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFilter(tab.id)}
+                className={`flex h-9 w-full items-center justify-between rounded-[7px] px-2.5 text-[13px] font-medium transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[var(--surface-elevated)] text-[var(--accent)]'
+                    : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-elevated)]/60 hover:text-[var(--ink)]'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`font-mono text-[11px] tabular-nums ${
+                    active ? 'text-[var(--accent)]' : 'text-[var(--muted)]'
                   }`}
                 >
-                  <span>{tab.label}</span>
-                  <span
-                    className={`font-mono text-[11px] tabular-nums ${
-                      active ? 'text-[var(--accent)]' : 'text-[var(--muted)]'
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                </button>
-              );
-            })}
-          </nav>
-        </aside>
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+      </aside>
+
+      {/* Main canvas */}
+      <div className="min-w-0 flex-1 px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-14 lg:pt-6">
+        {/* Desktop canvas top header bar */}
+        <div className="mb-6 hidden items-center justify-between border-b border-[var(--line)] pb-4 lg:flex">
+          <div className="flex items-baseline gap-2.5">
+            <h2 className="text-[18px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+              {activeFilterLabel}
+            </h2>
+            <span className="font-mono text-[12px] tabular-nums text-[var(--muted)]">
+              {activeFilterCount}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onOpenStudio('image')}
+              className="studio-btn-secondary h-8 px-3 text-[12px] font-semibold cursor-pointer"
+            >
+              Create image
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenStudio('video')}
+              className="studio-btn-primary h-8 px-3 text-[12px] font-bold uppercase tracking-[0.02em] cursor-pointer"
+            >
+              Create video
+            </button>
+          </div>
+        </div>
 
         {/* Mobile / tablet header & segmented filter */}
-        <div className="flex flex-col gap-3 lg:hidden">
+        <div className="mb-5 flex flex-col gap-3 lg:hidden">
           <div className="flex items-center justify-between gap-3">
             <h1 className="text-[20px] font-extrabold uppercase tracking-[-0.02em] text-[var(--ink)]">
-              Library
+              Assets
             </h1>
             <button
               type="button"
@@ -1224,60 +1256,71 @@ export function LibraryView({
         </div>
 
         {/* Main content column */}
-        <div className="min-w-0 flex-1 space-y-6">
-        {/* Error state (preserves already loaded data) */}
-        {error && (
-          <ErrorState
-            message={error}
-            onRetry={() => void loadFirstPage()}
-            retryLabel="Retry"
-          />
-        )}
+        <div className="space-y-6">
+          {/* Error state (preserves already loaded data) */}
+          {error && (
+            <ErrorState
+              message={error}
+              onRetry={() => void loadFirstPage()}
+              retryLabel="Retry"
+            />
+          )}
 
-        {/* Loading skeleton grid matching contact sheet */}
-        {!initialLoaded && loading ? (
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-4">
-            {Array.from({ length: 8 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="overflow-hidden rounded-none border border-[var(--line)] bg-[var(--surface)]"
-              >
-                <Skeleton className="aspect-[3/4] w-full rounded-none" />
-                <div className="space-y-1.5 px-3 py-2.5">
-                  <Skeleton className="h-3.5 w-3/4 rounded-[4px]" />
-                  <Skeleton className="h-3 w-1/2 rounded-[4px]" />
+          {/* Loading skeleton grid matching contact sheet */}
+          {!initialLoaded && loading ? (
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-4">
+              {Array.from({ length: 8 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="overflow-hidden rounded-none border border-[var(--line)] bg-[var(--surface)]"
+                >
+                  <Skeleton className="aspect-[3/4] w-full rounded-none" />
+                  <div className="space-y-1.5 px-3 py-2.5">
+                    <Skeleton className="h-3.5 w-3/4 rounded-[4px]" />
+                    <Skeleton className="h-3 w-1/2 rounded-[4px]" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : totalLoadedCount === 0 && !error ? (
+            /* Higgsfield 17 centered fanned sharp 0px empty state — unboxed on obsidian canvas */
+            <div className="flex min-h-[calc(100dvh-var(--header-h)-210px)] flex-col items-center justify-center gap-6 py-12 text-center">
+              <div className="relative flex h-[176px] w-[268px] items-center justify-center" aria-hidden="true">
+                <div className="absolute h-[142px] w-[112px] -translate-x-[62px] translate-y-2.5 -rotate-[12deg] overflow-hidden rounded-none border border-white/15 bg-[#151518] shadow-[0_20px_42px_rgba(0,0,0,0.65)]">
+                  <img
+                    src={SCREEN_ART.libraryArchive.src}
+                    alt=""
+                    style={{ objectPosition: SCREEN_ART.libraryArchive.position }}
+                    className="h-full w-full object-cover opacity-80"
+                  />
+                </div>
+                <div className="absolute h-[142px] w-[112px] translate-x-[62px] translate-y-2.5 rotate-[12deg] overflow-hidden rounded-none border border-white/15 bg-[#151518] shadow-[0_20px_42px_rgba(0,0,0,0.65)]">
+                  <img
+                    src={CREATIVE_MOODS[3].image}
+                    alt=""
+                    className="h-full w-full object-cover opacity-80"
+                  />
+                </div>
+                <div className="relative z-10 h-[158px] w-[126px] overflow-hidden rounded-none border border-white/22 bg-[#18181B] shadow-[0_26px_60px_rgba(0,0,0,0.85)]">
+                  <img
+                    src={SCREEN_ART.libraryEmpty.src}
+                    alt={SCREEN_ART.libraryEmpty.alt}
+                    style={{ objectPosition: SCREEN_ART.libraryEmpty.position }}
+                    className="h-full w-full object-cover"
+                  />
                 </div>
               </div>
-            ))}
-          </div>
-        ) : totalLoadedCount === 0 && !error ? (
-          <div className="cinema-glass-panel cinema-frame-sheen mx-auto flex max-w-[460px] flex-col items-center justify-center overflow-hidden rounded-none text-center lg:my-8">
-            <div className="relative aspect-[16/10] w-full overflow-hidden bg-black/50">
-              <img
-                src={SCREEN_ART.libraryEmpty.src}
-                alt={SCREEN_ART.libraryEmpty.alt}
-                style={{ objectPosition: SCREEN_ART.libraryEmpty.position }}
-                referrerPolicy="no-referrer"
-                className="video-frame-reveal h-full w-full object-cover"
-              />
-              <div className="cinema-vignette pointer-events-none absolute inset-0" aria-hidden="true" />
-              <div className="cinema-glass-caption absolute inset-x-0 bottom-0 px-5 py-3 text-left">
-                <p className="text-[12px] font-medium text-[var(--ink)]">
-                  {SCREEN_ART.libraryEmpty.title}
+
+              <div className="space-y-1.5">
+                <p className="text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+                  Nothing here yet
                 </p>
-                <p className="text-[12px] text-[var(--ink-secondary)]">
-                  {SCREEN_ART.libraryEmpty.significance}
+                <p className="text-[13.5px] text-[var(--muted)]">
+                  Generated videos and images will appear in your archive.
                 </p>
               </div>
-            </div>
-            <div className="flex flex-col items-center gap-3.5 px-6 py-7">
-              <p className="text-[18px] font-bold uppercase tracking-[-0.02em] text-[var(--ink)]">
-                No assets yet
-              </p>
-              <p className="text-[13.5px] text-[var(--ink-secondary)]">
-                Your generated videos and images will appear here.
-              </p>
-              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1.5">
+
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => onOpenStudio('video')}
@@ -1294,9 +1337,8 @@ export function LibraryView({
                 </button>
               </div>
             </div>
-          </div>
-        ) : visibleStacks.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-4 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-6 py-14 text-center">
+          ) : visibleStacks.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-4 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-6 py-14 text-center">
             <p className="text-[14px] text-[var(--muted)]">
               {filter === 'video'
                 ? 'No videos in your library yet.'

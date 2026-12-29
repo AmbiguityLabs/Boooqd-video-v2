@@ -69,20 +69,20 @@ export function SiteHeader({
 
   return (
     <header className="cinema-header-glass sticky top-0 z-40">
-      <div className="mx-auto flex h-[var(--header-h)] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-6">
-        <div className="flex min-w-0 items-center gap-5 lg:gap-7">
+      <div className="mx-auto flex h-[var(--header-h)] w-full max-w-[1720px] items-center justify-between gap-4 px-3 sm:px-5 lg:px-6">
+        <div className="flex min-w-0 items-center gap-6 lg:gap-8">
           <button
             type="button"
             onClick={onNavigateHome}
-            className="flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap cursor-pointer"
+            className="flex h-9 shrink-0 items-center gap-2 whitespace-nowrap cursor-pointer"
           >
-            <BrandLogo className="h-5 w-5" />
-            <span className="text-[15px] font-bold tracking-[-0.025em] text-[var(--ink)]">
+            <BrandLogo className="h-[18px] w-[18px]" />
+            <span className="text-[14.5px] font-bold tracking-[-0.025em] text-[var(--ink)]">
               boooqd
             </span>
           </button>
 
-          <nav aria-label="Primary navigation" className="hidden items-center gap-1 md:flex">
+          <nav aria-label="Primary navigation" className="hidden items-center gap-5 md:flex">
             {desktopNavItems.map((nav) => {
               const isActive = active === nav.id;
               return (
@@ -91,27 +91,33 @@ export function SiteHeader({
                   type="button"
                   onClick={() => onSelectNavItem(nav.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative flex h-9 items-center px-3 text-[13px] whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`relative flex h-[var(--header-h)] shrink-0 items-center text-[13px] whitespace-nowrap transition-colors cursor-pointer ${
                     isActive
                       ? 'font-semibold text-[var(--accent)]'
                       : 'font-medium text-[var(--muted)] hover:text-[var(--ink)]'
                   }`}
                 >
                   <span>{nav.label}</span>
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-0 bottom-0 h-[1.5px] bg-[var(--accent)]"
+                    />
+                  )}
                 </button>
               );
             })}
           </nav>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={() => onSelectNavItem('search')}
             aria-label="Search models"
-            className="flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--ink)] cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-[7px] text-[var(--muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--ink)] cursor-pointer"
           >
-            <Search className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <Search className="h-[15px] w-[15px]" strokeWidth={1.85} aria-hidden="true" />
           </button>
 
           <button
@@ -124,18 +130,11 @@ export function SiteHeader({
             }
             className={
               userEmail
-                ? 'inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[8px] border border-[var(--line)] bg-[var(--surface-elevated)] px-3 text-[13px] font-medium text-[var(--ink)] whitespace-nowrap transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--surface-hover)] cursor-pointer'
-                : 'studio-btn-primary inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap px-3.5 text-[13px] cursor-pointer'
+                ? 'inline-flex h-8 shrink-0 items-center justify-center rounded-[7px] px-2.5 font-mono text-[12.5px] font-medium tabular-nums text-[var(--ink)] whitespace-nowrap transition-colors hover:bg-[var(--surface-elevated)] cursor-pointer'
+                : 'studio-btn-primary inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-[7px] px-3.5 text-[12.5px] cursor-pointer'
             }
           >
-            {userEmail ? (
-              <>
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
-                <span className="font-mono text-[12.5px] tabular-nums">{balanceLabel || 'Wallet'}</span>
-              </>
-            ) : (
-              <span>Sign in</span>
-            )}
+            {userEmail ? balanceLabel || 'Wallet' : 'Sign in'}
           </button>
 
           <div ref={menuRef} className="relative">
@@ -144,16 +143,16 @@ export function SiteHeader({
               onClick={() => setMenuOpen((v) => !v)}
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen}
-              className={`flex h-9 w-9 items-center justify-center rounded-[8px] border transition-colors cursor-pointer ${
+              className={`flex h-8 w-8 items-center justify-center rounded-[7px] transition-colors cursor-pointer ${
                 menuOpen
-                  ? 'border-[var(--line-strong)] bg-[var(--surface-hover)] text-[var(--ink)]'
-                  : 'border-[var(--line)] bg-[var(--surface-elevated)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]'
+                  ? 'bg-[var(--surface-hover)] text-[var(--ink)]'
+                  : 'text-[var(--muted)] hover:bg-[var(--surface-elevated)] hover:text-[var(--ink)]'
               }`}
             >
               {menuOpen ? (
-                <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <X className="h-[16px] w-[16px]" strokeWidth={1.85} aria-hidden="true" />
               ) : (
-                <Menu className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <Menu className="h-[16px] w-[16px]" strokeWidth={1.85} aria-hidden="true" />
               )}
             </button>
 

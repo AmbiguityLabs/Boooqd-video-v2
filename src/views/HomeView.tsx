@@ -7,7 +7,6 @@ import {
   Play,
   RotateCcw,
 } from 'lucide-react';
-import { AmbientBackdrop } from '../components/AmbientBackdrop';
 import { ModelLogo } from '../components/ModelLogo';
 import { ErrorState, Skeleton } from '../components/States';
 import { aspectRatioToCss } from '../lib/aspect';
@@ -47,7 +46,7 @@ interface QuickModelCard {
   subtitle: string;
 }
 
-/** Pick real live flagship models from the API catalog (no fake models). */
+/** Pick real live flagship models strictly from the API catalog. */
 function pickFeaturedModels(
   videoModels: VideoModelSummary[],
   imageModels: CatalogImageModel[],
@@ -190,10 +189,10 @@ function ShowcaseVideoTile({
   const realPrompt = typeof item.prompt === 'string' && item.prompt.trim() ? item.prompt.trim() : null;
 
   return (
-    <article className="studio-card group overflow-hidden rounded-none border-[var(--line)] bg-[var(--surface)]">
+    <article className="group flex flex-col">
       <div
         ref={containerRef}
-        className="relative w-full overflow-hidden bg-[var(--bg)]"
+        className="relative w-full overflow-hidden rounded-none border border-[var(--line)] bg-[var(--surface)] transition-colors group-hover:border-[var(--line-strong)]"
         style={{ aspectRatio: ratio }}
       >
         {failed ? (
@@ -226,21 +225,21 @@ function ShowcaseVideoTile({
               type="button"
               onClick={handleTogglePlay}
               aria-label={playing ? `Pause ${item.title}` : `Play ${item.title}`}
-              className="absolute bottom-3 left-3 flex h-10 w-10 items-center justify-center rounded-[8px] border border-[var(--line-strong)] bg-[var(--overlay-scrim)] text-[var(--ink)] backdrop-blur-md hover:bg-[var(--bg)] cursor-pointer"
+              className="absolute bottom-2.5 left-2.5 flex h-9 w-9 items-center justify-center rounded-[7px] border border-white/15 bg-black/70 text-[var(--ink)] backdrop-blur-md transition-colors hover:bg-black cursor-pointer"
             >
               {playing ? (
-                <Pause className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <Pause className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden="true" />
               ) : (
-                <Play className="h-4 w-4 translate-x-[1px]" strokeWidth={1.75} aria-hidden="true" />
+                <Play className="h-3.5 w-3.5 translate-x-[0.5px]" strokeWidth={1.9} aria-hidden="true" />
               )}
             </button>
           </>
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-3 px-3.5 py-3">
+      <div className="flex items-start justify-between gap-3 pt-2.5">
         <div className="min-w-0">
-          <p className="truncate text-[13px] font-semibold uppercase tracking-[0.01em] text-[var(--ink)]">
+          <p className="truncate text-[13px] font-bold uppercase tracking-[0.015em] text-[var(--ink)]">
             {item.title}
           </p>
           {item.aspect_ratio && (
@@ -254,9 +253,9 @@ function ShowcaseVideoTile({
           <button
             type="button"
             onClick={() => onUsePrompt(realPrompt)}
-            className="studio-btn-secondary inline-flex h-9 shrink-0 items-center gap-1.5 px-3 text-[12px] cursor-pointer"
+            className="studio-btn-secondary inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] cursor-pointer"
           >
-            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+            <RotateCcw className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
             <span>Recreate</span>
           </button>
         )}
@@ -278,10 +277,7 @@ export function HomeView({
   onOpenVideo,
   onOpenImage,
 }: HomeViewProps) {
-  const [composerMode, setComposerMode] = useState<'video' | 'image'>('video');
-  const [prompt, setPrompt] = useState('');
   const [autoplayAllowed] = useState(() => !shouldDisableAutoplay());
-
   const playingMapRef = useRef<Map<string, HTMLVideoElement>>(new Map());
 
   const requestPlay = useCallback((id: string, el: HTMLVideoElement): boolean => {
@@ -309,42 +305,24 @@ export function HomeView({
     [videoModels, imageModels],
   );
 
-  const submitPrompt = () => {
-    const cleaned = prompt.trim();
-    if (composerMode === 'video') {
-      onOpenVideo(cleaned ? { prompt: cleaned } : undefined);
-    } else {
-      onOpenImage(cleaned ? { prompt: cleaned } : undefined);
-    }
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    submitPrompt();
-  };
+  const spotlightModel = featuredModels.find((m) => m.kind === 'video') || featuredModels[0] || null;
+  const spotlightLogo = spotlightModel ? resolveModelLogo(spotlightModel.id, spotlightModel.name) : null;
 
   const showShowcaseSection =
     showcaseLoading || Boolean(showcaseError) || showcase.length > 0;
 
-  const heroArt =
-    composerMode === 'image' ? SCREEN_ART.homeHeroImage : SCREEN_ART.homeHeroVideo;
-
-  const leadMoods = CREATIVE_MOODS.slice(0, 4);
+  const reelMoods = CREATIVE_MOODS.slice(0, 4);
+  const enabledCount =
+    videoModels.filter((m) => m.enabled).length +
+    imageModels.filter((m) => m.enabled).length;
 
   return (
-    <div className="relative min-h-[calc(100dvh-var(--header-h))] bg-[var(--bg)] pb-24 text-[var(--ink)] md:pb-12">
-      <AmbientBackdrop
-        src={heroArt.src}
-        position={heroArt.position}
-        variant="hero"
-        opacityClass="opacity-35"
-      />
-
-      <div className="relative z-10 mx-auto max-w-[1600px] space-y-6 px-3 pt-3 sm:space-y-8 sm:px-5 sm:pt-4 lg:px-6">
-        {/* 1. Higgsfield-style top horizontal sharp-card feature reel (real starter moods) */}
-        <section aria-label="Featured looks" className="space-y-2">
-          <div className="no-scrollbar -mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
-            {leadMoods.map((mood) => (
+    <div className="min-h-[calc(100dvh-var(--header-h))] bg-[var(--bg)] pb-24 text-[var(--ink)] md:pb-14">
+      <div className="mx-auto max-w-[1720px] space-y-6 px-3 pt-3 sm:space-y-8 sm:px-5 sm:pt-4 lg:px-6">
+        {/* 1. Higgsfield Explore Row 1 — Edge-to-edge 4-up sharp visual feature strip (clean title + subtitle below photo) */}
+        <section aria-label="Featured looks">
+          <div className="no-scrollbar -mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+            {reelMoods.map((mood) => (
               <button
                 key={mood.id}
                 type="button"
@@ -355,25 +333,18 @@ export function HomeView({
                     onOpenImage({ prompt: mood.prompt });
                   }
                 }}
-                className="group w-[82vw] max-w-[340px] shrink-0 snap-start text-left cursor-pointer sm:w-auto sm:max-w-none"
+                className="group flex w-[82vw] max-w-[330px] shrink-0 snap-start flex-col text-left cursor-pointer sm:w-auto sm:max-w-none"
               >
                 <div className="relative aspect-[16/10] w-full overflow-hidden rounded-none border border-[var(--line)] bg-[var(--surface)] transition-colors group-hover:border-[var(--line-strong)]">
                   <img
                     src={mood.image}
                     alt={mood.alt}
                     referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                    className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                   />
-                  <div className="cinema-vignette pointer-events-none absolute inset-0" aria-hidden="true" />
-                  <span
-                    aria-hidden="true"
-                    className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-[6px] border border-white/20 bg-black/50 text-[var(--ink)] backdrop-blur-md transition-colors group-hover:border-[var(--accent-border)] group-hover:text-[var(--accent)]"
-                  >
-                    <ArrowUpRight className="h-4 w-4" strokeWidth={1.8} />
-                  </span>
                 </div>
                 <div className="space-y-0.5 pt-2.5">
-                  <p className="truncate text-[13px] font-bold uppercase tracking-[0.02em] text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors">
+                  <p className="truncate text-[13px] font-bold uppercase tracking-[0.02em] text-[var(--ink)] transition-colors group-hover:text-[var(--accent)]">
                     {mood.title}
                   </p>
                   <p className="truncate text-[12px] text-[var(--muted)]">
@@ -385,83 +356,56 @@ export function HomeView({
           </div>
         </section>
 
-        {/* 2. Higgsfield-style Quick Action Studio Grid (left prompt launcher + right real live model tiles) */}
+        {/* 2. Higgsfield Explore Row 2 — Hero Launch Banner Left + Clean 3x2 Live Model Tile Grid Right */}
         <section
           aria-label="Start creating"
-          className="grid grid-cols-1 gap-3 lg:grid-cols-[1.15fr_1.85fr]"
+          className="grid grid-cols-1 gap-3 lg:grid-cols-[1.12fr_1.88fr]"
         >
-          {/* Left hero launch tile with real prompt bar */}
-          <form
-            onSubmit={handleSubmit}
-            className="relative flex min-h-[212px] flex-col justify-between overflow-hidden rounded-none border border-[var(--line-strong)] bg-[var(--surface)] p-4 sm:p-5"
-          >
+          {/* Left Hero Tile: Sharp 0px full-bleed cinematic photography + boooqd headline & CTA */}
+          <div className="relative flex min-h-[208px] flex-col justify-between overflow-hidden rounded-none border border-[var(--line-strong)] bg-[var(--surface)] p-5 sm:p-6">
             <img
-              src={heroArt.src}
-              alt=""
-              aria-hidden="true"
-              style={{ objectPosition: heroArt.position }}
+              src={SCREEN_ART.homeHeroVideo.src}
+              alt={SCREEN_ART.homeHeroVideo.alt}
+              style={{ objectPosition: SCREEN_ART.homeHeroVideo.position }}
               referrerPolicy="no-referrer"
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-40"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(10,10,11,0.58)_0%,rgba(10,10,11,0.88)_62%,rgba(10,10,11,0.96)_100%)]"
+              className="pointer-events-none absolute inset-0 bg-[linear-gradient(125deg,rgba(10,10,11,0.86)_0%,rgba(10,10,11,0.52)_58%,rgba(10,10,11,0.72)_100%)]"
             />
 
-            <div className="relative z-10 flex items-start justify-between gap-3">
-              <div className="space-y-1">
-                <h1 className="text-[20px] font-extrabold uppercase leading-[1.08] tracking-[-0.02em] text-[var(--ink)] sm:text-[24px]">
-                  Create <span className="text-[var(--accent)]">{composerMode}</span> in taka
-                </h1>
-                <p className="text-[12.5px] text-[var(--ink-secondary)]">
-                  Pay per generation. No subscription lock-in.
-                </p>
-              </div>
-              <div className="studio-segmented shrink-0" role="tablist" aria-label="Studio mode">
-                {(['video', 'image'] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    role="tab"
-                    aria-selected={composerMode === m}
-                    data-active={composerMode === m}
-                    onClick={() => setComposerMode(m)}
-                    className="studio-seg-btn h-8 min-h-[32px] px-2.5 text-[12px] capitalize cursor-pointer"
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
+            <div className="relative z-10 max-w-[360px] space-y-2">
+              <h1 className="text-[22px] font-extrabold uppercase leading-[1.06] tracking-[-0.025em] text-[var(--ink)] sm:text-[26px]">
+                Create <span className="text-[var(--accent)]">video &amp; image</span> in taka
+              </h1>
+              <p className="text-[12.5px] leading-relaxed text-[var(--ink-secondary)]">
+                {enabledCount > 0
+                  ? `${enabledCount} live AI models · pay per generation in BDT.`
+                  : 'Pay per generation in BDT. No subscription lock-in.'}
+              </p>
             </div>
 
-            <div className="relative z-10 mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-end">
-              <label htmlFor="home-prompt-input" className="sr-only">
-                Prompt
-              </label>
-              <input
-                id="home-prompt-input"
-                type="text"
-                dir="auto"
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                placeholder={
-                  composerMode === 'video'
-                    ? 'Describe the scene, camera, and motion…'
-                    : 'Describe the image you want to create…'
-                }
-                className="studio-input h-[44px] w-full flex-1 bg-black/65 px-3.5 text-[13.5px] backdrop-blur-md"
-              />
+            <div className="relative z-10 mt-6 flex flex-wrap items-center gap-2">
               <button
-                type="submit"
-                className="studio-btn-primary inline-flex h-[44px] shrink-0 items-center justify-center gap-2 px-5 text-[13px] uppercase tracking-[0.02em] cursor-pointer"
+                type="button"
+                onClick={() => onOpenVideo()}
+                className="studio-btn-primary inline-flex h-[40px] items-center gap-1.5 rounded-[8px] px-4 text-[12.5px] font-bold uppercase tracking-[0.02em] cursor-pointer"
               >
-                <span>Generate</span>
-                <ArrowRight className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+                <span>Open video</span>
+                <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.3} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenImage()}
+                className="inline-flex h-[40px] items-center rounded-[8px] border border-white/20 bg-black/55 px-4 text-[12.5px] font-semibold text-[var(--ink)] backdrop-blur-md transition-colors hover:border-white/35 hover:bg-black/75 cursor-pointer"
+              >
+                Create image
               </button>
             </div>
-          </form>
+          </div>
 
-          {/* Right 3x2 / 2x3 real live model launch tiles (official PNG logos!) */}
+          {/* Right 3x2 Higgsfield Launch Tiles — strictly real live catalog models with official PNG logos */}
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
             {featuredModels.length > 0 ? (
               featuredModels.map((card) => (
@@ -475,20 +419,18 @@ export function HomeView({
                       onOpenImage({ model: card.id });
                     }
                   }}
-                  className="group flex min-h-[100px] flex-col justify-between rounded-[12px] border border-[var(--line)] bg-[var(--surface)] p-3.5 text-left transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--surface-elevated)] cursor-pointer"
+                  className="group flex min-h-[100px] flex-col justify-between rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-4 py-3.5 text-left transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--surface-elevated)] cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border border-[var(--line)] bg-[var(--bg)]">
-                      <ModelLogo modelId={card.id} modelName={card.name} kind={card.kind} size={22} />
-                    </span>
+                    <ModelLogo modelId={card.id} modelName={card.name} kind={card.kind} size={22} />
                     <ArrowUpRight
-                      className="h-4 w-4 shrink-0 text-[var(--muted)] transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--accent)]"
+                      className="h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--accent)]"
                       strokeWidth={1.7}
                       aria-hidden="true"
                     />
                   </div>
-                  <div className="mt-3 min-w-0 space-y-0.5">
-                    <p className="truncate text-[13.5px] font-semibold text-[var(--ink)]">
+                  <div className="mt-4 min-w-0 space-y-0.5">
+                    <p className="truncate text-[13.5px] font-semibold tracking-[-0.01em] text-[var(--ink)]">
                       {card.name}
                     </p>
                     <p className="truncate text-[12px] text-[var(--muted)]">
@@ -505,17 +447,66 @@ export function HomeView({
           </div>
         </section>
 
-        {/* 3. Remaining starter moods (compact sharp gallery row) */}
+        {/* 3. Higgsfield Explore Row 3 — Centered Spotlight Stage for real live flagship model */}
+        {spotlightModel && (
+          <section
+            aria-label="Featured model spotlight"
+            className="relative overflow-hidden border-y border-[var(--line)] bg-[var(--bg)] py-12 text-center sm:py-16"
+          >
+            <div aria-hidden="true" className="studio-ambient-glow pointer-events-none absolute inset-0" />
+            <div className="relative z-10 mx-auto flex max-w-[780px] flex-col items-center gap-4 px-4">
+              <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+                <span className="text-[28px] font-extrabold uppercase leading-none tracking-[-0.03em] text-[var(--ink)] sm:text-[44px]">
+                  {spotlightLogo?.company || 'Studio'}
+                </span>
+                <ModelLogo
+                  modelId={spotlightModel.id}
+                  modelName={spotlightModel.name}
+                  kind={spotlightModel.kind}
+                  size={34}
+                />
+                <span className="text-[28px] font-extrabold uppercase leading-none tracking-[-0.03em] text-[var(--ink)] sm:text-[44px]">
+                  {spotlightModel.name}
+                </span>
+              </div>
+              <p className="text-[12.5px] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
+                Live inside boooqd · pay per generation in BDT
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    spotlightModel.kind === 'video'
+                      ? onOpenVideo({ model: spotlightModel.id })
+                      : onOpenImage({ model: spotlightModel.id })
+                  }
+                  className="studio-btn-primary h-[42px] rounded-[8px] px-5 text-[13px] font-bold cursor-pointer"
+                >
+                  Create with {spotlightModel.name}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenImage()}
+                  className="studio-btn-secondary h-[42px] rounded-[8px] px-5 text-[13px] font-semibold cursor-pointer"
+                >
+                  Open Image Studio
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* 4. Extra editorial mood frame (sharp 0px) */}
         {CREATIVE_MOODS.length > 4 && (
           <section className="space-y-3" aria-label="More visual moods">
             <div className="flex items-baseline justify-between gap-4">
-              <h2 className="text-[16px] font-bold uppercase tracking-[0.02em] text-[var(--ink)] sm:text-[18px]">
-                Visual presets
+              <h2 className="text-[15px] font-bold uppercase tracking-[0.02em] text-[var(--ink)]">
+                Starter looks
               </h2>
               <button
                 type="button"
                 onClick={() => onOpenImage()}
-                className="text-[12.5px] font-medium text-[var(--muted)] hover:text-[var(--accent)] cursor-pointer"
+                className="text-[12.5px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--accent)] cursor-pointer"
               >
                 Open studio →
               </button>
@@ -539,7 +530,7 @@ export function HomeView({
                     alt={mood.alt}
                     referrerPolicy="no-referrer"
                     loading="lazy"
-                    className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                    className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                   />
                   <div className="cinema-vignette pointer-events-none absolute inset-0" aria-hidden="true" />
                   <div className="cinema-glass-caption absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 px-4 py-3">
@@ -559,10 +550,10 @@ export function HomeView({
           </section>
         )}
 
-        {/* 4. Strictly live /showcase videos */}
+        {/* 5. Strictly live /showcase videos */}
         {showShowcaseSection && (
           <section className="space-y-3" aria-label="Showcase">
-            <h2 className="text-[16px] font-bold uppercase tracking-[0.02em] text-[var(--ink)] sm:text-[18px]">
+            <h2 className="text-[15px] font-bold uppercase tracking-[0.02em] text-[var(--ink)]">
               Showcase
             </h2>
 
@@ -577,21 +568,16 @@ export function HomeView({
             {showcaseLoading && showcase.length === 0 ? (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {Array.from({ length: 6 }).map((_, idx) => (
-                  <div
-                    key={idx}
-                    className="overflow-hidden rounded-none border border-[var(--line)] bg-[var(--surface)]"
-                  >
+                  <div key={idx} className="space-y-2">
                     <Skeleton className="aspect-video w-full rounded-none" />
-                    <div className="p-3.5">
-                      <Skeleton className="h-4 w-1/2 rounded-[6px]" />
-                    </div>
+                    <Skeleton className="h-3.5 w-1/2 rounded-[4px]" />
                   </div>
                 ))}
               </div>
             ) : (
               showcase.length > 0 && (
                 <>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {showcase.map((item) => (
                       <ShowcaseVideoTile
                         key={item.id}
@@ -605,7 +591,7 @@ export function HomeView({
                   </div>
 
                   {showcaseHasMore && (
-                    <div className="flex justify-center pt-2">
+                    <div className="flex justify-center pt-3">
                       <button
                         type="button"
                         onClick={onLoadMoreShowcase}

@@ -341,6 +341,8 @@ export function App() {
             onRequireAuth={handleRequireAuth}
             onWalletUpdated={refreshWallet}
             onOpenWallet={() => navigate('wallet')}
+            onOpenLibrary={() => navigate('library')}
+            onOpenImage={() => navigate('image')}
           />
         )}
 

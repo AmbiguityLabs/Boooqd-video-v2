@@ -7,27 +7,27 @@
     --font-sans: 'Inter', 'Hind Siliguri', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-    /* Higgsfield-inspired Matte Obsidian + Electric Acid-Lime Tokens */
+    /* Higgsfield-core Matte Obsidian + Electric Acid-Lime Tokens */
     --bg: #0A0A0B;
-    --surface: #131316;
-    --surface-elevated: #1A1A1E;
-    --surface-subtle: #101012;
-    --surface-hover: #222227;
+    --surface: #111113;
+    --surface-elevated: #18181B;
+    --surface-subtle: #0E0E10;
+    --surface-hover: #212126;
 
     --ink: #F5F5F7;
     --ink-secondary: #D4D4D8;
-    --muted: #9898A1;
-    --text-muted: #7C7C85;
+    --muted: #8E8E98;
+    --text-muted: #6E6E78;
 
     --line: rgba(255, 255, 255, 0.08);
     --line-subtle: rgba(255, 255, 255, 0.05);
-    --line-strong: rgba(255, 255, 255, 0.16);
+    --line-strong: rgba(255, 255, 255, 0.15);
 
     --accent: #D7FF00;
-    --accent-hover: #E3FF3B;
+    --accent-hover: #E2FF3D;
     --accent-ink: #0A0A0B;
-    --accent-soft: rgba(215, 255, 0, 0.12);
-    --accent-border: rgba(215, 255, 0, 0.48);
+    --accent-soft: rgba(215, 255, 0, 0.11);
+    --accent-border: rgba(215, 255, 0, 0.45);
 
     --ok: #4ADE80;
     --ok-bg: rgba(74, 222, 128, 0.10);
@@ -36,9 +36,9 @@
     --danger: #F87171;
     --danger-bg: rgba(248, 113, 113, 0.10);
 
-    --dock-bg: rgba(14, 14, 17, 0.94);
-    --dock-scrim: rgba(10, 10, 11, 0.92);
-    --overlay-scrim: rgba(10, 10, 11, 0.76);
+    --dock-bg: rgba(12, 12, 14, 0.96);
+    --dock-scrim: rgba(10, 10, 11, 0.96);
+    --overlay-scrim: rgba(10, 10, 11, 0.80);
 
     --radius-control: 10px;
     --radius-panel: 14px;
@@ -52,12 +52,12 @@
     --space-6: 24px;
     --space-8: 32px;
 
-    --motion-hover: 160ms;
-    --motion-expand: 220ms;
-    --motion-frame: 340ms;
+    --motion-hover: 150ms;
+    --motion-expand: 200ms;
+    --motion-frame: 320ms;
     --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
-    --header-h: 52px;
+    --header-h: 48px;
 
     color-scheme: dark;
   }

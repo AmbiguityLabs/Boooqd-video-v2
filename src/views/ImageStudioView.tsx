@@ -8,12 +8,14 @@ import {
   ImagePlus,
   Loader2,
   Maximize2,
+  Plus,
+  Search,
   SlidersHorizontal,
   Sparkles,
   X,
 } from 'lucide-react';
-import { AmbientBackdrop } from '../components/AmbientBackdrop';
 import { ModelButton } from '../components/ModelButton';
+import { ModelLogo } from '../components/ModelLogo';
 import { buildImageModelListItems, ModelList } from '../components/ModelList';
 import { StudioDialog } from '../components/ShellChrome';
 import { ErrorState, Skeleton } from '../components/States';
@@ -56,7 +58,8 @@ import {
   saveImageTakes,
   type ImageTake,
 } from '../lib/storage';
-import { SCREEN_ART } from '../lib/studioAssets';
+import { resolveModelLogo } from '../lib/modelLogos';
+import { CREATIVE_MOODS, SCREEN_ART } from '../lib/studioAssets';
 import type {
   CatalogImageModel,
   EstimateResult,
@@ -1114,257 +1117,362 @@ export function ImageStudioView({
       ? 'webp'
       : 'png';
 
+  const [desktopPopoverOpen, setDesktopPopoverOpen] = useState(false);
+  const popoverWrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!desktopPopoverOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (popoverWrapRef.current && !popoverWrapRef.current.contains(e.target as Node)) {
+        setDesktopPopoverOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDesktopPopoverOpen(false);
+    };
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [desktopPopoverOpen]);
+
+  const fanImages = [
+    { src: CREATIVE_MOODS[0].image, alt: CREATIVE_MOODS[0].alt, rot: '-rotate-6 translate-y-2' },
+    { src: CREATIVE_MOODS[1].image, alt: CREATIVE_MOODS[1].alt, rot: '-rotate-2 -translate-y-1' },
+    { src: SCREEN_ART.imageStudio.src, alt: SCREEN_ART.imageStudio.alt, rot: 'rotate-2 -translate-y-1' },
+    { src: CREATIVE_MOODS[2].image, alt: CREATIVE_MOODS[2].alt, rot: 'rotate-6 translate-y-2' },
+  ];
+
   return (
     <section
-      className="relative mx-auto flex min-h-[calc(100dvh-var(--header-h)-62px-env(safe-area-inset-bottom))] w-full max-w-[1040px] flex-col gap-4 px-3 pb-[calc(236px+env(safe-area-inset-bottom))] pt-3 md:min-h-[calc(100dvh-var(--header-h))] md:px-5 md:pb-[188px] md:pt-5"
+      className="relative flex min-h-[calc(100dvh-var(--header-h)-58px-env(safe-area-inset-bottom))] w-full flex-col bg-[var(--bg)] pb-[calc(230px+env(safe-area-inset-bottom))] md:min-h-[calc(100dvh-var(--header-h))] md:pb-[160px]"
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <AmbientBackdrop
-        src={SCREEN_ART.imageStudio.src}
-        position={SCREEN_ART.imageStudio.position}
-        variant="studio"
-        opacityClass="opacity-35"
-      />
-      <div className="relative z-10 flex flex-1 flex-col gap-3">
-      <h1 className="sr-only">Image studio</h1>
+      <div className="relative z-10 mx-auto flex w-full max-w-[1160px] flex-1 flex-col justify-center gap-4 px-3 pt-4 sm:px-6 md:pt-6">
+        <h1 className="sr-only">Image studio</h1>
 
-      {selectedTake && (
-        <div className="flex shrink-0 items-center justify-end">
-          <button
-            type="button"
-            onClick={() => setSelectedTakeId(null)}
-            className="studio-btn-secondary h-8 px-3 text-[12px] cursor-pointer"
+        {/* Schema error / unsupported required field banner */}
+        {schemaError && (
+          <ErrorState
+            message={schemaError}
+            onRetry={() => setSchemaRetryTick((n) => n + 1)}
+            retryLabel="Retry"
+          />
+        )}
+
+        {unrenderableBlocked && (
+          <div
+            role="alert"
+            className="flex items-center gap-2 rounded-[10px] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[13px] text-[var(--danger)]"
           >
-            New frame
-          </button>
-        </div>
-      )}
+            <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            <span>
+              Cannot generate: required field ({classified.unrenderableRequired.map(humanizeFieldName).join(', ')}) is not supported yet.
+            </span>
+          </div>
+        )}
 
-      {/* Schema error / unsupported required field banner */}
-      {schemaError && (
-        <ErrorState
-          message={schemaError}
-          onRetry={() => setSchemaRetryTick((n) => n + 1)}
-          retryLabel="Retry"
-        />
-      )}
+        {(resetNote || ignoredRefsNotice) && (
+          <div className="space-y-1 rounded-[10px] border border-[var(--line)] bg-[var(--surface)] px-3.5 py-2 text-[12.5px] text-[var(--muted)]">
+            {resetNote && <p>{resetNote}</p>}
+            {ignoredRefsNotice && (
+              <p className="text-[var(--warn)]">
+                This model does not accept reference images. Uploaded references will not be sent.
+              </p>
+            )}
+          </div>
+        )}
 
-      {unrenderableBlocked && (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-[var(--radius-control)] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[13px] text-[var(--danger)]"
-        >
-          <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-          <span>
-            Cannot generate: required field ({classified.unrenderableRequired.map(humanizeFieldName).join(', ')}) is not supported yet.
-          </span>
-        </div>
-      )}
+        {!selectedTake ? (
+          /* Faithful Higgsfield 10 Create Image centerpiece: vast calm obsidian canvas + fanned sharp 0px plates + bold uppercase title + acid-lime model name */
+          <div className="flex flex-1 flex-col items-center justify-center py-6 text-center md:py-10">
+            <div className="mb-6 flex items-center justify-center -space-x-4 sm:mb-8 sm:-space-x-6">
+              {fanImages.map((img, i) => (
+                <div
+                  key={i}
+                  className={`relative aspect-[4/5] w-[76px] overflow-hidden rounded-none border border-white/15 bg-[var(--surface)] shadow-[0_24px_50px_-20px_rgba(0,0,0,0.9)] transition-transform duration-300 sm:w-[116px] ${img.rot}`}
+                >
+                  <img
+                    src={img.src}
+                    alt={img.alt}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover opacity-80"
+                  />
+                  <div className="pointer-events-none absolute inset-0 bg-black/20" aria-hidden="true" />
+                </div>
+              ))}
+            </div>
 
-      {(resetNote || ignoredRefsNotice) && (
-        <div className="space-y-1 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-3.5 py-2 text-[12.5px] text-[var(--muted)]">
-          {resetNote && <p>{resetNote}</p>}
-          {ignoredRefsNotice && (
-            <p className="text-[var(--warn)]">
-              This model does not accept reference images. Uploaded references will not be sent.
-            </p>
-          )}
-        </div>
-      )}
-
-      {/* Middle: Flex-fit frame above floating composer (E3) */}
-      <StudioFrame
-        kind="image"
-        aspectRatio={activeFrameRatio}
-        selectedTake={selectedTake}
-        pollError={selectedTakePollError}
-        nowMs={nowMs}
-        canceling={canceling}
-        refundText={refundText}
-        retryDisabled={submitState.disabled}
-        flyingPrompt={flyingPrompt}
-        failedFallbackMessage="This image could not be created."
-        onCancel={() => void handleCancelTake()}
-        onRetryPoll={retryJob}
-        onTryAgain={executePrimaryAction}
-        idleOverlay={
-          <div className="relative z-10 flex flex-col items-center justify-center px-6 text-center">
-            <div className="pointer-events-none absolute inset-0 bg-black/38" aria-hidden="true" />
-            <div className="relative space-y-1.5">
-              <p className="text-[18px] font-extrabold uppercase leading-none tracking-[0.02em] text-[var(--ink)] drop-shadow-[0_2px_16px_rgba(0,0,0,0.85)] sm:text-[28px]">
+            <div className="max-w-[680px] space-y-1.5">
+              <p className="text-[22px] font-extrabold uppercase leading-[1.02] tracking-[-0.025em] text-[var(--ink)] sm:text-[38px]">
                 Start creating with
               </p>
-              <p className="text-[22px] font-extrabold uppercase leading-none tracking-[0.01em] text-[var(--accent)] drop-shadow-[0_2px_20px_rgba(0,0,0,0.9)] sm:text-[34px]">
-                {currentModel ? formatModelName(currentModel.id) : 'Image Studio'}
+              <p className="flex flex-wrap items-center justify-center gap-2.5 text-[24px] font-extrabold uppercase leading-[1.02] tracking-[-0.025em] text-[var(--accent)] sm:text-[42px]">
+                <span>{currentModel ? formatModelName(currentModel.id) : 'Image Studio'}</span>
               </p>
-              <p className="pt-1 text-[12.5px] text-[var(--ink-secondary)] drop-shadow-[0_1px_12px_rgba(0,0,0,0.85)]">
-                Describe a scene, subject, or lighting — then generate.
+              <p className="pt-1.5 text-[13px] text-[var(--muted)] sm:text-[14px]">
+                Describe a scene, character, mood, or lighting — and watch it come to life.
               </p>
             </div>
-          </div>
-        }
-        doneContent={
-          <>
-            {mediaLoading && (
-              <div className="flex h-full w-full items-center justify-center">
-                <Loader2 className="h-6 w-6 animate-spin text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
-              </div>
-            )}
-            {!mediaLoading && mediaError && (
-              <div className="flex h-full w-full items-center justify-center p-4">
-                <ErrorState
-                  message={mediaError}
-                  onRetry={() => {
-                    setMediaError(null);
-                    setMediaRetryTick((n) => n + 1);
-                  }}
+
+            {takes.length > 0 && (
+              <div className="mt-8 w-full max-w-[780px]">
+                <TakesStrip
+                  takes={takes}
+                  selectedId={selectedTakeId}
+                  onSelect={handleSelectTake}
                 />
               </div>
             )}
-            {!mediaLoading && imageUrl && selectedTake && (
-              <div className="relative h-full w-full">
-                <button
-                  type="button"
-                  onClick={() => setZoomOpen(true)}
-                  aria-label="Open full-size image"
-                  className="block h-full w-full cursor-pointer"
-                >
-                  <img
-                    key={selectedTake.id}
-                    src={imageUrl}
-                    alt={selectedTake.prompt || 'Generated image'}
-                    className="video-frame-reveal h-full w-full object-contain"
-                  />
-                </button>
-                <div className="absolute right-3 top-3 flex items-center gap-2">
-                  {canUploadRef && (
-                    <button
-                      type="button"
-                      disabled={isUploading || uploads.length >= classified.imageMaxItems}
-                      onClick={() => void handleUseAsReference()}
-                      className="studio-btn-secondary inline-flex h-10 items-center gap-1.5 px-3 text-[12.5px] cursor-pointer"
-                    >
-                      <ImagePlus className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-                      <span className="hidden sm:inline">Use as reference</span>
-                    </button>
-                  )}
-                  <a
-                    href={imageUrl}
-                    download={`boooqd-${selectedTake.id}.${downloadExt}`}
-                    aria-label="Download image"
-                    className="studio-btn-secondary inline-flex h-10 items-center gap-1.5 px-3 text-[12.5px]"
-                  >
-                    <Download className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-                    <span className="hidden sm:inline">Download</span>
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => setZoomOpen(true)}
-                    aria-label="Expand image"
-                    className="studio-btn-secondary inline-flex h-10 w-10 items-center justify-center cursor-pointer"
-                  >
-                    <Maximize2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-                  </button>
-                </div>
+          </div>
+        ) : (
+          /* Active / done image frame */
+          <div className="flex flex-1 flex-col gap-3">
+            <div className="flex shrink-0 items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-[13px] font-bold uppercase tracking-[0.025em] text-[var(--ink)]">
+                  {currentModel ? formatModelName(currentModel.id) : 'Image output'}
+                </p>
+                <p className="font-mono text-[11.5px] tabular-nums text-[var(--muted)]">
+                  {activeFrameRatio}
+                </p>
               </div>
-            )}
-          </>
-        }
-      />
+              <button
+                type="button"
+                onClick={() => setSelectedTakeId(null)}
+                className="studio-btn-secondary h-8 rounded-[7px] px-3 text-[12px] cursor-pointer"
+              >
+                New frame
+              </button>
+            </div>
 
-      {/* Takes strip below frame */}
-      <TakesStrip
-        takes={takes}
-        selectedId={selectedTakeId}
-        onSelect={handleSelectTake}
-      />
+            <StudioFrame
+              kind="image"
+              aspectRatio={activeFrameRatio}
+              selectedTake={selectedTake}
+              pollError={selectedTakePollError}
+              nowMs={nowMs}
+              canceling={canceling}
+              refundText={refundText}
+              retryDisabled={submitState.disabled}
+              flyingPrompt={flyingPrompt}
+              failedFallbackMessage="This image could not be created."
+              onCancel={() => void handleCancelTake()}
+              onRetryPoll={retryJob}
+              onTryAgain={executePrimaryAction}
+              doneContent={
+                <>
+                  {mediaLoading && (
+                    <div className="flex h-full w-full items-center justify-center">
+                      <Loader2 className="h-6 w-6 animate-spin text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
+                    </div>
+                  )}
+                  {!mediaLoading && mediaError && (
+                    <div className="flex h-full w-full items-center justify-center p-4">
+                      <ErrorState
+                        message={mediaError}
+                        onRetry={() => {
+                          setMediaError(null);
+                          setMediaRetryTick((n) => n + 1);
+                        }}
+                      />
+                    </div>
+                  )}
+                  {!mediaLoading && imageUrl && selectedTake && (
+                    <div className="relative h-full w-full">
+                      <button
+                        type="button"
+                        onClick={() => setZoomOpen(true)}
+                        aria-label="Open full-size image"
+                        className="block h-full w-full cursor-pointer"
+                      >
+                        <img
+                          key={selectedTake.id}
+                          src={imageUrl}
+                          alt={selectedTake.prompt || 'Generated image'}
+                          className="video-frame-reveal h-full w-full object-contain"
+                        />
+                      </button>
+                      <div className="absolute right-3 top-3 flex items-center gap-2">
+                        {canUploadRef && (
+                          <button
+                            type="button"
+                            disabled={isUploading || uploads.length >= classified.imageMaxItems}
+                            onClick={() => void handleUseAsReference()}
+                            className="studio-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-[7px] px-3 text-[12px] cursor-pointer"
+                          >
+                            <ImagePlus className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+                            <span className="hidden sm:inline">Use as reference</span>
+                          </button>
+                        )}
+                        <a
+                          href={imageUrl}
+                          download={`boooqd-${selectedTake.id}.${downloadExt}`}
+                          aria-label="Download image"
+                          className="studio-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-[7px] px-3 text-[12px]"
+                        >
+                          <Download className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+                          <span className="hidden sm:inline">Download</span>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => setZoomOpen(true)}
+                          aria-label="Expand image"
+                          className="studio-btn-secondary inline-flex h-9 w-9 items-center justify-center rounded-[7px] cursor-pointer"
+                        >
+                          <Maximize2 className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              }
+            />
 
-      {actionError && (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-[var(--radius-control)] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[13px] text-[var(--danger)]"
-        >
-          <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-          <span>{actionError}</span>
-        </div>
-      )}
+            <TakesStrip
+              takes={takes}
+              selectedId={selectedTakeId}
+              onSelect={handleSelectTake}
+            />
+          </div>
+        )}
 
+        {actionError && (
+          <div
+            role="alert"
+            className="mx-auto flex w-full max-w-[790px] items-center gap-2 rounded-[10px] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[13px] text-[var(--danger)]"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            <span>{actionError}</span>
+          </div>
+        )}
       </div>
 
-      {/* Higgsfield-style bottom floating matte-charcoal prompt composer */}
+      {/* Faithful Higgsfield 10 Bottom Floating Composer Dock with stacked tall acid-lime Generate button on far right */}
       <div
-        className={`fixed left-1/2 z-30 w-[calc(100%-20px)] max-w-[820px] -translate-x-1/2 rounded-[14px] border bg-[#131316]/95 p-3 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.92)] backdrop-blur-xl transition-[bottom] duration-150 md:bottom-5 ${
-          dragActive ? 'border-[var(--accent)]' : 'border-white/14'
+        ref={popoverWrapRef}
+        className={`fixed left-1/2 z-30 w-[calc(100%-20px)] max-w-[820px] -translate-x-1/2 rounded-[14px] border bg-[#161619]/96 p-3 shadow-[0_24px_64px_-20px_rgba(0,0,0,0.95)] backdrop-blur-xl transition-[bottom] duration-150 md:bottom-5 ${
+          dragActive ? 'border-[var(--accent)]' : 'border-white/12'
         } ${
           keyboardOpen
             ? 'bottom-3'
             : 'bottom-[calc(66px+env(safe-area-inset-bottom))]'
         }`}
       >
-        <div className="flex flex-col gap-2.5">
-          {/* Reference thumbnails inside composer */}
-          {uploads.length > 0 && canUploadRef && (
-            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
-              {uploads.map((ref) => (
-                <div
-                  key={ref.key}
-                  className="flex h-12 shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] pl-1.5 pr-0.5"
-                >
-                  {ref.previewUrl ? (
-                    <img
-                      src={ref.previewUrl}
-                      alt={ref.name}
-                      className="h-9 w-9 rounded-none object-cover"
-                    />
-                  ) : (
-                    <ImageIcon className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveUpload(ref.key)}
-                    aria-label={`Remove ${ref.name}`}
-                    className="flex h-11 w-11 items-center justify-center rounded-[8px] text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink)] cursor-pointer"
-                  >
-                    <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Row 1: reference upload + auto-growing prompt (max 4 lines) */}
-          <div className="flex items-end gap-2">
-            {canUploadRef && (
-              <>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  multiple={classified.imageMaxItems > 1}
-                  onChange={handleFileInputChange}
-                  className="hidden"
+        {/* Faithful Higgsfield 11 Desktop Anchored Floating Model Picker Popover */}
+        {desktopPopoverOpen && (
+          <div
+            role="dialog"
+            aria-label="Choose image model"
+            className="popover-in absolute bottom-[calc(100%+10px)] left-0 z-40 hidden w-[360px] max-w-[calc(100vw-32px)] overflow-hidden rounded-[12px] border border-white/15 bg-[#151519] shadow-[0_24px_60px_-16px_rgba(0,0,0,0.95)] md:flex md:flex-col"
+          >
+            <div className="border-b border-[var(--line)] p-2.5">
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--muted)]"
+                  strokeWidth={1.8}
+                  aria-hidden="true"
                 />
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={isUploading || uploads.length >= classified.imageMaxItems}
-                  aria-label="Upload reference image"
-                  className="studio-btn-secondary flex h-11 w-11 shrink-0 items-center justify-center text-[var(--muted)] cursor-pointer"
-                >
-                  {isUploading ? (
-                    <span className="font-mono text-[11px] tabular-nums text-[var(--ink)]">
-                      {uploadingPct}%
-                    </span>
-                  ) : (
-                    <ImagePlus className="h-[18px] w-[18px]" strokeWidth={1.5} aria-hidden="true" />
-                  )}
-                </button>
-              </>
+                <input
+                  type="search"
+                  autoFocus
+                  value={pickerQuery}
+                  onChange={(e) => setPickerQuery(e.target.value)}
+                  placeholder="Search models…"
+                  aria-label="Search image models"
+                  className="h-9 w-full rounded-[8px] border border-[var(--line)] bg-[var(--bg)] pl-9 pr-3 text-[13px] text-[var(--ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-border)] focus:outline-none"
+                />
+              </div>
+            </div>
+            <div className="max-h-[380px] overflow-y-auto p-1.5">
+              {modelListItems.length === 0 ? (
+                <p className="px-3 py-8 text-center text-[12.5px] text-[var(--muted)]">
+                  No models match &ldquo;{pickerQuery}&rdquo;.
+                </p>
+              ) : (
+                modelListItems.map((item) => {
+                  const isSel = item.id === selectedModel;
+                  const info = resolveModelLogo(item.id, item.name);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      disabled={!item.enabled}
+                      onClick={() => {
+                        if (!item.enabled) return;
+                        setSelectedModel(item.id);
+                        setDesktopPopoverOpen(false);
+                        setPickerQuery('');
+                      }}
+                      className={`flex w-full items-center justify-between gap-2.5 rounded-[8px] px-2.5 py-2 text-left transition-colors ${
+                        !item.enabled
+                          ? 'cursor-not-allowed opacity-45'
+                          : isSel
+                            ? 'bg-[var(--accent-soft)] cursor-pointer'
+                            : 'hover:bg-[var(--surface-hover)] cursor-pointer'
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] border border-[var(--line)] bg-[var(--bg)]">
+                          <ModelLogo modelId={item.id} modelName={item.name} kind="image" size={18} />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-semibold text-[var(--ink)]">
+                            {item.name}
+                          </p>
+                          <p className="truncate text-[11px] text-[var(--muted)]">
+                            {[info?.company || 'Studio', item.priceRange].filter(Boolean).join(' · ')}
+                          </p>
+                        </div>
+                      </div>
+                      {isSel && (
+                        <Check className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={2.2} aria-hidden="true" />
+                      )}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-col gap-2.5 md:flex-row md:items-stretch md:gap-3">
+          {/* Left area: reference previews + prompt + inline toolbar */}
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            {uploads.length > 0 && canUploadRef && (
+              <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                {uploads.map((ref) => (
+                  <div
+                    key={ref.key}
+                    className="flex h-10 shrink-0 items-center gap-1 rounded-[7px] border border-[var(--line)] bg-[var(--surface)] pl-1 pr-0.5"
+                  >
+                    {ref.previewUrl ? (
+                      <img
+                        src={ref.previewUrl}
+                        alt={ref.name}
+                        className="h-8 w-8 rounded-none object-cover"
+                      />
+                    ) : (
+                      <ImageIcon className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveUpload(ref.key)}
+                      aria-label={`Remove ${ref.name}`}
+                      className="flex h-8 w-8 items-center justify-center rounded-[5px] text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink)] cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
             )}
 
-            <div className="min-w-0 flex-1">
+            <div>
               <label htmlFor="image-prompt-input" className="sr-only">
                 Image prompt
               </label>
@@ -1376,27 +1484,59 @@ export function ImageStudioView({
                 onChange={(e) => setPrompt(e.target.value)}
                 onPaste={handlePromptPaste}
                 rows={2}
-                placeholder="Describe your image…"
-                className="min-h-[48px] max-h-[112px] w-full resize-none overflow-y-auto bg-transparent px-1 py-2 text-[14px] leading-snug text-[var(--ink)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                placeholder="Describe the scene you imagine"
+                className="min-h-[46px] max-h-[112px] w-full resize-none overflow-y-auto bg-transparent px-1 py-1 text-[14px] leading-snug text-[var(--ink)] placeholder:text-[var(--text-muted)] focus:outline-none"
               />
             </div>
-          </div>
 
-          {/* Row 2 + Row 3 (Higgsfield inline toolbar with Model selector + schema chips + Acid-Lime Generate) */}
-          <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
             <div className="no-scrollbar flex min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5 md:pb-0">
+              {canUploadRef && (
+                <>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple={classified.imageMaxItems > 1}
+                    onChange={handleFileInputChange}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploading || uploads.length >= classified.imageMaxItems}
+                    aria-label="Upload reference image"
+                    className="studio-btn-secondary flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] text-[var(--ink-secondary)] cursor-pointer"
+                  >
+                    {isUploading ? (
+                      <span className="font-mono text-[10.5px] tabular-nums text-[var(--ink)]">
+                        {uploadingPct}%
+                      </span>
+                    ) : (
+                      <Plus className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+                    )}
+                  </button>
+                </>
+              )}
+
+              {/* Inline Model button — opens anchored popover on desktop, full dialog on mobile */}
               <ModelButton
                 kind="image"
                 modelId={selectedModel}
                 name={currentModel ? formatModelName(currentModel.id) : 'Choose model'}
-                onClick={() => setPickerOpen(true)}
+                onClick={() => {
+                  if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+                    setDesktopPopoverOpen((v) => !v);
+                  } else {
+                    setPickerOpen(true);
+                  }
+                }}
                 className="h-9 shrink-0"
               />
 
               {schemaLoading && (
                 <>
-                  <Skeleton className="h-9 w-16 shrink-0 rounded-[8px]" />
-                  <Skeleton className="h-9 w-16 shrink-0 rounded-[8px]" />
+                  <Skeleton className="h-9 w-14 shrink-0 rounded-[8px]" />
+                  <Skeleton className="h-9 w-14 shrink-0 rounded-[8px]" />
                 </>
               )}
 
@@ -1406,10 +1546,10 @@ export function ImageStudioView({
                     <button
                       type="button"
                       onClick={() => setOptionDialogKey('aspect')}
-                      className="studio-chip shrink-0 gap-1 font-mono tabular-nums"
+                      className="studio-chip h-9 min-h-[36px] shrink-0 gap-1 font-mono text-[12px] tabular-nums cursor-pointer"
                     >
                       <span>{String(values[classified.aspectKey] ?? classified.aspectProp.default ?? activeAspect)}</span>
-                      <ChevronDown className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
+                      <ChevronDown className="h-3 w-3 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
                     </button>
                   )}
 
@@ -1417,12 +1557,12 @@ export function ImageStudioView({
                     <button
                       type="button"
                       onClick={() => setOptionDialogKey('quality')}
-                      className="studio-chip shrink-0 gap-1 capitalize"
+                      className="studio-chip h-9 min-h-[36px] shrink-0 gap-1 text-[12px] capitalize cursor-pointer"
                     >
                       <span>
                         {String(values[classified.qualityKey] ?? classified.qualityProp.default ?? classified.qualityProp.enum[0])}
                       </span>
-                      <ChevronDown className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
+                      <ChevronDown className="h-3 w-3 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
                     </button>
                   )}
 
@@ -1430,7 +1570,7 @@ export function ImageStudioView({
                     <button
                       type="button"
                       onClick={() => setOptionDialogKey('resolution')}
-                      className="studio-chip shrink-0 gap-1 font-mono tabular-nums"
+                      className="studio-chip h-9 min-h-[36px] shrink-0 gap-1 font-mono text-[12px] tabular-nums cursor-pointer"
                     >
                       <span>
                         {String(
@@ -1439,17 +1579,16 @@ export function ImageStudioView({
                             classified.resolutionProp.enum[0],
                         )}
                       </span>
-                      <ChevronDown className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
+                      <ChevronDown className="h-3 w-3 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
                     </button>
                   )}
 
-                  {/* E2: Single extra field renders inline as chip; 2+ open full-screen Settings */}
                   {singleExtraField &&
                     (singleExtraField.kind === 'enum' && Array.isArray(singleExtraField.prop.enum) ? (
                       <button
                         type="button"
                         onClick={() => setOptionDialogKey('extra')}
-                        className="studio-chip shrink-0 gap-1 uppercase cursor-pointer"
+                        className="studio-chip h-9 min-h-[36px] shrink-0 gap-1 text-[12px] uppercase cursor-pointer"
                       >
                         <span>
                           {String(
@@ -1458,7 +1597,7 @@ export function ImageStudioView({
                               singleExtraField.prop.enum[0],
                           )}
                         </span>
-                        <ChevronDown className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
+                        <ChevronDown className="h-3 w-3 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
                       </button>
                     ) : singleExtraField.kind === 'boolean' ? (
                       <button
@@ -1473,7 +1612,7 @@ export function ImageStudioView({
                             ),
                           }))
                         }
-                        className="studio-chip shrink-0 cursor-pointer"
+                        className="studio-chip h-9 min-h-[36px] shrink-0 text-[12px] cursor-pointer"
                       >
                         <span>{singleExtraField.prop.title || humanizeFieldName(singleExtraField.key)}</span>
                       </button>
@@ -1481,9 +1620,9 @@ export function ImageStudioView({
                       <button
                         type="button"
                         onClick={() => setSettingsOpen(true)}
-                        className="studio-chip shrink-0 gap-1.5 cursor-pointer"
+                        className="studio-chip h-9 min-h-[36px] shrink-0 gap-1.5 text-[12px] cursor-pointer"
                       >
-                        <SlidersHorizontal className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+                        <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
                         <span>{singleExtraField.prop.title || humanizeFieldName(singleExtraField.key)}</span>
                       </button>
                     ))}
@@ -1492,29 +1631,31 @@ export function ImageStudioView({
                     <button
                       type="button"
                       onClick={() => setSettingsOpen(true)}
-                      className="studio-chip shrink-0 gap-1.5 cursor-pointer"
+                      className="studio-chip h-9 min-h-[36px] shrink-0 gap-1.5 text-[12px] cursor-pointer"
                     >
-                      <SlidersHorizontal className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+                      <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
                       <span>Settings</span>
                     </button>
                   )}
                 </>
               )}
             </div>
+          </div>
 
-            {/* Row 3 (mobile) / Right (desktop): Generate button */}
-            <div className="w-full shrink-0 md:w-auto md:min-w-[190px]">
-              <GenerateButton
-                state={submitState}
-                loading={submitting || estimating || isUploading}
-                onClick={executePrimaryAction}
-              />
-            </div>
+          {/* Tall stacked Electric Acid-Lime Generate CTA on far right (desktop), full-width below (mobile) */}
+          <div className="w-full shrink-0 md:w-[146px]">
+            <GenerateButton
+              state={submitState}
+              loading={submitting || estimating || isUploading}
+              stacked
+              className="md:h-full"
+              onClick={executePrimaryAction}
+            />
           </div>
         </div>
       </div>
 
-      {/* Model Picker Dialog using shared ModelList (F1-F3) */}
+      {/* Mobile Model Picker Dialog using shared ModelList */}
       <StudioDialog
         open={pickerOpen}
         title="Choose an image model"
