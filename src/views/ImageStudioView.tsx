@@ -1116,7 +1116,7 @@ export function ImageStudioView({
 
   return (
     <section
-      className="relative mx-auto flex min-h-[calc(100dvh-var(--header-h)-84px-env(safe-area-inset-bottom))] w-full max-w-[760px] flex-col gap-4 px-4 pb-[calc(280px+env(safe-area-inset-bottom))] pt-4 md:min-h-[calc(100dvh-var(--header-h))] md:pb-[216px] md:pt-5"
+      className="relative mx-auto flex min-h-[calc(100dvh-var(--header-h)-62px-env(safe-area-inset-bottom))] w-full max-w-[1040px] flex-col gap-4 px-3 pb-[calc(236px+env(safe-area-inset-bottom))] pt-3 md:min-h-[calc(100dvh-var(--header-h))] md:px-5 md:pb-[188px] md:pt-5"
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
@@ -1125,30 +1125,22 @@ export function ImageStudioView({
         src={SCREEN_ART.imageStudio.src}
         position={SCREEN_ART.imageStudio.position}
         variant="studio"
-        opacityClass="opacity-50"
+        opacityClass="opacity-35"
       />
-      <div className="relative z-10 flex flex-1 flex-col gap-4">
+      <div className="relative z-10 flex flex-1 flex-col gap-3">
       <h1 className="sr-only">Image studio</h1>
 
-      {/* Top: Model button (D3) */}
-      <div className="flex shrink-0 items-center justify-between gap-3">
-        <ModelButton
-          kind="image"
-          modelId={selectedModel}
-          name={currentModel ? formatModelName(currentModel.id) : 'Choose a model'}
-          onClick={() => setPickerOpen(true)}
-        />
-
-        {selectedTake && (
+      {selectedTake && (
+        <div className="flex shrink-0 items-center justify-end">
           <button
             type="button"
             onClick={() => setSelectedTakeId(null)}
-            className="min-h-[44px] px-2 text-[14px] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer sm:min-h-[40px]"
+            className="studio-btn-secondary h-8 px-3 text-[12px] cursor-pointer"
           >
             New frame
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Schema error / unsupported required field banner */}
       {schemaError && (
@@ -1197,6 +1189,22 @@ export function ImageStudioView({
         onCancel={() => void handleCancelTake()}
         onRetryPoll={retryJob}
         onTryAgain={executePrimaryAction}
+        idleOverlay={
+          <div className="relative z-10 flex flex-col items-center justify-center px-6 text-center">
+            <div className="pointer-events-none absolute inset-0 bg-black/38" aria-hidden="true" />
+            <div className="relative space-y-1.5">
+              <p className="text-[18px] font-extrabold uppercase leading-none tracking-[0.02em] text-[var(--ink)] drop-shadow-[0_2px_16px_rgba(0,0,0,0.85)] sm:text-[28px]">
+                Start creating with
+              </p>
+              <p className="text-[22px] font-extrabold uppercase leading-none tracking-[0.01em] text-[var(--accent)] drop-shadow-[0_2px_20px_rgba(0,0,0,0.9)] sm:text-[34px]">
+                {currentModel ? formatModelName(currentModel.id) : 'Image Studio'}
+              </p>
+              <p className="pt-1 text-[12.5px] text-[var(--ink-secondary)] drop-shadow-[0_1px_12px_rgba(0,0,0,0.85)]">
+                Describe a scene, subject, or lighting — then generate.
+              </p>
+            </div>
+          </div>
+        }
         doneContent={
           <>
             {mediaLoading && (
@@ -1285,14 +1293,14 @@ export function ImageStudioView({
 
       </div>
 
-      {/* Translucent smoked-glass floating composer letting the prism light glow softly through */}
+      {/* Higgsfield-style bottom floating matte-charcoal prompt composer */}
       <div
-        className={`cinema-glass-panel fixed left-1/2 z-30 w-[calc(100%-24px)] max-w-[760px] -translate-x-1/2 rounded-[var(--radius-panel)] p-3 transition-[bottom] duration-150 md:bottom-5 ${
-          dragActive ? 'border-[var(--accent)]' : 'border-white/15'
+        className={`fixed left-1/2 z-30 w-[calc(100%-20px)] max-w-[820px] -translate-x-1/2 rounded-[14px] border bg-[#131316]/95 p-3 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.92)] backdrop-blur-xl transition-[bottom] duration-150 md:bottom-5 ${
+          dragActive ? 'border-[var(--accent)]' : 'border-white/14'
         } ${
           keyboardOpen
             ? 'bottom-3'
-            : 'bottom-[calc(88px+env(safe-area-inset-bottom))]'
+            : 'bottom-[calc(66px+env(safe-area-inset-bottom))]'
         }`}
       >
         <div className="flex flex-col gap-2.5">
@@ -1374,15 +1382,21 @@ export function ImageStudioView({
             </div>
           </div>
 
-          {/* Row 2 + Row 3 (mobile stacked, desktop inline right) */}
+          {/* Row 2 + Row 3 (Higgsfield inline toolbar with Model selector + schema chips + Acid-Lime Generate) */}
           <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
-            {/* Row 2: schema-driven chips (horizontal scroll on mobile) */}
-            <div className="no-scrollbar flex min-w-0 items-center gap-2 overflow-x-auto pb-0.5 md:pb-0">
+            <div className="no-scrollbar flex min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5 md:pb-0">
+              <ModelButton
+                kind="image"
+                modelId={selectedModel}
+                name={currentModel ? formatModelName(currentModel.id) : 'Choose model'}
+                onClick={() => setPickerOpen(true)}
+                className="h-9 shrink-0"
+              />
+
               {schemaLoading && (
                 <>
-                  <Skeleton className="h-10 w-16 shrink-0 rounded-full" />
-                  <Skeleton className="h-10 w-16 shrink-0 rounded-full" />
-                  <Skeleton className="h-10 w-20 shrink-0 rounded-full" />
+                  <Skeleton className="h-9 w-16 shrink-0 rounded-[8px]" />
+                  <Skeleton className="h-9 w-16 shrink-0 rounded-[8px]" />
                 </>
               )}
 

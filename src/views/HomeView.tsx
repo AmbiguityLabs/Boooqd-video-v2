@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -8,11 +8,14 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { AmbientBackdrop } from '../components/AmbientBackdrop';
+import { ModelLogo } from '../components/ModelLogo';
 import { ErrorState, Skeleton } from '../components/States';
 import { aspectRatioToCss } from '../lib/aspect';
+import { resolveModelLogo } from '../lib/modelLogos';
 import { prefersReducedMotion } from '../lib/motion';
+import { formatModelName } from '../lib/schema';
 import { CREATIVE_MOODS, SCREEN_ART } from '../lib/studioAssets';
-import type { ShowcaseItem } from '../types/studio';
+import type { CatalogImageModel, ShowcaseItem, VideoModelSummary } from '../types/studio';
 
 const MAX_AUTOPLAY_VIDEOS = 2;
 
@@ -24,6 +27,8 @@ function shouldDisableAutoplay(): boolean {
 }
 
 interface HomeViewProps {
+  videoModels: VideoModelSummary[];
+  imageModels: CatalogImageModel[];
   showcase: ShowcaseItem[];
   showcaseLoading: boolean;
   showcaseLoadingMore: boolean;
@@ -33,6 +38,76 @@ interface HomeViewProps {
   onLoadMoreShowcase: () => void;
   onOpenVideo: (preset?: { prompt?: string; model?: string }) => void;
   onOpenImage: (preset?: { prompt?: string; model?: string }) => void;
+}
+
+interface QuickModelCard {
+  id: string;
+  kind: 'video' | 'image';
+  name: string;
+  subtitle: string;
+}
+
+/** Pick real live flagship models from the API catalog (no fake models). */
+function pickFeaturedModels(
+  videoModels: VideoModelSummary[],
+  imageModels: CatalogImageModel[],
+): QuickModelCard[] {
+  const enabledVideos = videoModels.filter((m) => m.enabled);
+  const enabledImages = imageModels.filter((m) => m.enabled);
+
+  const preferredVideoPrefixes = ['seedance-2.5', 'seedance-2.6', 'kling-v4', 'veo-3.1', 'minimax-h3', 'wan-3.0'];
+  const preferredImagePrefixes = ['nano-banana-2', 'gpt-image-2', 'seedream-5.5', 'flux-3.1', 'mj-v9', 'kling-image'];
+
+  const selected: QuickModelCard[] = [];
+  const usedIds = new Set<string>();
+
+  const pushVideo = (m: VideoModelSummary) => {
+    const key = `video:${m.id}`;
+    if (usedIds.has(key)) return;
+    usedIds.add(key);
+    const logo = resolveModelLogo(m.id, m.name);
+    selected.push({
+      id: m.id,
+      kind: 'video',
+      name: (m.name && m.name.trim()) || formatModelName(m.id),
+      subtitle: `${logo?.company || 'Studio'} · Video`,
+    });
+  };
+
+  const pushImage = (m: CatalogImageModel) => {
+    const key = `image:${m.id}`;
+    if (usedIds.has(key)) return;
+    usedIds.add(key);
+    const logo = resolveModelLogo(m.id, formatModelName(m.id));
+    selected.push({
+      id: m.id,
+      kind: 'image',
+      name: formatModelName(m.id),
+      subtitle: `${logo?.company || 'Studio'} · Image`,
+    });
+  };
+
+  for (const prefix of preferredVideoPrefixes) {
+    if (selected.filter((c) => c.kind === 'video').length >= 3) break;
+    const hit = enabledVideos.find((m) => m.id === prefix || m.id.startsWith(prefix));
+    if (hit) pushVideo(hit);
+  }
+  for (const m of enabledVideos) {
+    if (selected.filter((c) => c.kind === 'video').length >= 3) break;
+    pushVideo(m);
+  }
+
+  for (const prefix of preferredImagePrefixes) {
+    if (selected.filter((c) => c.kind === 'image').length >= 3) break;
+    const hit = enabledImages.find((m) => m.id === prefix || m.id.startsWith(prefix));
+    if (hit) pushImage(hit);
+  }
+  for (const m of enabledImages) {
+    if (selected.filter((c) => c.kind === 'image').length >= 3) break;
+    pushImage(m);
+  }
+
+  return selected;
 }
 
 function ShowcaseVideoTile({
@@ -62,10 +137,7 @@ function ShowcaseVideoTile({
       return;
     }
     const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.some((e) => e.isIntersecting);
-        setInView(visible);
-      },
+      (entries) => setInView(entries.some((e) => e.isIntersecting)),
       { threshold: 0.35, rootMargin: '120px' },
     );
     observer.observe(node);
@@ -92,9 +164,7 @@ function ShowcaseVideoTile({
       releasePlay(item.id);
     }
 
-    return () => {
-      releasePlay(item.id);
-    };
+    return () => releasePlay(item.id);
   }, [inView, autoplayAllowed, failed, item.id, requestPlay, releasePlay]);
 
   const handleTogglePlay = () => {
@@ -120,7 +190,7 @@ function ShowcaseVideoTile({
   const realPrompt = typeof item.prompt === 'string' && item.prompt.trim() ? item.prompt.trim() : null;
 
   return (
-    <article className="studio-card group overflow-hidden rounded-none">
+    <article className="studio-card group overflow-hidden rounded-none border-[var(--line)] bg-[var(--surface)]">
       <div
         ref={containerRef}
         className="relative w-full overflow-hidden bg-[var(--bg)]"
@@ -156,7 +226,7 @@ function ShowcaseVideoTile({
               type="button"
               onClick={handleTogglePlay}
               aria-label={playing ? `Pause ${item.title}` : `Play ${item.title}`}
-              className="absolute bottom-3 left-3 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--overlay-scrim)] text-[var(--ink)] hover:bg-[var(--bg)] cursor-pointer"
+              className="absolute bottom-3 left-3 flex h-10 w-10 items-center justify-center rounded-[8px] border border-[var(--line-strong)] bg-[var(--overlay-scrim)] text-[var(--ink)] backdrop-blur-md hover:bg-[var(--bg)] cursor-pointer"
             >
               {playing ? (
                 <Pause className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -168,11 +238,13 @@ function ShowcaseVideoTile({
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+      <div className="flex items-center justify-between gap-3 px-3.5 py-3">
         <div className="min-w-0">
-          <p className="truncate text-[14px] font-medium text-[var(--ink)]">{item.title}</p>
+          <p className="truncate text-[13px] font-semibold uppercase tracking-[0.01em] text-[var(--ink)]">
+            {item.title}
+          </p>
           {item.aspect_ratio && (
-            <p className="font-mono text-[12px] tabular-nums text-[var(--muted)]">
+            <p className="font-mono text-[11.5px] tabular-nums text-[var(--muted)]">
               {item.aspect_ratio}
             </p>
           )}
@@ -182,10 +254,10 @@ function ShowcaseVideoTile({
           <button
             type="button"
             onClick={() => onUsePrompt(realPrompt)}
-            className="studio-btn-secondary inline-flex min-h-[44px] shrink-0 items-center gap-1.5 px-3.5 text-[12px] cursor-pointer sm:min-h-[40px]"
+            className="studio-btn-secondary inline-flex h-9 shrink-0 items-center gap-1.5 px-3 text-[12px] cursor-pointer"
           >
-            <RotateCcw className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
-            <span>Use this prompt</span>
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+            <span>Recreate</span>
           </button>
         )}
       </div>
@@ -194,6 +266,8 @@ function ShowcaseVideoTile({
 }
 
 export function HomeView({
+  videoModels,
+  imageModels,
   showcase,
   showcaseLoading,
   showcaseLoadingMore,
@@ -206,13 +280,8 @@ export function HomeView({
 }: HomeViewProps) {
   const [composerMode, setComposerMode] = useState<'video' | 'image'>('video');
   const [prompt, setPrompt] = useState('');
-  const [heroVideoFailed, setHeroVideoFailed] = useState(false);
-  const [heroPlaying, setHeroPlaying] = useState(false);
-  const [heroImageFailed, setHeroImageFailed] = useState(false);
-  const heroVideoRef = useRef<HTMLVideoElement | null>(null);
   const [autoplayAllowed] = useState(() => !shouldDisableAutoplay());
 
-  // Enforce max 2 simultaneously playing showcase videos
   const playingMapRef = useRef<Map<string, HTMLVideoElement>>(new Map());
 
   const requestPlay = useCallback((id: string, el: HTMLVideoElement): boolean => {
@@ -235,31 +304,10 @@ export function HomeView({
     };
   }, []);
 
-  const heroItem = showcase[0] || null;
-  const hasLiveHero = Boolean(heroItem && !heroVideoFailed);
-
-  useEffect(() => {
-    setHeroVideoFailed(false);
-    setHeroPlaying(false);
-  }, [heroItem?.id]);
-
-  useEffect(() => {
-    setHeroImageFailed(false);
-  }, [composerMode]);
-
-  useEffect(() => {
-    const el = heroVideoRef.current;
-    if (!heroItem || !el || heroVideoFailed) return;
-    if (autoplayAllowed && requestPlay(`hero:${heroItem.id}`, el)) {
-      el.play()
-        .then(() => setHeroPlaying(true))
-        .catch(() => {
-          setHeroPlaying(false);
-          releasePlay(`hero:${heroItem.id}`);
-        });
-    }
-    return () => releasePlay(`hero:${heroItem.id}`);
-  }, [heroItem?.id, heroVideoFailed, autoplayAllowed, requestPlay, releasePlay]);
+  const featuredModels = useMemo(
+    () => pickFeaturedModels(videoModels, imageModels),
+    [videoModels, imageModels],
+  );
 
   const submitPrompt = () => {
     const cleaned = prompt.trim();
@@ -281,188 +329,22 @@ export function HomeView({
   const heroArt =
     composerMode === 'image' ? SCREEN_ART.homeHeroImage : SCREEN_ART.homeHeroVideo;
 
-  const heroRatio =
-    composerMode === 'image'
-      ? { w: 4, h: 5 }
-      : { w: 16, h: 9 };
+  const leadMoods = CREATIVE_MOODS.slice(0, 4);
 
   return (
-    <div className="relative min-h-[calc(100dvh-var(--header-h))] bg-[var(--bg)] pb-16 text-[var(--ink)]">
+    <div className="relative min-h-[calc(100dvh-var(--header-h))] bg-[var(--bg)] pb-24 text-[var(--ink)] md:pb-12">
       <AmbientBackdrop
         src={heroArt.src}
         position={heroArt.position}
         variant="hero"
-        opacityClass="opacity-50"
+        opacityClass="opacity-35"
       />
-      <div className="relative z-10 mx-auto max-w-[1200px] space-y-14 px-4 sm:px-6 lg:px-8">
-        {/* Top cinematic hero + unified rounded composer */}
-        <section className="relative mx-auto flex w-full max-w-[820px] flex-col items-center gap-6 pt-6 md:pt-10">
-          {/* Soft warm ember glow behind the hero stage */}
-          <div
-            aria-hidden="true"
-            className="studio-ambient-glow pointer-events-none absolute -inset-x-10 -top-6 h-[420px] rounded-full blur-2xl"
-          />
 
-          <header className="relative z-10 space-y-2.5 text-center">
-            <h1 className="text-[30px] font-semibold leading-[1.12] tracking-[-0.025em] text-[var(--ink)] sm:text-[42px]">
-              Make video and images from a prompt
-            </h1>
-            <p className="text-[14px] text-[var(--muted)] sm:text-[16px]">
-              Pay per generation, in taka.
-            </p>
-          </header>
-
-          {/* Rounded cinematic hero stage: live /showcase video when ready, curated editorial art otherwise */}
-          <div className="studio-frame-stage relative z-10 h-[36dvh] min-h-[220px] max-h-[380px] flex-none sm:h-[42dvh]">
-            <div
-              className="studio-frame-box relative flex max-h-full max-w-full items-center justify-center overflow-hidden rounded-none border border-[var(--line-strong)] bg-[var(--surface)] shadow-[0_28px_64px_-28px_rgba(0,0,0,0.95)]"
-              style={{
-                aspectRatio: `${heroRatio.w} / ${heroRatio.h}`,
-                width: `min(100cqw, calc(100cqh * ${heroRatio.w} / ${heroRatio.h}))`,
-              }}
-            >
-              {hasLiveHero && heroItem ? (
-                <>
-                  <video
-                    ref={heroVideoRef}
-                    key={heroItem.id}
-                    src={heroItem.video_url}
-                    muted
-                    loop
-                    playsInline
-                    preload={autoplayAllowed ? 'metadata' : 'none'}
-                    onPlay={() => setHeroPlaying(true)}
-                    onPause={() => setHeroPlaying(false)}
-                    onError={() => setHeroVideoFailed(true)}
-                    className="h-full w-full object-cover"
-                  />
-                  {!autoplayAllowed && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const el = heroVideoRef.current;
-                        if (!el) return;
-                        if (heroPlaying) {
-                          el.pause();
-                        } else {
-                          el.play().catch(() => {});
-                        }
-                      }}
-                      aria-label={heroPlaying ? 'Pause preview' : 'Play preview'}
-                      className="absolute bottom-4 right-4 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--overlay-scrim)] text-[var(--ink)] cursor-pointer"
-                    >
-                      {heroPlaying ? (
-                        <Pause className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                      ) : (
-                        <Play className="h-4 w-4 translate-x-[1px]" strokeWidth={1.75} aria-hidden="true" />
-                      )}
-                    </button>
-                  )}
-                </>
-              ) : heroImageFailed ? (
-                <div className="flex h-full w-full items-center justify-center bg-[var(--surface-elevated)] px-6 text-center text-[14px] text-[var(--muted)]">
-                  {composerMode === 'image' ? 'Image studio frame' : 'Video studio frame'}
-                </div>
-              ) : (
-                <>
-                  <img
-                    key={composerMode}
-                    src={heroArt.src}
-                    alt={heroArt.alt}
-                    style={{ objectPosition: heroArt.position }}
-                    referrerPolicy="no-referrer"
-                    onError={() => setHeroImageFailed(true)}
-                    className="video-frame-reveal h-full w-full object-cover"
-                  />
-                  <div className="cinema-vignette pointer-events-none absolute inset-0" aria-hidden="true" />
-                  <div className="cinema-glass-caption pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 px-5 py-3.5 sm:px-6">
-                    <div className="min-w-0 space-y-0.5 text-left">
-                      <p className="text-[12px] text-[var(--ink-secondary)]">
-                        {composerMode === 'image'
-                          ? 'Image studio · 4:5 portrait'
-                          : 'Video studio · 16:9 cinema'}
-                      </p>
-                      <p className="truncate text-[15px] font-medium text-[var(--ink)] sm:text-[16px]">
-                        {heroArt.title} — {heroArt.significance}
-                      </p>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Translucent smoked-glass unified composer panel */}
-          <form
-            onSubmit={handleSubmit}
-            className="cinema-glass-panel relative z-10 w-full rounded-[30px] p-3.5 sm:p-4"
-          >
-            <label htmlFor="home-prompt-input" className="sr-only">
-              Prompt
-            </label>
-            <textarea
-              id="home-prompt-input"
-              dir="auto"
-              rows={2}
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              onKeyDown={(e) => {
-                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                  e.preventDefault();
-                  submitPrompt();
-                }
-              }}
-              placeholder={
-                composerMode === 'video'
-                  ? 'Describe your video…'
-                  : 'Describe your image…'
-              }
-              className="min-h-[58px] w-full shrink-0 resize-none bg-transparent px-3 py-2 text-[14px] leading-relaxed text-[var(--ink)] placeholder:text-[var(--text-muted)] focus:outline-none sm:text-[16px]"
-            />
-
-            <div className="mt-2 flex items-center justify-between gap-3 border-t border-[var(--line-subtle)] pt-3">
-              <div className="studio-segmented" role="tablist" aria-label="Studio mode">
-                {(['video', 'image'] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    role="tab"
-                    aria-selected={composerMode === m}
-                    data-active={composerMode === m}
-                    onClick={() => setComposerMode(m)}
-                    className="studio-seg-btn min-w-[78px] capitalize cursor-pointer"
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-
-              <button
-                type="submit"
-                className="studio-btn-primary inline-flex h-[46px] shrink-0 items-center justify-center gap-2 px-6 text-[14px] cursor-pointer sm:h-[52px] sm:px-7"
-              >
-                <span>Create</span>
-                <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              </button>
-            </div>
-          </form>
-        </section>
-
-        {/* Curated cinematic inspiration Bento gallery (starter prompts, no fake metrics) */}
-        <section className="space-y-5" aria-label="Creative moods">
-          <div className="flex items-end justify-between gap-4">
-            <div className="space-y-1">
-              <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
-                Creative moods
-              </h2>
-              <p className="text-[14px] text-[var(--muted)]">
-                Tap any frame to start with its prompt in the studio.
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-12">
-            {CREATIVE_MOODS.map((mood) => (
+      <div className="relative z-10 mx-auto max-w-[1600px] space-y-6 px-3 pt-3 sm:space-y-8 sm:px-5 sm:pt-4 lg:px-6">
+        {/* 1. Higgsfield-style top horizontal sharp-card feature reel (real starter moods) */}
+        <section aria-label="Featured looks" className="space-y-2">
+          <div className="no-scrollbar -mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+            {leadMoods.map((mood) => (
               <button
                 key={mood.id}
                 type="button"
@@ -473,41 +355,214 @@ export function HomeView({
                     onOpenImage({ prompt: mood.prompt });
                   }
                 }}
-                className={`studio-card group relative overflow-hidden rounded-none bg-[var(--surface)] text-left cursor-pointer ${mood.spanClass} ${mood.aspectClass}`}
+                className="group w-[82vw] max-w-[340px] shrink-0 snap-start text-left cursor-pointer sm:w-auto sm:max-w-none"
               >
-                <img
-                  src={mood.image}
-                  alt={mood.alt}
-                  referrerPolicy="no-referrer"
-                  loading="lazy"
-                  className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
-                />
-                <div className="cinema-vignette pointer-events-none absolute inset-0" aria-hidden="true" />
-                <div className="cinema-glass-caption absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 px-5 py-4 transition-colors duration-200 group-hover:bg-black/55">
-                  <div className="min-w-0 space-y-0.5">
-                    <p className="truncate text-[12px] text-[var(--ink-secondary)]">
-                      {mood.subtitle}
-                    </p>
-                    <p className="truncate text-[18px] font-semibold tracking-[-0.015em] text-[var(--ink)]">
-                      {mood.title}
-                    </p>
-                  </div>
+                <div className="relative aspect-[16/10] w-full overflow-hidden rounded-none border border-[var(--line)] bg-[var(--surface)] transition-colors group-hover:border-[var(--line-strong)]">
+                  <img
+                    src={mood.image}
+                    alt={mood.alt}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                  />
+                  <div className="cinema-vignette pointer-events-none absolute inset-0" aria-hidden="true" />
                   <span
                     aria-hidden="true"
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/25 bg-black/35 text-[var(--ink)] backdrop-blur-md transition-transform duration-200 ease-out group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:border-[var(--accent-border)] group-hover:bg-[var(--accent-soft)]"
+                    className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-[6px] border border-white/20 bg-black/50 text-[var(--ink)] backdrop-blur-md transition-colors group-hover:border-[var(--accent-border)] group-hover:text-[var(--accent)]"
                   >
-                    <ArrowUpRight className="h-4 w-4" strokeWidth={1.75} />
+                    <ArrowUpRight className="h-4 w-4" strokeWidth={1.8} />
                   </span>
+                </div>
+                <div className="space-y-0.5 pt-2.5">
+                  <p className="truncate text-[13px] font-bold uppercase tracking-[0.02em] text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors">
+                    {mood.title}
+                  </p>
+                  <p className="truncate text-[12px] text-[var(--muted)]">
+                    {mood.subtitle}
+                  </p>
                 </div>
               </button>
             ))}
           </div>
         </section>
 
-        {/* Bottom section: strictly live /showcase media */}
+        {/* 2. Higgsfield-style Quick Action Studio Grid (left prompt launcher + right real live model tiles) */}
+        <section
+          aria-label="Start creating"
+          className="grid grid-cols-1 gap-3 lg:grid-cols-[1.15fr_1.85fr]"
+        >
+          {/* Left hero launch tile with real prompt bar */}
+          <form
+            onSubmit={handleSubmit}
+            className="relative flex min-h-[212px] flex-col justify-between overflow-hidden rounded-none border border-[var(--line-strong)] bg-[var(--surface)] p-4 sm:p-5"
+          >
+            <img
+              src={heroArt.src}
+              alt=""
+              aria-hidden="true"
+              style={{ objectPosition: heroArt.position }}
+              referrerPolicy="no-referrer"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-40"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(10,10,11,0.58)_0%,rgba(10,10,11,0.88)_62%,rgba(10,10,11,0.96)_100%)]"
+            />
+
+            <div className="relative z-10 flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <h1 className="text-[20px] font-extrabold uppercase leading-[1.08] tracking-[-0.02em] text-[var(--ink)] sm:text-[24px]">
+                  Create <span className="text-[var(--accent)]">{composerMode}</span> in taka
+                </h1>
+                <p className="text-[12.5px] text-[var(--ink-secondary)]">
+                  Pay per generation. No subscription lock-in.
+                </p>
+              </div>
+              <div className="studio-segmented shrink-0" role="tablist" aria-label="Studio mode">
+                {(['video', 'image'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    role="tab"
+                    aria-selected={composerMode === m}
+                    data-active={composerMode === m}
+                    onClick={() => setComposerMode(m)}
+                    className="studio-seg-btn h-8 min-h-[32px] px-2.5 text-[12px] capitalize cursor-pointer"
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="relative z-10 mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-end">
+              <label htmlFor="home-prompt-input" className="sr-only">
+                Prompt
+              </label>
+              <input
+                id="home-prompt-input"
+                type="text"
+                dir="auto"
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder={
+                  composerMode === 'video'
+                    ? 'Describe the scene, camera, and motion…'
+                    : 'Describe the image you want to create…'
+                }
+                className="studio-input h-[44px] w-full flex-1 bg-black/65 px-3.5 text-[13.5px] backdrop-blur-md"
+              />
+              <button
+                type="submit"
+                className="studio-btn-primary inline-flex h-[44px] shrink-0 items-center justify-center gap-2 px-5 text-[13px] uppercase tracking-[0.02em] cursor-pointer"
+              >
+                <span>Generate</span>
+                <ArrowRight className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+              </button>
+            </div>
+          </form>
+
+          {/* Right 3x2 / 2x3 real live model launch tiles (official PNG logos!) */}
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
+            {featuredModels.length > 0 ? (
+              featuredModels.map((card) => (
+                <button
+                  key={`${card.kind}:${card.id}`}
+                  type="button"
+                  onClick={() => {
+                    if (card.kind === 'video') {
+                      onOpenVideo({ model: card.id });
+                    } else {
+                      onOpenImage({ model: card.id });
+                    }
+                  }}
+                  className="group flex min-h-[100px] flex-col justify-between rounded-[12px] border border-[var(--line)] bg-[var(--surface)] p-3.5 text-left transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--surface-elevated)] cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border border-[var(--line)] bg-[var(--bg)]">
+                      <ModelLogo modelId={card.id} modelName={card.name} kind={card.kind} size={22} />
+                    </span>
+                    <ArrowUpRight
+                      className="h-4 w-4 shrink-0 text-[var(--muted)] transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--accent)]"
+                      strokeWidth={1.7}
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <div className="mt-3 min-w-0 space-y-0.5">
+                    <p className="truncate text-[13.5px] font-semibold text-[var(--ink)]">
+                      {card.name}
+                    </p>
+                    <p className="truncate text-[12px] text-[var(--muted)]">
+                      {card.subtitle}
+                    </p>
+                  </div>
+                </button>
+              ))
+            ) : (
+              Array.from({ length: 6 }).map((_, idx) => (
+                <Skeleton key={idx} className="min-h-[100px] w-full rounded-[12px]" />
+              ))
+            )}
+          </div>
+        </section>
+
+        {/* 3. Remaining starter moods (compact sharp gallery row) */}
+        {CREATIVE_MOODS.length > 4 && (
+          <section className="space-y-3" aria-label="More visual moods">
+            <div className="flex items-baseline justify-between gap-4">
+              <h2 className="text-[16px] font-bold uppercase tracking-[0.02em] text-[var(--ink)] sm:text-[18px]">
+                Visual presets
+              </h2>
+              <button
+                type="button"
+                onClick={() => onOpenImage()}
+                className="text-[12.5px] font-medium text-[var(--muted)] hover:text-[var(--accent)] cursor-pointer"
+              >
+                Open studio →
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {CREATIVE_MOODS.slice(4).map((mood) => (
+                <button
+                  key={mood.id}
+                  type="button"
+                  onClick={() => {
+                    if (mood.kind === 'video') {
+                      onOpenVideo({ prompt: mood.prompt });
+                    } else {
+                      onOpenImage({ prompt: mood.prompt });
+                    }
+                  }}
+                  className="group relative aspect-[16/9] w-full overflow-hidden rounded-none border border-[var(--line)] bg-[var(--surface)] text-left cursor-pointer"
+                >
+                  <img
+                    src={mood.image}
+                    alt={mood.alt}
+                    referrerPolicy="no-referrer"
+                    loading="lazy"
+                    className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                  />
+                  <div className="cinema-vignette pointer-events-none absolute inset-0" aria-hidden="true" />
+                  <div className="cinema-glass-caption absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-bold uppercase tracking-[0.02em] text-[var(--ink)]">
+                        {mood.title}
+                      </p>
+                      <p className="truncate text-[12px] text-[var(--ink-secondary)]">
+                        {mood.subtitle}
+                      </p>
+                    </div>
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={1.8} aria-hidden="true" />
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* 4. Strictly live /showcase videos */}
         {showShowcaseSection && (
-          <section className="space-y-4" aria-label="Showcase">
-            <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
+          <section className="space-y-3" aria-label="Showcase">
+            <h2 className="text-[16px] font-bold uppercase tracking-[0.02em] text-[var(--ink)] sm:text-[18px]">
               Showcase
             </h2>
 
@@ -520,15 +575,15 @@ export function HomeView({
             )}
 
             {showcaseLoading && showcase.length === 0 ? (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {Array.from({ length: 6 }).map((_, idx) => (
                   <div
                     key={idx}
                     className="overflow-hidden rounded-none border border-[var(--line)] bg-[var(--surface)]"
                   >
                     <Skeleton className="aspect-video w-full rounded-none" />
-                    <div className="p-4">
-                      <Skeleton className="h-4 w-1/2 rounded-full" />
+                    <div className="p-3.5">
+                      <Skeleton className="h-4 w-1/2 rounded-[6px]" />
                     </div>
                   </div>
                 ))}
@@ -536,7 +591,7 @@ export function HomeView({
             ) : (
               showcase.length > 0 && (
                 <>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {showcase.map((item) => (
                       <ShowcaseVideoTile
                         key={item.id}
@@ -555,10 +610,10 @@ export function HomeView({
                         type="button"
                         onClick={onLoadMoreShowcase}
                         disabled={showcaseLoadingMore}
-                        className="studio-btn-secondary inline-flex min-h-[44px] items-center gap-2 px-6 text-[14px] cursor-pointer sm:min-h-[40px]"
+                        className="studio-btn-secondary inline-flex h-10 items-center gap-2 px-5 text-[13px] cursor-pointer"
                       >
                         {showcaseLoadingMore && (
-                          <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+                          <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.6} aria-hidden="true" />
                         )}
                         <span>{showcaseLoadingMore ? 'Loading…' : 'Load more'}</span>
                       </button>

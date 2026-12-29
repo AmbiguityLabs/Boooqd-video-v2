@@ -308,6 +308,8 @@ export function App() {
       <main className="relative z-10 flex-1">
         {route === 'home' && (
           <HomeView
+            videoModels={videoModels}
+            imageModels={imageModels}
             showcase={showcase}
             showcaseLoading={showcaseLoading}
             showcaseLoadingMore={showcaseLoadingMore}

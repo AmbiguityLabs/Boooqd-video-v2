@@ -26,6 +26,7 @@ export function StudioFrame({
   onCancel,
   onRetryPoll,
   onTryAgain,
+  idleOverlay,
   doneContent,
 }: {
   kind?: 'video' | 'image';
@@ -42,6 +43,7 @@ export function StudioFrame({
   onCancel: () => void;
   onRetryPoll: (jobId: string) => void;
   onTryAgain: () => void;
+  idleOverlay?: React.ReactNode;
   doneContent: React.ReactNode;
 }) {
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -69,24 +71,28 @@ export function StudioFrame({
               className="video-frame-reveal pointer-events-none absolute inset-0 h-full w-full object-cover"
             />
             <div aria-hidden="true" className="cinema-vignette pointer-events-none absolute inset-0" />
-            <div className="cinema-glass-caption absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-4 px-5 py-3.5 text-left">
-              <div className="min-w-0 space-y-0.5">
-                <p className="truncate text-[13px] font-medium text-[var(--ink)]">
-                  {stageArt.title}
-                </p>
-                <p className="truncate text-[12px] text-[var(--ink-secondary)]">
-                  {stageArt.significance}
-                </p>
+            {idleOverlay ? (
+              idleOverlay
+            ) : (
+              <div className="cinema-glass-caption absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-4 px-5 py-3.5 text-left">
+                <div className="min-w-0 space-y-0.5">
+                  <p className="truncate text-[13px] font-medium text-[var(--ink)]">
+                    {stageArt.title}
+                  </p>
+                  <p className="truncate text-[12px] text-[var(--ink-secondary)]">
+                    {stageArt.significance}
+                  </p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="font-mono text-[12px] font-medium tabular-nums text-[var(--ink)]">
+                    {aspectRatio}
+                  </p>
+                  <p className="hidden text-[12px] text-[var(--ink-secondary)] sm:block">
+                    {idleCopy}
+                  </p>
+                </div>
               </div>
-              <div className="shrink-0 text-right">
-                <p className="font-mono text-[12px] font-medium tabular-nums text-[var(--ink)]">
-                  {aspectRatio}
-                </p>
-                <p className="hidden text-[12px] text-[var(--ink-secondary)] sm:block">
-                  {idleCopy}
-                </p>
-              </div>
-            </div>
+            )}
           </>
         )}
 

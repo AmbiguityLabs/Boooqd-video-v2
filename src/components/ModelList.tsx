@@ -163,9 +163,9 @@ export function ModelList({
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2" aria-busy="true">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2" aria-busy="true">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-[68px] w-full rounded-[22px]" />
+            <Skeleton key={i} className="h-[64px] w-full rounded-[10px]" />
           ))}
         </div>
       ) : error ? (
@@ -181,7 +181,7 @@ export function ModelList({
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2" role="listbox">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2" role="listbox">
           {sortedItems.map((item, idx) => {
             const isSelected = selectedId != null && item.id === selectedId;
             const isHighlighted = highlightedIndex === idx;
@@ -203,29 +203,37 @@ export function ModelList({
                 onClick={() => {
                   if (item.enabled) onSelect(item);
                 }}
-                className={`studio-modal-row flex min-h-[64px] w-full items-center justify-between gap-3 px-4 py-3 text-left ${
+                className={`studio-modal-row flex min-h-[60px] w-full items-center justify-between gap-3 rounded-[10px] px-3 py-2.5 text-left ${
                   item.enabled
                     ? 'cursor-pointer'
                     : 'cursor-not-allowed bg-[var(--surface-elevated)] text-[var(--muted)]'
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <ModelLogo
-                    modelId={item.id}
-                    modelName={item.name}
-                    kind={item.kind}
-                    size={22}
-                    muted={!item.enabled}
-                  />
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border bg-[var(--bg)] ${
+                      isSelected
+                        ? 'border-[var(--accent-border)]'
+                        : 'border-[var(--line)]'
+                    }`}
+                  >
+                    <ModelLogo
+                      modelId={item.id}
+                      modelName={item.name}
+                      kind={item.kind}
+                      size={20}
+                      muted={!item.enabled}
+                    />
+                  </span>
                   <div className="min-w-0">
                     <div
-                      className={`truncate text-[14px] font-medium ${
+                      className={`truncate text-[13.5px] font-semibold tracking-[-0.01em] ${
                         item.enabled ? 'text-[var(--ink)]' : 'text-[var(--muted)]'
                       }`}
                     >
                       {item.name}
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[var(--muted)]">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-[var(--muted)]">
                       <span>{metaParts.join(' · ')}</span>
                       {item.priceRange && (
                         <span className="font-mono tabular-nums text-[var(--ink-secondary)]">
@@ -237,15 +245,17 @@ export function ModelList({
                 </div>
 
                 {!item.enabled ? (
-                  <span className="shrink-0 text-[12px] font-medium text-[var(--muted)]">
+                  <span className="shrink-0 text-[11px] font-medium text-[var(--muted)]">
                     Unavailable
                   </span>
                 ) : isSelected ? (
-                  <Check
-                    className="h-4 w-4 shrink-0 text-[var(--accent)]"
-                    strokeWidth={2}
-                    aria-hidden="true"
-                  />
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-ink)]">
+                    <Check
+                      className="h-3.5 w-3.5"
+                      strokeWidth={2.5}
+                      aria-hidden="true"
+                    />
+                  </span>
                 ) : null}
               </button>
             );

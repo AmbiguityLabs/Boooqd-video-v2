@@ -62,22 +62,22 @@ export function SiteHeader({
 
   const desktopNavItems: { id: AppRoute; label: string }[] = [
     { id: 'home', label: 'Explore' },
-    { id: 'video', label: 'Video' },
     { id: 'image', label: 'Image' },
+    { id: 'video', label: 'Video' },
     { id: 'library', label: 'Library' },
   ];
 
   return (
     <header className="cinema-header-glass sticky top-0 z-40">
-      <div className="mx-auto flex h-[var(--header-h)] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <div className="flex min-w-0 items-center gap-6 lg:gap-8">
+      <div className="mx-auto flex h-[var(--header-h)] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-6">
+        <div className="flex min-w-0 items-center gap-5 lg:gap-7">
           <button
             type="button"
             onClick={onNavigateHome}
-            className="flex min-h-[44px] shrink-0 items-center gap-2.5 whitespace-nowrap cursor-pointer sm:min-h-[40px]"
+            className="flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap cursor-pointer"
           >
-            <BrandLogo className="h-6 w-6" />
-            <span className="text-[16px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
+            <BrandLogo className="h-5 w-5" />
+            <span className="text-[15px] font-bold tracking-[-0.025em] text-[var(--ink)]">
               boooqd
             </span>
           </button>
@@ -91,26 +91,29 @@ export function SiteHeader({
                   type="button"
                   onClick={() => onSelectNavItem(nav.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative flex h-10 items-center px-3 text-[14px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`relative flex h-9 items-center px-3 text-[13px] whitespace-nowrap transition-colors cursor-pointer ${
                     isActive
-                      ? 'text-[var(--ink)]'
-                      : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                      ? 'font-semibold text-[var(--accent)]'
+                      : 'font-medium text-[var(--muted)] hover:text-[var(--ink)]'
                   }`}
                 >
                   <span>{nav.label}</span>
-                  {isActive && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-[var(--accent)]"
-                    />
-                  )}
                 </button>
               );
             })}
           </nav>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => onSelectNavItem('search')}
+            aria-label="Search models"
+            className="flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--ink)] cursor-pointer"
+          >
+            <Search className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+
           <button
             type="button"
             onClick={() => (userEmail ? onSelectNavItem('wallet') : onSignIn())}
@@ -119,10 +122,17 @@ export function SiteHeader({
                 ? `Wallet, balance ${balanceLabel || 'unavailable'}`
                 : 'Sign in'
             }
-            className="studio-btn-secondary inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-[14px] cursor-pointer sm:min-h-[40px]"
+            className={
+              userEmail
+                ? 'inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[8px] border border-[var(--line)] bg-[var(--surface-elevated)] px-3 text-[13px] font-medium text-[var(--ink)] whitespace-nowrap transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--surface-hover)] cursor-pointer'
+                : 'studio-btn-primary inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap px-3.5 text-[13px] cursor-pointer'
+            }
           >
             {userEmail ? (
-              <span className="font-mono tabular-nums">{balanceLabel || 'Wallet'}</span>
+              <>
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
+                <span className="font-mono text-[12.5px] tabular-nums">{balanceLabel || 'Wallet'}</span>
+              </>
             ) : (
               <span>Sign in</span>
             )}
@@ -134,7 +144,7 @@ export function SiteHeader({
               onClick={() => setMenuOpen((v) => !v)}
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen}
-              className={`flex h-11 w-11 items-center justify-center rounded-full border transition-colors cursor-pointer sm:h-10 sm:w-10 ${
+              className={`flex h-9 w-9 items-center justify-center rounded-[8px] border transition-colors cursor-pointer ${
                 menuOpen
                   ? 'border-[var(--line-strong)] bg-[var(--surface-hover)] text-[var(--ink)]'
                   : 'border-[var(--line)] bg-[var(--surface-elevated)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]'
@@ -507,7 +517,7 @@ export function LiquidGlassBottomBar({
     : 'translate3d(0, 0, 0) scale(1, 1)';
 
   return (
-    <div className="liquid-dock-scrim pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pt-6 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden">
+    <div className="liquid-dock-scrim fixed inset-x-0 bottom-0 z-40 pb-[env(safe-area-inset-bottom)] md:hidden">
       <nav
         ref={navRef}
         aria-label="Bottom navigation dock"
@@ -515,9 +525,8 @@ export function LiquidGlassBottomBar({
         onPointerMove={handlePointerMove}
         onPointerUp={(e) => finishPointer(e, false)}
         onPointerCancel={(e) => finishPointer(e, true)}
-        className="liquid-dock-shell pointer-events-auto flex h-[64px] w-full select-none items-center p-1"
+        className="liquid-dock-shell mx-auto flex h-[58px] w-full max-w-[540px] select-none items-center px-1"
         style={{
-          maxWidth: `${Math.min(480, Math.max(248, count * 92))}px`,
           touchAction: 'none',
         }}
       >
@@ -530,7 +539,7 @@ export function LiquidGlassBottomBar({
               transform: `translate3d(${pillSlot * 100}%, 0, 0)`,
               transition: isDragging
                 ? 'none'
-                : 'transform 260ms cubic-bezier(0.16, 1, 0.3, 1)',
+                : 'transform 220ms cubic-bezier(0.16, 1, 0.3, 1)',
               willChange: 'transform',
             }}
           >
@@ -555,19 +564,19 @@ export function LiquidGlassBottomBar({
               draggable={false}
               onClick={() => handleKeyboardClick(idx)}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative z-10 flex h-full flex-1 flex-col items-center justify-center gap-1 rounded-full whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+              className={`relative z-10 flex h-full flex-1 flex-col items-center justify-center gap-1 whitespace-nowrap transition-colors duration-150 cursor-pointer ${
                 isLensTarget
-                  ? 'text-[var(--ink)]'
+                  ? 'text-[var(--accent)]'
                   : 'text-[var(--muted)] hover:text-[var(--ink)]'
               }`}
             >
               <Icon
-                className="h-5 w-5"
-                strokeWidth={isLensTarget ? 2 : 1.6}
+                className="h-[18px] w-[18px]"
+                strokeWidth={isLensTarget ? 2.1 : 1.65}
                 aria-hidden="true"
               />
               <span
-                className={`text-[12px] leading-none ${
+                className={`text-[11px] leading-none tracking-[-0.01em] ${
                   isLensTarget ? 'font-semibold' : 'font-medium'
                 }`}
               >

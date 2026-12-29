@@ -22,11 +22,13 @@ export function ModelButton({
       type="button"
       onClick={onClick}
       aria-label={ariaLabel || `Choose ${kind} model: ${name}`}
-      className={`studio-btn-secondary inline-flex min-h-[44px] max-w-full items-center gap-2.5 px-3 text-[14px] cursor-pointer sm:min-h-[40px] ${className}`.trim()}
+      className={`studio-btn-secondary inline-flex h-[40px] max-w-full items-center gap-2 px-2.5 text-[13px] cursor-pointer ${className}`.trim()}
     >
-      <ModelLogo modelId={modelId} modelName={name} kind={kind} size={18} />
-      <span className="truncate font-medium text-[var(--ink)]">{name}</span>
-      <ChevronDown className="h-4 w-4 shrink-0 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] bg-[var(--bg)]">
+        <ModelLogo modelId={modelId} modelName={name} kind={kind} size={15} />
+      </span>
+      <span className="truncate font-semibold text-[var(--ink)]">{name}</span>
+      <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" strokeWidth={1.8} aria-hidden="true" />
     </button>
   );
 }

@@ -1118,52 +1118,113 @@ export function LibraryView({
         variant="archive"
         opacityClass="opacity-45"
       />
-      <div className="relative z-10 mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
-        {/* Header & Filters */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
-            Library
-          </h1>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="studio-segmented" role="tablist" aria-label="Filter library">
-              {(
-                [
-                  { id: 'all', label: 'All' },
-                  { id: 'video', label: 'Video' },
-                  { id: 'image', label: 'Image' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={filter === tab.id}
-                  data-active={filter === tab.id}
-                  onClick={() => setFilter(tab.id)}
-                  className="studio-seg-btn cursor-pointer"
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
+      <div className="relative z-10 mx-auto flex max-w-[1440px] flex-col gap-5 px-4 sm:px-6 lg:flex-row lg:items-start lg:gap-7 lg:px-8">
+        {/* Desktop left filter rail (strictly real API categories) */}
+        <aside
+          aria-label="Library filters"
+          className="hidden lg:sticky lg:top-[calc(var(--header-h)+20px)] lg:flex lg:w-[216px] lg:shrink-0 lg:flex-col lg:gap-4"
+        >
+          <div className="flex items-center justify-between px-1">
+            <h1 className="text-[18px] font-extrabold uppercase tracking-[-0.02em] text-[var(--ink)]">
+              Library
+            </h1>
             <button
               type="button"
               onClick={() => void loadFirstPage()}
               disabled={loading}
               aria-label="Refresh library"
-              className="studio-btn-secondary inline-flex h-11 w-11 items-center justify-center cursor-pointer sm:h-10 sm:w-10"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)] cursor-pointer disabled:opacity-50"
             >
               {loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.6} aria-hidden="true" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.8} aria-hidden="true" />
               ) : (
-                <RefreshCw className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+                <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
               )}
             </button>
           </div>
+
+          <nav className="flex flex-col gap-1" role="tablist" aria-label="Filter library">
+            {(
+              [
+                { id: 'all', label: 'All assets', count: totalLoadedCount },
+                { id: 'video', label: 'Video', count: videos.length },
+                { id: 'image', label: 'Image', count: images.length },
+              ] as const
+            ).map((tab) => {
+              const active = filter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setFilter(tab.id)}
+                  className={`flex h-10 w-full items-center justify-between rounded-[8px] px-3 text-[13px] font-medium transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]'
+                      : 'border border-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`font-mono text-[11px] tabular-nums ${
+                      active ? 'text-[var(--accent)]' : 'text-[var(--muted)]'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+        </aside>
+
+        {/* Mobile / tablet header & segmented filter */}
+        <div className="flex flex-col gap-3 lg:hidden">
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="text-[20px] font-extrabold uppercase tracking-[-0.02em] text-[var(--ink)]">
+              Library
+            </h1>
+            <button
+              type="button"
+              onClick={() => void loadFirstPage()}
+              disabled={loading}
+              aria-label="Refresh library"
+              className="studio-btn-secondary inline-flex h-10 w-10 items-center justify-center cursor-pointer"
+            >
+              {loading ? (
+                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.7} aria-hidden="true" />
+              ) : (
+                <RefreshCw className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
+              )}
+            </button>
+          </div>
+
+          <div className="studio-segmented w-full" role="tablist" aria-label="Filter library">
+            {(
+              [
+                { id: 'all', label: `All (${totalLoadedCount})` },
+                { id: 'video', label: `Video (${videos.length})` },
+                { id: 'image', label: `Image (${images.length})` },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={filter === tab.id}
+                data-active={filter === tab.id}
+                onClick={() => setFilter(tab.id)}
+                className="studio-seg-btn flex-1 cursor-pointer"
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
+        {/* Main content column */}
+        <div className="min-w-0 flex-1 space-y-6">
         {/* Error state (preserves already loaded data) */}
         {error && (
           <ErrorState
@@ -1175,22 +1236,22 @@ export function LibraryView({
 
         {/* Loading skeleton grid matching contact sheet */}
         {!initialLoaded && loading ? (
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-5">
-            {Array.from({ length: 10 }).map((_, idx) => (
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, idx) => (
               <div
                 key={idx}
                 className="overflow-hidden rounded-none border border-[var(--line)] bg-[var(--surface)]"
               >
                 <Skeleton className="aspect-[3/4] w-full rounded-none" />
                 <div className="space-y-1.5 px-3 py-2.5">
-                  <Skeleton className="h-3.5 w-3/4" />
-                  <Skeleton className="h-3 w-1/2" />
+                  <Skeleton className="h-3.5 w-3/4 rounded-[4px]" />
+                  <Skeleton className="h-3 w-1/2 rounded-[4px]" />
                 </div>
               </div>
             ))}
           </div>
         ) : totalLoadedCount === 0 && !error ? (
-          <div className="cinema-glass-panel cinema-frame-sheen mx-auto flex max-w-[460px] flex-col items-center justify-center overflow-hidden rounded-none text-center">
+          <div className="cinema-glass-panel cinema-frame-sheen mx-auto flex max-w-[460px] flex-col items-center justify-center overflow-hidden rounded-none text-center lg:my-8">
             <div className="relative aspect-[16/10] w-full overflow-hidden bg-black/50">
               <img
                 src={SCREEN_ART.libraryEmpty.src}
@@ -1209,23 +1270,25 @@ export function LibraryView({
                 </p>
               </div>
             </div>
-            <div className="flex flex-col items-center gap-4 px-6 py-7">
-              <p className="text-[16px] font-medium text-[var(--ink)]">Nothing created yet.</p>
-              <p className="text-[14px] text-[var(--ink-secondary)]">
-                Your finished videos and images will gather here neatly.
+            <div className="flex flex-col items-center gap-3.5 px-6 py-7">
+              <p className="text-[18px] font-bold uppercase tracking-[-0.02em] text-[var(--ink)]">
+                No assets yet
               </p>
-              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <p className="text-[13.5px] text-[var(--ink-secondary)]">
+                Your generated videos and images will appear here.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1.5">
                 <button
                   type="button"
                   onClick={() => onOpenStudio('video')}
-                  className="studio-btn-primary h-[44px] px-5 text-[14px] cursor-pointer"
+                  className="studio-btn-primary h-[42px] px-5 text-[13px] font-bold uppercase tracking-[0.02em] cursor-pointer"
                 >
-                  Create video
+                  Start generating
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenStudio('image')}
-                  className="studio-btn-secondary h-[44px] px-5 text-[14px] cursor-pointer"
+                  className="studio-btn-secondary h-[42px] px-5 text-[13px] font-semibold cursor-pointer"
                 >
                   Create image
                 </button>
@@ -1233,7 +1296,7 @@ export function LibraryView({
             </div>
           </div>
         ) : visibleStacks.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-4 rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] px-6 py-14 text-center">
+          <div className="flex flex-col items-center justify-center gap-4 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-6 py-14 text-center">
             <p className="text-[14px] text-[var(--muted)]">
               {filter === 'video'
                 ? 'No videos in your library yet.'
@@ -1242,7 +1305,7 @@ export function LibraryView({
             <button
               type="button"
               onClick={() => setFilter('all')}
-              className="studio-btn-secondary h-[44px] px-5 text-[14px] cursor-pointer"
+              className="studio-btn-secondary h-[42px] px-5 text-[13px] font-semibold cursor-pointer"
             >
               Show all
             </button>
@@ -1256,11 +1319,11 @@ export function LibraryView({
               ...dayGroups,
             ].map((group) => (
               <section key={group.key} className="space-y-3">
-                <h2 className="text-[14px] font-medium text-[var(--muted)]">
+                <h2 className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
                   {group.label}
                 </h2>
 
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-5">
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-4">
                   {group.stacks.map((stack) => {
                     const item = stack.representative;
                     const cached = getCachedJobPrompt(userKey, item.id);
@@ -1359,6 +1422,7 @@ export function LibraryView({
             )}
           </div>
         )}
+        </div>
       </div>
 
       {/* Full-Screen Detail Dialog (A5, G4) */}

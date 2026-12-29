@@ -517,7 +517,7 @@ export function WalletView({
         />
         <div className="relative z-10 flex min-h-[168px] flex-col justify-between p-6 sm:min-h-[188px] sm:p-7">
           <div className="flex flex-col gap-2">
-            <span className="text-[12px] font-medium text-[var(--ink-secondary)]">Balance</span>
+            <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--ink-secondary)]">Balance</span>
 
             {!token ? (
               <p className="max-w-sm text-[14px] text-[var(--ink-secondary)]">
@@ -546,7 +546,7 @@ export function WalletView({
       </div>
 
       {hostedReturnNotice && (
-        <div className="cinema-glass-card relative z-10 flex items-start gap-2.5 rounded-[20px] px-4 py-3 text-[13px] text-[var(--ink-secondary)]">
+        <div className="cinema-glass-card relative z-10 flex items-start gap-2.5 rounded-[10px] px-4 py-3 text-[13px] text-[var(--ink-secondary)]">
           <Clock className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
           <span>
             Returned from checkout. Balance has been refreshed — check Orders below for payment status.
@@ -555,7 +555,7 @@ export function WalletView({
       )}
 
       {/* 2 & 3. Amount & Payment Flow */}
-      <div className="cinema-glass-panel relative z-10 space-y-5 rounded-[30px] p-5 sm:p-6">
+      <div className="cinema-glass-panel relative z-10 space-y-5 rounded-[14px] p-5 sm:p-6">
         {/* 4-step indicator excluding Receipt (A3) */}
         {token && step !== 'receipt' && (
           <div className="space-y-2.5">
@@ -594,9 +594,9 @@ export function WalletView({
                     }`}
                   >
                     <span
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border font-mono text-[12px] tabular-nums ${
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] border font-mono text-[11px] font-semibold tabular-nums ${
                         active
-                          ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--ink)]'
+                          ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
                           : done
                             ? 'border-[var(--line-strong)] bg-[var(--surface-elevated)] text-[var(--ink)]'
                             : 'border-[var(--line)] text-[var(--text-muted)]'
@@ -645,10 +645,10 @@ export function WalletView({
                         setAmount(bdt);
                         setError(null);
                       }}
-                      className={`flex h-12 items-center justify-center rounded-[20px] border font-mono text-[16px] font-semibold tabular-nums transition-all cursor-pointer ${
+                      className={`flex h-12 items-center justify-center rounded-[10px] border font-mono text-[15px] font-semibold tabular-nums transition-all cursor-pointer ${
                         active
-                          ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--ink)]'
-                          : 'border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)]'
+                          ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                          : 'border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]'
                       }`}
                     >
                       ৳{bdt.toLocaleString('en-US')}

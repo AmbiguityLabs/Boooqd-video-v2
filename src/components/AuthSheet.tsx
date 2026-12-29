@@ -222,9 +222,9 @@ export function AuthSheet({
             <div className="cinema-vignette pointer-events-none absolute inset-0" aria-hidden="true" />
 
             <div className="relative z-10 flex items-center gap-2.5 p-7">
-              <div className="flex items-center gap-2.5 rounded-full border border-white/15 bg-black/35 px-3.5 py-2 backdrop-blur-md">
+              <div className="flex items-center gap-2.5 rounded-[8px] border border-white/15 bg-black/45 px-3 py-1.5 backdrop-blur-md">
                 <BrandLogo className="h-5 w-5" />
-                <span className="text-[15px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
+                <span className="text-[14px] font-bold tracking-[-0.02em] text-[var(--ink)]">
                   boooqd
                 </span>
               </div>
@@ -243,8 +243,8 @@ export function AuthSheet({
             </div>
           </div>
 
-          {/* Translucent smoked-glass sign-in card */}
-          <div className="cinema-glass-panel flex flex-col gap-5 rounded-[32px] p-5 sm:p-8">
+          {/* Translucent matte-obsidian sign-in card */}
+          <div className="cinema-glass-panel flex flex-col gap-5 rounded-[14px] p-5 sm:p-8">
             {/* Luminous rounded doorway banner on mobile/tablet */}
             {!artFailed && (
               <div className="cinema-frame-sheen relative aspect-[16/9] w-full overflow-hidden rounded-none border border-white/15 bg-black/45 lg:hidden">
@@ -272,10 +272,10 @@ export function AuthSheet({
             )}
 
             <header className="space-y-1.5">
-              <h1 className="text-[28px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
+              <h1 className="text-[24px] font-extrabold uppercase tracking-[-0.02em] text-[var(--ink)] sm:text-[26px]">
                 {heading}
               </h1>
-              <p className="text-[14px] leading-relaxed text-[var(--muted)]">
+              <p className="text-[13.5px] leading-relaxed text-[var(--muted)]">
                 {note || 'Sign in to generate media, save your library, and manage your balance.'}
               </p>
             </header>
@@ -283,7 +283,7 @@ export function AuthSheet({
             {!configured && (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 rounded-[20px] border border-[var(--warn)]/30 bg-[var(--warn-bg)] px-4 py-3 text-[14px] text-[var(--warn)]"
+                className="flex items-start gap-2.5 rounded-[10px] border border-[var(--warn)]/30 bg-[var(--warn-bg)] px-4 py-3 text-[13.5px] text-[var(--warn)]"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
                 <span>Sign-in is not configured in this environment.</span>
@@ -383,7 +383,7 @@ export function AuthSheet({
               {error && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2.5 rounded-[20px] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-4 py-3 text-[14px] text-[var(--danger)]"
+                  className="flex items-start gap-2.5 rounded-[10px] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-4 py-3 text-[13.5px] text-[var(--danger)]"
                 >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
                   <span>{error}</span>
@@ -391,7 +391,7 @@ export function AuthSheet({
               )}
 
               {message && (
-                <div className="flex items-start gap-2.5 rounded-[20px] border border-[var(--ok)]/30 bg-[var(--ok-bg)] px-4 py-3 text-[14px] text-[var(--ok)]">
+                <div className="flex items-start gap-2.5 rounded-[10px] border border-[var(--ok)]/30 bg-[var(--ok-bg)] px-4 py-3 text-[13.5px] text-[var(--ok)]">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
                   <span>{message}</span>
                 </div>

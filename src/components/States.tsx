@@ -5,7 +5,7 @@ export function Skeleton({ className = '' }: { className?: string }) {
   return (
     <div
       aria-hidden="true"
-      className={`animate-pulse rounded-[20px] bg-[var(--surface-subtle)] ${className}`.trim()}
+      className={`animate-pulse rounded-[10px] bg-[var(--surface-subtle)] ${className}`.trim()}
     />
   );
 }
@@ -26,7 +26,7 @@ export function EmptyState({
       className={`flex flex-col items-center justify-center px-6 py-10 text-center ${
         borderless
           ? ''
-          : 'studio-panel rounded-[28px]'
+          : 'studio-panel rounded-[14px]'
       }`.trim()}
     >
       <h3 className="text-[16px] font-semibold text-[var(--ink)]">{title}</h3>
@@ -56,7 +56,7 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="flex flex-col items-center justify-center gap-3 rounded-[24px] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-6 py-8 text-center sm:flex-row sm:justify-between sm:text-left"
+      className="flex flex-col items-center justify-center gap-3 rounded-[12px] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-6 py-8 text-center sm:flex-row sm:justify-between sm:text-left"
     >
       <div className="flex items-start gap-2.5 text-[14px] text-[var(--danger)]">
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
