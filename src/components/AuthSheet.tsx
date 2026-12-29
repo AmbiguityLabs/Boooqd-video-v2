@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
+  ArrowLeft,
   ArrowRight,
   Eye,
   EyeOff,
@@ -8,7 +9,6 @@ import {
   Lock,
   Mail,
   ShieldCheck,
-  X,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { REIKAI_POSTER_CARDS } from '../lib/reikaiAssets';
@@ -60,6 +60,7 @@ function passwordStrength(pw: string): { score: number; label: string; color: st
   return { score: 1, label: 'Strong', color: 'var(--ok)' };
 }
 
+/** Full-frame pure OLED Sign-In / Create / Email Link experience (zero pop-up modal) */
 export function AuthSheet({
   open,
   note,
@@ -84,7 +85,6 @@ export function AuthSheet({
   const [platePaused, setPlatePaused] = useState(false);
   const [failedPlates, setFailedPlates] = useState<Record<string, boolean>>({});
 
-  // Lock body scroll & wire Escape key while dialog is open
   useEffect(() => {
     if (!open) return;
     const prevOverflow = document.body.style.overflow;
@@ -100,7 +100,6 @@ export function AuthSheet({
     };
   }, [open, onClose]);
 
-  // Subtle auto-cycle across cinema plates while open and not paused
   useEffect(() => {
     if (!open || platePaused || REIKAI_POSTER_CARDS.length <= 1) return;
     const id = window.setInterval(() => {
@@ -164,38 +163,18 @@ export function AuthSheet({
 
   return (
     <div
-      className="animate-backdrop-in flagship-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
-      onClick={onClose}
+      className="anim-screen-enter fixed inset-0 z-50 h-[100dvh] w-full bg-black text-white overflow-y-auto lg:overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-label="Sign in to boooqd"
     >
-      <div
-        className="animate-dialog-iris studio-dialog relative w-full max-w-[440px] md:max-w-[880px] max-h-[92vh] overflow-hidden flex flex-col md:grid md:grid-cols-[1.02fr_1.18fr] md:items-stretch"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Optical sapphire-obsidian glass perimeter */}
-        <span aria-hidden="true" className="studio-dialog-glow" />
-        <span aria-hidden="true" className="studio-dialog-rim" />
-        <span aria-hidden="true" className="studio-dialog-sheen" />
-
-        {/* Recessed circular close button */}
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close sign-in dialog"
-          className="studio-dialog-close absolute right-4 top-4 z-30"
-        >
-          <X className="h-4 w-4" strokeWidth={2} />
-        </button>
-
-        {/* Left Cinema Plate (edge-to-edge on desktop; compact banner on mobile) */}
-        <div
-          className="group relative h-[132px] shrink-0 overflow-hidden bg-black md:h-auto md:min-h-[580px] md:border-r md:border-white/[0.08]"
+      <div className="flex min-h-[100dvh] w-full flex-col lg:h-[100dvh] lg:grid lg:grid-cols-[1.12fr_1fr]">
+        {/* Full-Height Left Cinema Reel (full-width banner on mobile/tablet, full-height edge-to-edge on desktop) */}
+        <section
+          className="group relative h-[220px] sm:h-[280px] lg:h-full w-full shrink-0 overflow-hidden bg-black lg:border-r lg:border-white/[0.08]"
           onMouseEnter={() => setPlatePaused(true)}
           onMouseLeave={() => setPlatePaused(false)}
         >
-          {/* Cross-fading cinema plates (GPU opacity + settled transform only) */}
           {REIKAI_POSTER_CARDS.map((card, idx) => {
             const isCurrent = idx === plateIdx;
             if (failedPlates[card.id]) {
@@ -226,51 +205,60 @@ export function AuthSheet({
             );
           })}
 
-          {/* Measured contrast scrims */}
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/92 via-black/38 to-black/32" />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/25 via-transparent to-black/45 md:to-black/25" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/92 via-black/38 to-black/35" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/20 via-transparent to-black/35" />
 
-          {/* Optical viewfinder corner framing */}
-          <div className="hidden md:block">
+          <div className="hidden lg:block">
             <ViewfinderCorners subtle />
           </div>
 
-          {/* Top lockup */}
-          <div className="absolute left-5 right-16 top-5 z-10 flex items-center gap-2.5 md:left-7 md:right-7 md:top-7">
-            <BrandLogo className="h-6 w-6 shrink-0" />
-            <span className="text-[16px] font-bold tracking-[-0.025em] text-white whitespace-nowrap">
-              boooqd
-            </span>
+          {/* Top Bar inside Artwork Panel */}
+          <div className="absolute inset-x-4 top-4 sm:inset-x-6 sm:top-6 lg:inset-x-10 lg:top-8 z-10 flex items-center justify-between gap-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-10 items-center gap-2 rounded-[11px] border border-white/[0.16] bg-black/55 px-3.5 text-[13px] font-medium text-white backdrop-blur-md hover:bg-black/75 transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Back</span>
+            </button>
+
+            <div className="flex items-center gap-2.5">
+              <BrandLogo className="h-6 w-6 shrink-0" />
+              <span className="text-[16px] font-bold tracking-[-0.025em] text-white whitespace-nowrap">
+                boooqd
+              </span>
+            </div>
           </div>
 
-          {/* Mobile compact tagline */}
-          <div className="absolute bottom-4 left-5 right-5 z-10 md:hidden">
-            <p className="font-calligraphy italic text-[20px] leading-tight text-white/95">
-              Turn stillness into motion.
+          {/* Mobile bottom title */}
+          <div className="absolute inset-x-5 bottom-5 sm:inset-x-6 z-10 lg:hidden">
+            <p className="font-calligraphy italic text-[28px] leading-none text-white">
+              Turn stillness into cinema.
             </p>
           </div>
 
-          {/* Desktop editorial plate caption & slide indicators */}
-          <div className="hidden md:flex absolute inset-x-7 bottom-7 z-10 flex-col gap-5">
-            <div className="space-y-2">
-              <p className="font-calligraphy italic text-[30px] leading-[1.08] text-white text-balance">
+          {/* Desktop full-frame editorial bottom bar */}
+          <div className="hidden lg:flex absolute inset-x-10 bottom-10 z-10 flex-col gap-6">
+            <div className="max-w-lg space-y-3">
+              <p className="font-calligraphy italic text-[46px] xl:text-[54px] leading-[1.04] text-white text-balance">
                 Turn stillness into{' '}
                 <span className="text-white/85">cinema.</span>
               </p>
-              <p className="max-w-[28ch] text-[13px] leading-relaxed text-zinc-300">
-                Prepaid AI video and image studio with transparent BDT credits.
+              <p className="max-w-[38ch] text-[15px] leading-relaxed text-zinc-300">
+                Prepaid AI video and image studio with transparent BDT credits via bKash, Nagad, and Rocket.
               </p>
             </div>
 
-            <div className="space-y-2.5 border-t border-white/[0.12] pt-4">
-              <div className="flex items-center justify-between gap-3 text-[12px] text-zinc-300">
+            <div className="space-y-3 border-t border-white/[0.14] pt-5">
+              <div className="flex items-center justify-between gap-4 text-[13px] text-zinc-300">
                 <span className="truncate font-medium text-white">{activePlate.title}</span>
-                <span className="shrink-0 font-mono text-[11.5px] text-zinc-400 tabular-nums">
+                <span className="shrink-0 font-mono text-[12px] text-zinc-400 tabular-nums">
                   {activePlate.aspectRatio}
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5" role="tablist" aria-label="Featured frames">
+              <div className="flex items-center gap-2" role="tablist" aria-label="Featured frames">
                 {REIKAI_POSTER_CARDS.map((card, idx) => {
                   const isActive = idx === plateIdx;
                   return (
@@ -298,43 +286,43 @@ export function AuthSheet({
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        {/* Right Obsidian Auth Form Panel */}
-        <div
-          className="relative z-10 flex flex-col justify-center overflow-y-auto px-6 pb-6 pt-5 sm:px-8 sm:py-7 md:px-10 md:py-10"
+        {/* Full-Height Right Pure OLED Auth Workspace */}
+        <section
+          className="relative flex flex-1 flex-col justify-center bg-black px-5 py-8 sm:px-10 lg:px-16 xl:px-24 lg:overflow-y-auto"
           onFocusCapture={() => setPlatePaused(true)}
           onBlurCapture={() => setPlatePaused(false)}
         >
-          <div className="mx-auto w-full max-w-[360px] space-y-5">
+          <div className="mx-auto w-full max-w-[440px] space-y-6 pb-[max(24px,env(safe-area-inset-bottom))]">
             {/* Editorial Headline */}
-            <header className="pr-8 md:pr-9">
-              <h2 className="animate-calligraphy-rise text-[24px] sm:text-[28px] font-bold leading-[1.1] tracking-[-0.03em] text-white text-balance">
+            <header>
+              <h1 className="animate-calligraphy-rise text-[30px] sm:text-[36px] font-bold leading-[1.08] tracking-[-0.03em] text-white text-balance">
                 {mode === 'signup' ? (
                   <>
                     Open your{' '}
-                    <span className="font-calligraphy italic font-medium text-[1.18em] tracking-[-0.01em] text-white/95">
+                    <span className="font-calligraphy italic font-medium text-[1.16em] tracking-[-0.01em] text-white/95">
                       studio
                     </span>
                   </>
                 ) : mode === 'magic' ? (
                   <>
                     Passwordless{' '}
-                    <span className="font-calligraphy italic font-medium text-[1.18em] tracking-[-0.01em] text-white/95">
+                    <span className="font-calligraphy italic font-medium text-[1.16em] tracking-[-0.01em] text-white/95">
                       access
                     </span>
                   </>
                 ) : (
                   <>
                     Return to the{' '}
-                    <span className="font-calligraphy italic font-medium text-[1.18em] tracking-[-0.01em] text-white/95">
+                    <span className="font-calligraphy italic font-medium text-[1.16em] tracking-[-0.01em] text-white/95">
                       studio
                     </span>
                   </>
                 )}
-              </h2>
-              <CalligraphicFlourish className="mt-1.5 h-2.5 w-28" />
-              <p className="mt-2 text-[13px] leading-relaxed text-zinc-400">
+              </h1>
+              <CalligraphicFlourish className="mt-2 h-3 w-32" />
+              <p className="mt-2.5 text-[14px] leading-relaxed text-zinc-400">
                 {note ||
                   (mode === 'signup'
                     ? 'Pay per generation in BDT. No monthly lock-in.'
@@ -345,20 +333,20 @@ export function AuthSheet({
             </header>
 
             {!configured && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-[var(--warn)]/25 bg-[var(--warn-bg)] px-3.5 py-3 text-[12.5px] text-[var(--warn)]">
+              <div className="flex items-start gap-2.5 rounded-xl border border-[var(--warn)]/25 bg-[var(--warn-bg)] px-4 py-3 text-[13px] text-[var(--warn)]">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>Account sign-in is unavailable in this preview environment.</span>
               </div>
             )}
 
-            {/* Google SSO Primary Quick Action */}
+            {/* Google SSO */}
             <button
               type="button"
               disabled={anyBusy || !configured}
               onClick={() => void handleGoogle()}
-              className="studio-btn-secondary chroma-sweep group flex h-12 w-full items-center justify-between px-4 text-[14px] font-medium disabled:opacity-50 cursor-pointer"
+              className="studio-btn-secondary chroma-sweep group flex h-12 w-full items-center justify-between px-5 text-[14px] font-medium disabled:opacity-50 cursor-pointer"
             >
-              <span className="flex items-center gap-2.5">
+              <span className="flex items-center gap-3">
                 {googleBusy ? (
                   <Loader2 className="h-[18px] w-[18px] animate-spin text-zinc-300" />
                 ) : (
@@ -372,11 +360,11 @@ export function AuthSheet({
             {/* Hairline Divider */}
             <div className="flex items-center gap-3">
               <span className="h-px flex-1 bg-white/[0.08]" />
-              <span className="text-[11.5px] text-zinc-500">or continue with email</span>
+              <span className="text-[12px] text-zinc-500">or continue with email</span>
               <span className="h-px flex-1 bg-white/[0.08]" />
             </div>
 
-            {/* Minimal Sliding Underline Tabs (GPU translate3d only) */}
+            {/* Minimal Sliding Underline Tabs */}
             <div
               role="tablist"
               aria-label="Sign-in method"
@@ -391,7 +379,7 @@ export function AuthSheet({
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => switchMode(tab.id)}
-                    className={`h-11 text-[13px] whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                    className={`h-11 text-[13.5px] whitespace-nowrap transition-colors duration-150 cursor-pointer ${
                       isActive ? 'font-semibold text-white' : 'font-medium text-zinc-500 hover:text-zinc-200'
                     }`}
                   >
@@ -406,10 +394,10 @@ export function AuthSheet({
               />
             </div>
 
-            {/* Form Body (re-keyed on mode for smooth GPU transition) */}
+            {/* Form Body */}
             <form key={mode} onSubmit={handleSubmit} className="anim-auth-swap space-y-4">
               <div className="space-y-1.5">
-                <label htmlFor="auth-email" className="block text-[12px] font-medium text-zinc-400">
+                <label htmlFor="auth-email" className="block text-[12.5px] font-medium text-zinc-400">
                   Email address
                 </label>
                 <div className="group relative">
@@ -422,7 +410,7 @@ export function AuthSheet({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="studio-input h-12 w-full pl-11 pr-4 text-[14px]"
+                    className="studio-input h-12 w-full pl-11 pr-4 text-[14.5px]"
                   />
                 </div>
               </div>
@@ -430,7 +418,7 @@ export function AuthSheet({
               {mode !== 'magic' && (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <label htmlFor="auth-password" className="text-[12px] font-medium text-zinc-400">
+                    <label htmlFor="auth-password" className="text-[12.5px] font-medium text-zinc-400">
                       Password
                     </label>
                     {mode === 'signin' && (
@@ -454,7 +442,7 @@ export function AuthSheet({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={mode === 'signup' ? 'At least 6 characters' : 'Enter password'}
-                      className="studio-input h-12 w-full pl-11 pr-12 text-[14px]"
+                      className="studio-input h-12 w-full pl-11 pr-12 text-[14.5px]"
                     />
                     <button
                       type="button"
@@ -466,7 +454,6 @@ export function AuthSheet({
                     </button>
                   </div>
 
-                  {/* GPU scaleX password strength indicator (signup only, when typing) */}
                   {pwStrength && password.length > 0 && (
                     <div className="flex items-center gap-2.5 pt-1">
                       <div className="h-[2.5px] flex-1 overflow-hidden rounded-full bg-white/[0.08]">
@@ -490,14 +477,14 @@ export function AuthSheet({
               )}
 
               {error && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-[var(--danger)]/25 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[12.5px] text-[var(--danger)]">
+                <div className="flex items-start gap-2.5 rounded-xl border border-[var(--danger)]/25 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[13px] text-[var(--danger)]">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{error}</span>
                 </div>
               )}
 
               {message && (
-                <div className="anim-seal-stamp flex items-start gap-2.5 rounded-xl border border-[var(--ok)]/28 bg-[var(--ok-bg)] px-3.5 py-3 text-[12.5px] text-[var(--ink)]">
+                <div className="anim-seal-stamp flex items-start gap-2.5 rounded-xl border border-[var(--ok)]/28 bg-[var(--ok-bg)] px-3.5 py-3 text-[13px] text-[var(--ink)]">
                   <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[var(--ok)]/40 bg-[var(--ok)]/15 text-[var(--ok)]">
                     <svg
                       viewBox="0 0 20 20"
@@ -521,7 +508,7 @@ export function AuthSheet({
               <button
                 type="submit"
                 disabled={anyBusy || !configured}
-                className="studio-btn-primary chroma-sweep group flex h-12 w-full items-center justify-center gap-2 px-6 text-[14px] disabled:opacity-50 cursor-pointer"
+                className="studio-btn-primary chroma-sweep group flex h-12 w-full items-center justify-center gap-2 px-6 text-[14.5px] disabled:opacity-50 cursor-pointer"
               >
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />}
                 <span>
@@ -540,12 +527,12 @@ export function AuthSheet({
             </form>
 
             {/* Quiet unboxed security reassurance */}
-            <div className="flex items-center justify-center gap-1.5 pt-1 text-[11.5px] text-zinc-500">
+            <div className="flex items-center justify-center gap-1.5 pt-2 text-[12px] text-zinc-500">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
               <span>Protected sign-in · bKash, Nagad &amp; Rocket ready</span>
             </div>
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );

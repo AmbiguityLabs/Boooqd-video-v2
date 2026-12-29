@@ -97,10 +97,14 @@ function MediaThumb({
       muted={!controls}
       playsInline
       preload="metadata"
-      className="h-full w-full object-cover"
+      className={controls ? 'max-h-[78vh] w-full object-contain' : 'h-full w-full object-cover'}
     />
   ) : (
-    <img src={url} alt="Generated output" className="h-full w-full object-cover" />
+    <img
+      src={url}
+      alt="Generated output"
+      className={controls ? 'max-h-[78vh] w-full object-contain' : 'h-full w-full object-cover'}
+    />
   );
 }
 
@@ -478,10 +482,10 @@ export function LibraryView({
         )}
       </div>
 
-      {/* Flagship Media Detail & Actions Modal */}
+      {/* Full-Screen Media Viewer & Actions */}
       <StudioDialog
         open={Boolean(selected)}
-        variant="iris"
+        fullBleed
         title={
           selected
             ? selected.kind === 'video'
@@ -509,14 +513,13 @@ export function LibraryView({
           setSelected(null);
           setModalMediaUrl(null);
         }}
-        size="lg"
       >
         {selected && (
-          <div className="space-y-4">
-            <div className="overflow-hidden rounded-[16px] border border-white/[0.09] bg-black shadow-inner">
+          <div className="grid min-h-[calc(100dvh-64px)] w-full grid-cols-1 lg:grid-cols-[1.4fr_0.6fr]">
+            <div className="flex items-center justify-center bg-black p-4 sm:p-8 lg:p-12 lg:border-r lg:border-white/[0.08]">
               {selected.data.status === 'done' &&
               (selected.kind === 'video' ? selected.data.video_key : selected.data.has_asset) ? (
-                <div className="max-h-[60vh] w-full flex items-center justify-center">
+                <div className="flex w-full items-center justify-center">
                   <MediaThumb
                     kind={selected.kind === 'video' ? 'video' : 'asset'}
                     id={selected.id}
@@ -526,80 +529,100 @@ export function LibraryView({
                   />
                 </div>
               ) : (
-                <div className="flex h-52 flex-col items-center justify-center gap-2 text-[13px] text-white/75">
-                  {isActiveStatus(selected.data.status) && <Loader2 className="h-5 w-5 animate-spin" />}
-                  {selected.data.status === 'done' && <CheckCircle2 className="h-5 w-5 text-[var(--ok)]" />}
-                  {selected.data.status === 'failed' && <XCircle className="h-5 w-5 text-[var(--danger)]" />}
+                <div className="flex h-64 flex-col items-center justify-center gap-2 text-[14px] text-white/75">
+                  {isActiveStatus(selected.data.status) && <Loader2 className="h-6 w-6 animate-spin" />}
+                  {selected.data.status === 'done' && <CheckCircle2 className="h-6 w-6 text-[var(--ok)]" />}
+                  {selected.data.status === 'failed' && <XCircle className="h-6 w-6 text-[var(--danger)]" />}
                   <span className="capitalize font-medium">{selected.data.status}</span>
                 </div>
               )}
             </div>
 
-            {selected.data.refunded_credits && selected.data.refunded_credits > 0 && (
-              <div className="flex items-center gap-2 rounded-xl border border-[var(--ok)]/25 bg-[var(--ok-bg)] px-3.5 py-2.5 text-[12.5px] font-medium text-[var(--ok)] tabular-nums">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>
-                  Refunded ৳{formatCreditNumber(selected.data.refunded_credits, creditsPerBdt, 'balance')} back to your wallet
-                </span>
-              </div>
-            )}
-
-            {selectedCached?.prompt && (
-              <div className="space-y-1.5">
-                <p className="text-[11.5px] font-medium uppercase tracking-[0.06em] text-zinc-500">
-                  Prompt
-                </p>
-                <div className="rounded-[14px] border border-white/[0.08] bg-white/[0.03] p-4 text-[13.5px] leading-relaxed text-zinc-200">
-                  {selectedCached.prompt}
+            <div className="flex flex-col justify-between gap-6 bg-[#040406] p-6 sm:p-8 lg:p-10 pb-[max(32px,env(safe-area-inset-bottom))]">
+              <div className="space-y-5">
+                <div>
+                  <p className="font-calligraphy italic text-[16px] text-white/60">
+                    {selected.kind === 'video' ? 'Generated video' : 'Generated image'}
+                  </p>
+                  <h3 className="mt-1 text-[22px] sm:text-[26px] font-bold tracking-[-0.025em] text-white">
+                    {selected.kind === 'video'
+                      ? selected.data.model || 'Video generation'
+                      : formatModelName(selected.data.model)}
+                  </h3>
+                  <p className="mt-1 text-[13px] text-zinc-400 tabular-nums">
+                    {selected.data.status.charAt(0).toUpperCase() + selected.data.status.slice(1)} ·{' '}
+                    {selected.kind === 'video'
+                      ? `${selected.data.seconds}s · ${selected.data.resolution}`
+                      : 'Image output'}{' '}
+                    · ৳{formatCreditNumber(selected.data.cost, creditsPerBdt, 'cost')}
+                  </p>
                 </div>
+
+                {selected.data.refunded_credits && selected.data.refunded_credits > 0 && (
+                  <div className="flex items-center gap-2 rounded-xl border border-[var(--ok)]/25 bg-[var(--ok-bg)] px-4 py-3 text-[13px] font-medium text-[var(--ok)] tabular-nums">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    <span>
+                      Refunded ৳{formatCreditNumber(selected.data.refunded_credits, creditsPerBdt, 'balance')} back to your wallet
+                    </span>
+                  </div>
+                )}
+
+                {selectedCached?.prompt && (
+                  <div className="space-y-2 border-t border-white/[0.08] pt-5">
+                    <p className="text-[12px] font-medium text-zinc-400">Prompt</p>
+                    <p className="text-[14px] leading-relaxed text-zinc-200">
+                      {selectedCached.prompt}
+                    </p>
+                  </div>
+                )}
               </div>
-            )}
 
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              {modalMediaUrl && (
-                <a
-                  href={modalMediaUrl}
-                  download={`boooqd-${selected.id}.${selected.kind === 'video' ? 'mp4' : 'png'}`}
-                  className="studio-btn-secondary inline-flex h-11 items-center gap-2 px-5 text-[13.5px]"
-                >
-                  <Download className="h-4 w-4" />
-                  <span>Download</span>
-                </a>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  const target = selected;
-                  const cached = getCachedJobPrompt(target.id);
-                  setSelected(null);
-                  setModalMediaUrl(null);
-                  onRecreate({
-                    kind: target.kind,
-                    prompt: cached?.prompt,
-                    model: target.data.model || undefined,
-                    aspectRatio:
-                      target.kind === 'video'
-                        ? target.data.aspect_ratio || undefined
-                        : cached?.aspectRatio,
-                  });
-                }}
-                className="studio-btn-primary chroma-sweep inline-flex h-11 items-center gap-2 px-5 text-[13.5px] cursor-pointer"
-              >
-                <RotateCcw className="h-4 w-4" />
-                <span>Recreate in Studio</span>
-              </button>
-
-              {isActiveStatus(selected.data.status) && (
+              <div className="flex flex-col gap-2.5">
                 <button
                   type="button"
-                  disabled={cancellingId === selected.id}
-                  onClick={() => void handleCancel(selected)}
-                  className="h-11 rounded-[11px] border border-white/[0.12] px-5 text-[13.5px] font-medium text-[var(--danger)] hover:bg-[var(--danger-bg)] disabled:opacity-50 cursor-pointer"
+                  onClick={() => {
+                    const target = selected;
+                    const cached = getCachedJobPrompt(target.id);
+                    setSelected(null);
+                    setModalMediaUrl(null);
+                    onRecreate({
+                      kind: target.kind,
+                      prompt: cached?.prompt,
+                      model: target.data.model || undefined,
+                      aspectRatio:
+                        target.kind === 'video'
+                          ? target.data.aspect_ratio || undefined
+                          : cached?.aspectRatio,
+                    });
+                  }}
+                  className="studio-btn-primary chroma-sweep flex h-12 w-full items-center justify-center gap-2 px-5 text-[14px] cursor-pointer"
                 >
-                  {cancellingId === selected.id ? 'Cancelling…' : 'Cancel job'}
+                  <RotateCcw className="h-4 w-4" />
+                  <span>Recreate in Studio</span>
                 </button>
-              )}
+
+                {modalMediaUrl && (
+                  <a
+                    href={modalMediaUrl}
+                    download={`boooqd-${selected.id}.${selected.kind === 'video' ? 'mp4' : 'png'}`}
+                    className="studio-btn-secondary flex h-11 w-full items-center justify-center gap-2 px-5 text-[13.5px]"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>Download</span>
+                  </a>
+                )}
+
+                {isActiveStatus(selected.data.status) && (
+                  <button
+                    type="button"
+                    disabled={cancellingId === selected.id}
+                    onClick={() => void handleCancel(selected)}
+                    className="h-11 w-full rounded-[11px] border border-white/[0.12] px-5 text-[13.5px] font-medium text-[var(--danger)] hover:bg-[var(--danger-bg)] disabled:opacity-50 cursor-pointer"
+                  >
+                    {cancellingId === selected.id ? 'Cancelling…' : 'Cancel job'}
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         )}

@@ -949,10 +949,9 @@ export function StudioView({
         </div>
       </div>
 
-      {/* Flagship Model Picker Dialog */}
+      {/* Full-Screen Model Browser */}
       <StudioDialog
         open={pickerOpen}
-        variant="drawer"
         title={mode === 'video' ? 'Select video model' : 'Select image model'}
         subtitle={`${activeList.length} ${mode} model${activeList.length === 1 ? '' : 's'} available`}
         badge={
@@ -966,41 +965,41 @@ export function StudioView({
           setPickerOpen(false);
           setPickerQuery('');
         }}
-        size="md"
       >
-        <div className="space-y-4">
+        <div className="space-y-6">
           {activeList.length > 6 && (
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+            <div className="relative max-w-2xl">
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-zinc-400" />
               <input
                 type="search"
+                autoFocus
                 value={pickerQuery}
                 onChange={(e) => setPickerQuery(e.target.value)}
                 placeholder="Filter models…"
-                className="studio-input h-12 w-full pl-11 pr-11 text-[14px]"
+                className="studio-input h-14 w-full pl-12 pr-12 text-[15px]"
               />
               {pickerQuery && (
                 <button
                   type="button"
                   onClick={() => setPickerQuery('')}
                   aria-label="Clear filter"
-                  className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/[0.08] text-zinc-300 hover:bg-white/[0.15] hover:text-white cursor-pointer"
+                  className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/[0.08] text-zinc-300 hover:bg-white/[0.15] hover:text-white cursor-pointer"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-4 w-4" />
                 </button>
               )}
             </div>
           )}
 
-          <div className="max-h-96 space-y-1 overflow-y-auto pr-1">
-            {filteredModels.length === 0 ? (
-              <p className="py-10 text-center text-[13px] text-zinc-400">
-                {activeList.length === 0
-                  ? 'No models are available from the API right now.'
-                  : 'No models match your filter.'}
-              </p>
-            ) : (
-              filteredModels.map((m) => {
+          {filteredModels.length === 0 ? (
+            <p className="py-16 text-center text-[14px] text-zinc-400">
+              {activeList.length === 0
+                ? 'No models are available from the API right now.'
+                : 'No models match your filter.'}
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {filteredModels.map((m) => {
                 const selected = m.id === selectedModel;
                 return (
                   <button
@@ -1012,11 +1011,13 @@ export function StudioView({
                       setPickerOpen(false);
                       setPickerQuery('');
                     }}
-                    className="studio-modal-row flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-left cursor-pointer"
+                    className={`studio-card chroma-sweep flex items-center justify-between gap-3 p-4 text-left cursor-pointer ${
+                      selected ? '!border-white/50 !bg-white/[0.07]' : ''
+                    }`}
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-[13.5px] font-semibold text-white">{m.title}</p>
-                      <p className="truncate text-[12px] text-zinc-400">{m.subtitle}</p>
+                      <p className="truncate text-[14px] font-semibold text-white">{m.title}</p>
+                      <p className="mt-0.5 truncate text-[12px] text-zinc-400">{m.subtitle}</p>
                     </div>
                     {selected && (
                       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-black">
@@ -1025,9 +1026,9 @@ export function StudioView({
                     )}
                   </button>
                 );
-              })
-            )}
-          </div>
+              })}
+            </div>
+          )}
         </div>
       </StudioDialog>
     </div>

@@ -163,7 +163,6 @@ export function App() {
           m.family.toLowerCase().includes(q) ||
           m.id.toLowerCase().includes(q),
       )
-      .slice(0, 8)
       .map((m) => ({ id: m.id, title: m.name, sub: `${m.family} · Video`, kind: 'video' as const }));
     const images = imageModels
       .filter(
@@ -173,7 +172,6 @@ export function App() {
           formatModelName(m.id).toLowerCase().includes(q) ||
           deriveImageFamily(m.id).toLowerCase().includes(q),
       )
-      .slice(0, 8)
       .map((m) => ({
         id: m.id,
         title: formatModelName(m.id),
@@ -300,48 +298,53 @@ export function App() {
 
       <AuthSheet open={authOpen} note={authNote} onClose={() => setAuthOpen(false)} />
 
-      {/* Flagship Command Search Dialog */}
+      {/* Full-Screen Model Search */}
       <StudioDialog
         open={searchOpen}
         title="Search models"
         subtitle="Jump directly into any video or image engine"
         badge={<Search className="h-[18px] w-[18px]" strokeWidth={1.9} />}
         onClose={() => setSearchOpen(false)}
-        size="md"
       >
-        <div className="space-y-4">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search video or image models…"
-              className="studio-input h-12 w-full pl-11 pr-11 text-[14px]"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/[0.08] text-zinc-300 hover:bg-white/[0.15] hover:text-white cursor-pointer"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
+        <div className="space-y-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-zinc-400" />
+              <input
+                type="search"
+                autoFocus
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search video or image models…"
+                className="studio-input h-14 w-full pl-12 pr-12 text-[16px]"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/[0.08] text-zinc-300 hover:bg-white/[0.15] hover:text-white cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+            <p className="shrink-0 text-[13px] text-zinc-400 tabular-nums sm:pl-2">
+              {filteredSearch.length} model{filteredSearch.length === 1 ? '' : 's'}
+            </p>
           </div>
 
-          <div className="max-h-80 space-y-1 overflow-y-auto pr-1">
-            {!catalogLoaded ? (
-              <p className="py-10 text-center text-[13px] text-zinc-400">
-                Loading model catalog…
-              </p>
-            ) : filteredSearch.length === 0 ? (
-              <p className="py-10 text-center text-[13px] text-zinc-400">
-                No matching models found.
-              </p>
-            ) : (
-              filteredSearch.map((item) => (
+          {!catalogLoaded ? (
+            <p className="py-16 text-center text-[14px] text-zinc-400">
+              Loading model catalog…
+            </p>
+          ) : filteredSearch.length === 0 ? (
+            <p className="py-16 text-center text-[14px] text-zinc-400">
+              No matching models found.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {filteredSearch.map((item) => (
                 <button
                   key={`${item.kind}:${item.id}`}
                   type="button"
@@ -355,10 +358,10 @@ export function App() {
                       navigate('image');
                     }
                   }}
-                  className="studio-modal-row group flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left cursor-pointer"
+                  className="studio-card chroma-sweep group flex items-center justify-between gap-3 p-4 text-left cursor-pointer"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-white/[0.09] bg-white/[0.045] text-zinc-300 group-hover:text-white">
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.09] bg-white/[0.045] text-zinc-300 group-hover:text-white">
                       {item.kind === 'video' ? (
                         <Clapperboard className="h-4 w-4" strokeWidth={1.85} />
                       ) : (
@@ -366,7 +369,7 @@ export function App() {
                       )}
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate text-[13.5px] font-semibold text-white">
+                      <p className="truncate text-[14px] font-semibold text-white">
                         {item.title}
                       </p>
                       <p className="truncate text-[12px] text-zinc-400">{item.sub}</p>
@@ -374,9 +377,9 @@ export function App() {
                   </div>
                   <ArrowUpRight className="h-4 w-4 shrink-0 text-zinc-500 transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-white" />
                 </button>
-              ))
-            )}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </StudioDialog>
     </div>

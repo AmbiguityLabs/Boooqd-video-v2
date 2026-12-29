@@ -71,19 +71,17 @@ export function SettingsDialog({
       title="Settings"
       subtitle="Customize your floating glass dock and account"
       badge={<SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={1.9} />}
-      variant="drawer"
       onClose={onClose}
-      size="md"
     >
-      <div className="space-y-6">
-        {/* Bottom Navigation Dock Configurator */}
-        <section className="space-y-3">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+        {/* Left column: Bottom Navigation Dock Configurator */}
+        <section className="space-y-4 lg:col-span-7">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h4 className="text-[14px] font-semibold text-white">
+              <h4 className="text-[16px] font-semibold text-white">
                 Bottom bar shortcuts
               </h4>
-              <p className="mt-0.5 text-[12px] text-[var(--muted)]">
+              <p className="mt-1 text-[13px] text-[var(--muted)]">
                 Pick {MIN_BOTTOM_NAV_ITEMS}–{MAX_BOTTOM_NAV_ITEMS} icons for the liquid glass dock. The other {unpinnedCount} appear in the top-right menu.
               </p>
             </div>
@@ -99,50 +97,8 @@ export function SettingsDialog({
             )}
           </div>
 
-          {/* Live optical sapphire liquid glass preview over subtle studio light horizon */}
-          <div className="relative flex justify-center overflow-hidden rounded-[18px] border border-white/[0.08] bg-black px-4 py-8">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -left-8 top-1/2 h-16 w-48 -translate-y-1/2 rounded-full bg-sky-300/20 blur-2xl"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-8 top-1/2 h-16 w-48 -translate-y-1/2 rounded-full bg-amber-100/15 blur-2xl"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-10 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-gradient-to-r from-sky-200/10 via-white/65 to-amber-100/20"
-            />
-            <div className="liquid-dock-shell flex h-[62px] w-full max-w-[380px] items-center p-1.5">
-              <div aria-hidden="true" className="liquid-dock-backdrop">
-                <span className="liquid-dock-refract" />
-                <span className="liquid-dock-rim" />
-                <span className="liquid-dock-sheen" />
-                <span className="liquid-dock-caustic" />
-              </div>
-              {bottomNavItems.map((id, idx) => {
-                const def = NAV_ITEM_MAP[id];
-                const Icon = def.icon;
-                const active = idx === 0;
-                return (
-                  <div
-                    key={id}
-                    className={`relative z-10 flex h-full flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10.5px] ${
-                      active
-                        ? 'font-semibold text-white [filter:drop-shadow(0_0_8px_rgba(218,234,255,0.22))]'
-                        : 'font-medium text-slate-200/54'
-                    }`}
-                  >
-                    <Icon className="h-[19px] w-[19px]" strokeWidth={active ? 2.25 : 1.75} />
-                    <span className="leading-none">{def.shortLabel}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
           {/* Toggle & Order list */}
-          <div className="divide-y divide-white/[0.06] overflow-hidden rounded-[16px] border border-white/[0.08] bg-white/[0.025]">
+          <div className="divide-y divide-white/[0.06] overflow-hidden rounded-[18px] border border-white/[0.08] bg-white/[0.02]">
             {ALL_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const pinnedIdx = bottomNavItems.indexOf(item.id);
@@ -154,11 +110,11 @@ export function SettingsDialog({
               return (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                  className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3.5">
                     <span
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
                         isPinned
                           ? 'border-white/25 bg-white/10 text-white'
                           : 'border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--muted)]'
@@ -167,10 +123,10 @@ export function SettingsDialog({
                       <Icon className="h-4 w-4" strokeWidth={1.85} />
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate text-[13px] font-medium text-white">
+                      <p className="truncate text-[14px] font-medium text-white">
                         {item.label}
                       </p>
-                      <p className="truncate text-[11.5px] text-[var(--muted)]">
+                      <p className="truncate text-[12px] text-[var(--muted)]">
                         {isPinned ? `Pinned · Slot ${pinnedIdx + 1}` : 'In top-right menu'}
                       </p>
                     </div>
@@ -205,7 +161,7 @@ export function SettingsDialog({
                       disabled={toggleDisabled}
                       onClick={() => toggleItem(item.id)}
                       aria-pressed={isPinned}
-                      className={`h-9 min-w-[78px] rounded-[10px] border px-4 text-[12.5px] font-medium transition-colors disabled:opacity-40 cursor-pointer ${
+                      className={`h-9 min-w-[82px] rounded-[10px] border px-4 text-[12.5px] font-medium transition-colors disabled:opacity-40 cursor-pointer ${
                         isPinned
                           ? 'border-white bg-white text-black'
                           : 'border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)]'
@@ -220,46 +176,95 @@ export function SettingsDialog({
           </div>
         </section>
 
-        {/* Account card */}
-        <section className="flex items-center justify-between gap-3 rounded-[16px] border border-white/[0.08] bg-white/[0.025] p-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.07] text-sm font-semibold text-white">
-              {userEmail ? userEmail.slice(0, 1).toUpperCase() : <User className="h-4 w-4 text-zinc-300" />}
+        {/* Right column: Live Dock Preview + Account */}
+        <div className="space-y-6 lg:col-span-5">
+          <section className="space-y-3">
+            <h4 className="text-[14px] font-semibold text-white">Live preview</h4>
+            <div className="relative flex justify-center overflow-hidden rounded-[20px] border border-white/[0.08] bg-[#040406] px-4 py-14 sm:py-16">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -left-8 top-1/2 h-20 w-56 -translate-y-1/2 rounded-full bg-sky-300/20 blur-2xl"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-8 top-1/2 h-20 w-56 -translate-y-1/2 rounded-full bg-amber-100/15 blur-2xl"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-10 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-gradient-to-r from-sky-200/10 via-white/65 to-amber-100/20"
+              />
+              <div className="liquid-dock-shell flex h-[64px] w-full max-w-[400px] items-center p-1.5">
+                <div aria-hidden="true" className="liquid-dock-backdrop">
+                  <span className="liquid-dock-refract" />
+                  <span className="liquid-dock-rim" />
+                  <span className="liquid-dock-sheen" />
+                  <span className="liquid-dock-caustic" />
+                </div>
+                {bottomNavItems.map((id, idx) => {
+                  const def = NAV_ITEM_MAP[id];
+                  const Icon = def.icon;
+                  const active = idx === 0;
+                  return (
+                    <div
+                      key={id}
+                      className={`relative z-10 flex h-full flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10.5px] ${
+                        active
+                          ? 'font-semibold text-white [filter:drop-shadow(0_0_8px_rgba(218,234,255,0.22))]'
+                          : 'font-medium text-slate-200/54'
+                      }`}
+                    >
+                      <Icon className="h-[19px] w-[19px]" strokeWidth={active ? 2.25 : 1.75} />
+                      <span className="leading-none">{def.shortLabel}</span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="truncate text-[13.5px] font-semibold text-white">
-                {userEmail || 'Guest session'}
-              </p>
-              <p className="text-[12px] text-zinc-400 tabular-nums">
-                {userEmail ? balanceLabel || 'Signed in' : 'Sign in to sync wallet and history'}
-              </p>
+          </section>
+
+          <section className="space-y-4 rounded-[20px] border border-white/[0.08] bg-white/[0.025] p-5 sm:p-6">
+            <h4 className="text-[14px] font-semibold text-white">Account</h4>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.07] text-sm font-semibold text-white">
+                  {userEmail ? userEmail.slice(0, 1).toUpperCase() : <User className="h-4.5 w-4.5 text-zinc-300" />}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-[14px] font-semibold text-white">
+                    {userEmail || 'Guest session'}
+                  </p>
+                  <p className="text-[12.5px] text-zinc-400 tabular-nums">
+                    {userEmail ? balanceLabel || 'Signed in' : 'Sign in to sync wallet and history'}
+                  </p>
+                </div>
+              </div>
             </div>
-          </div>
-          {userEmail ? (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onSignOut();
-              }}
-              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-[11px] border border-white/[0.12] px-4 text-[13px] font-medium text-[var(--danger)] hover:bg-[var(--danger-bg)] transition-colors cursor-pointer"
-            >
-              <LogOut className="h-4 w-4" />
-              <span>Sign out</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onSignIn();
-              }}
-              className="studio-btn-primary h-10 min-w-[92px] shrink-0 px-5 text-[13px] cursor-pointer"
-            >
-              Sign in
-            </button>
-          )}
-        </section>
+            {userEmail ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onSignOut();
+                }}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[11px] border border-white/[0.12] px-4 text-[13.5px] font-medium text-[var(--danger)] hover:bg-[var(--danger-bg)] transition-colors cursor-pointer"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>Sign out</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onSignIn();
+                }}
+                className="studio-btn-primary chroma-sweep h-11 w-full px-5 text-[14px] cursor-pointer"
+              >
+                Sign in
+              </button>
+            )}
+          </section>
+        </div>
       </div>
     </StudioDialog>
   );

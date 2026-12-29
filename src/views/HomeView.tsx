@@ -664,10 +664,10 @@ export function HomeView({
         </section>
       </div>
 
-      {/* Flagship Inspect & Recreate Dialog */}
+      {/* Full-Screen Showcase Frame Inspector */}
       <StudioDialog
         open={Boolean(selectedCard)}
-        variant="iris"
+        fullBleed
         title={selectedCard?.title || ''}
         subtitle={
           selectedCard
@@ -682,37 +682,54 @@ export function HomeView({
           )
         }
         onClose={() => setSelectedCard(null)}
-        size="md"
       >
         {selectedCard && (
-          <div className="space-y-4">
-            <div className="overflow-hidden rounded-[16px] border border-white/[0.09] bg-black shadow-inner">
+          <div className="grid min-h-[calc(100dvh-64px)] w-full grid-cols-1 lg:grid-cols-[1.35fr_0.65fr]">
+            <div className="flex items-center justify-center bg-black p-4 sm:p-8 lg:p-12 lg:border-r lg:border-white/[0.08]">
               <SafeImage
                 src={selectedCard.image}
                 alt={selectedCard.title}
-                className="max-h-80 w-full object-contain bg-black"
+                className="max-h-[72vh] lg:max-h-[80vh] w-full rounded-[14px] object-contain bg-black"
               />
             </div>
-            <div className="space-y-1.5">
-              <p className="text-[11.5px] font-medium uppercase tracking-[0.06em] text-zinc-500">
-                Prompt
-              </p>
-              <p className="rounded-[14px] border border-white/[0.08] bg-white/[0.03] p-4 text-[13.5px] leading-relaxed text-zinc-200">
-                {selectedCard.prompt}
-              </p>
+
+            <div className="flex flex-col justify-between gap-6 bg-[#040406] p-6 sm:p-8 lg:p-10 pb-[max(32px,env(safe-area-inset-bottom))]">
+              <div className="space-y-5">
+                <div>
+                  <p className="font-calligraphy italic text-[16px] text-white/60">
+                    {selectedCard.kind === 'video' ? 'Cinema motion frame' : 'Studio still frame'}
+                  </p>
+                  <h3 className="mt-1 text-[24px] sm:text-[28px] font-bold tracking-[-0.025em] text-white">
+                    {selectedCard.title}
+                  </h3>
+                  <p className="mt-1 text-[13px] text-zinc-400 tabular-nums">
+                    {selectedCard.aspectRatio} · {selectedCard.year}
+                  </p>
+                </div>
+
+                <div className="space-y-2 border-t border-white/[0.08] pt-5">
+                  <p className="text-[12px] font-medium text-zinc-400">
+                    Prompt
+                  </p>
+                  <p className="text-[14.5px] leading-relaxed text-zinc-200">
+                    {selectedCard.prompt}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const target = selectedCard;
+                  setSelectedCard(null);
+                  launchCard(target);
+                }}
+                className="studio-btn-primary chroma-sweep flex h-12 w-full items-center justify-center gap-2 px-6 text-[14.5px] cursor-pointer"
+              >
+                <RotateCcw className="h-4 w-4" />
+                <span>Recreate in {selectedCard.kind === 'video' ? 'Video' : 'Image'} Studio</span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                const target = selectedCard;
-                setSelectedCard(null);
-                launchCard(target);
-              }}
-              className="studio-btn-primary chroma-sweep flex h-12 w-full items-center justify-center gap-2 px-6 text-[14px] cursor-pointer"
-            >
-              <RotateCcw className="h-4 w-4" />
-              <span>Recreate in {selectedCard.kind === 'video' ? 'Video' : 'Image'} Studio</span>
-            </button>
           </div>
         )}
       </StudioDialog>

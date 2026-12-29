@@ -738,16 +738,15 @@ export function LiquidGlassBottomBar({
   );
 }
 
-/** Flagship obsidian-glass studio dialog with prismatic edge rim, zenith ambient glow, optional subtitle, badge & entrance variant */
+/** Full-frame pure OLED screen view replacing pop-up modals — occupies 100% of the viewport */
 export function StudioDialog({
   open,
   title,
   subtitle,
   badge,
   hideHeader = false,
-  variant = 'float',
+  fullBleed = false,
   onClose,
-  size = 'md',
   children,
 }: {
   open: boolean;
@@ -755,6 +754,7 @@ export function StudioDialog({
   subtitle?: string;
   badge?: React.ReactNode;
   hideHeader?: boolean;
+  fullBleed?: boolean;
   variant?: 'float' | 'iris' | 'drawer';
   onClose: () => void;
   size?: 'sm' | 'md' | 'lg' | 'xl';
@@ -777,77 +777,84 @@ export function StudioDialog({
 
   if (!open) return null;
 
-  const widthClass =
-    size === 'sm'
-      ? 'max-w-[420px]'
-      : size === 'lg'
-        ? 'max-w-2xl'
-        : size === 'xl'
-          ? 'max-w-4xl'
-          : 'max-w-[540px]';
-
-  const animClass =
-    variant === 'iris'
-      ? 'animate-dialog-iris'
-      : variant === 'drawer'
-        ? 'animate-dialog-drawer'
-        : 'animate-dialog-in';
-
   return (
     <div
-      className="animate-backdrop-in flagship-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
-      onClick={onClose}
+      className="anim-screen-enter fixed inset-0 z-50 flex h-[100dvh] w-full flex-col bg-black text-white overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
-      <div
-        className={`${animClass} studio-dialog relative w-full ${widthClass} max-h-[88vh] overflow-hidden flex flex-col`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Optical sapphire-obsidian glass layers */}
-        <span aria-hidden="true" className="studio-dialog-glow" />
-        <span aria-hidden="true" className="studio-dialog-rim" />
-        <span aria-hidden="true" className="studio-dialog-sheen" />
-
-        {hideHeader ? (
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close dialog"
-            className="studio-dialog-close absolute right-4 top-4 z-20"
-          >
-            <X className="h-4 w-4" strokeWidth={2} />
-          </button>
-        ) : (
-          <div className="relative z-10 flex items-start justify-between gap-4 border-b border-white/[0.07] px-6 pb-4 pt-5">
+      {!hideHeader && (
+        <header className="sticky top-0 z-20 shrink-0 border-b border-white/[0.08] bg-black/95 backdrop-blur-md">
+          <div className="mx-auto flex h-14 md:h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3.5">
-              {badge && <div className="studio-modal-badge">{badge}</div>}
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Go back"
+                className="studio-btn-secondary inline-flex h-10 shrink-0 items-center gap-2 px-3.5 text-[13px] cursor-pointer"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  className="h-4 w-4"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M19 12H5" />
+                  <path d="m12 19-7-7 7-7" />
+                </svg>
+                <span className="hidden sm:inline">Back</span>
+              </button>
+
+              {badge && <div className="hidden sm:flex studio-modal-badge">{badge}</div>}
+
               <div className="min-w-0">
-                <h3 className="truncate text-[18px] font-semibold leading-snug tracking-[-0.025em] text-white">
+                <h2 className="truncate text-[16px] sm:text-[18px] font-semibold leading-snug tracking-[-0.02em] text-white">
                   {title}
-                </h3>
+                </h2>
                 {subtitle && (
-                  <p className="mt-0.5 truncate text-[12.5px] text-zinc-400">
+                  <p className="truncate text-[12px] text-zinc-400">
                     {subtitle}
                   </p>
                 )}
               </div>
             </div>
+
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close dialog"
-              className="studio-dialog-close mt-0.5"
+              aria-label="Close"
+              className="studio-dialog-close"
             >
               <X className="h-4 w-4" strokeWidth={2} />
             </button>
           </div>
-        )}
+        </header>
+      )}
 
-        <div className="relative z-10 overflow-y-auto px-6 py-5 sm:py-6">
-          {children}
-        </div>
+      {hideHeader && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="studio-dialog-close fixed right-4 top-4 z-30 sm:right-6 sm:top-6"
+        >
+          <X className="h-4 w-4" strokeWidth={2} />
+        </button>
+      )}
+
+      <div className="flex-1 overflow-y-auto overflow-x-hidden">
+        {fullBleed ? (
+          <div className="min-h-full w-full">{children}</div>
+        ) : (
+          <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-10 pb-[max(32px,env(safe-area-inset-bottom))]">
+            {children}
+          </div>
+        )}
       </div>
     </div>
   );
