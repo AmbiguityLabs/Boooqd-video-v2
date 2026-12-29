@@ -3,7 +3,7 @@ import type { ActiveTrackedJob, ImageDraft, PromptCacheEntry, UploadedRef, Video
 const VIDEO_DRAFT_KEY = 'boooqd.draft.video.v1';
 const IMAGE_DRAFT_KEY = 'boooqd.draft.image.v1';
 const ACTIVE_JOBS_KEY = 'boooqd.jobs.active.v1';
-const PROMPT_CACHE_KEY = 'boooqd.prompts.cache.v1';
+const PROMPT_CACHE_PREFIX = 'boooqd.prompts.cache.v2.';
 const VIDEO_TAKES_PREFIX = 'boooqd.takes.video.v1.';
 const IMAGE_TAKES_PREFIX = 'boooqd.takes.image.v1.';
 const MAX_VIDEO_TAKES = 8;
@@ -126,19 +126,27 @@ export function saveActiveJobs(jobs: ActiveTrackedJob[]): void {
   writeJson(ACTIVE_JOBS_KEY, jobs.slice(0, 16));
 }
 
-export function cacheJobPrompt(id: string, entry: PromptCacheEntry): void {
-  const map = readJson<Record<string, PromptCacheEntry>>(PROMPT_CACHE_KEY, {});
+function promptCacheStorageKey(userKey: string): string {
+  const safe = userKey.trim().toLowerCase();
+  return `${PROMPT_CACHE_PREFIX}${safe}`;
+}
+
+export function cacheJobPrompt(userKey: string, id: string, entry: PromptCacheEntry): void {
+  if (!userKey.trim()) return;
+  const key = promptCacheStorageKey(userKey);
+  const map = readJson<Record<string, PromptCacheEntry>>(key, {});
   map[id] = entry;
   // Cap map size at 120
   const keys = Object.keys(map);
   if (keys.length > 120) {
     for (const k of keys.slice(0, keys.length - 120)) delete map[k];
   }
-  writeJson(PROMPT_CACHE_KEY, map);
+  writeJson(key, map);
 }
 
-export function getCachedJobPrompt(id: string): PromptCacheEntry | null {
-  const map = readJson<Record<string, PromptCacheEntry>>(PROMPT_CACHE_KEY, {});
+export function getCachedJobPrompt(userKey: string, id: string): PromptCacheEntry | null {
+  if (!userKey.trim()) return null;
+  const map = readJson<Record<string, PromptCacheEntry>>(promptCacheStorageKey(userKey), {});
   return map[id] ?? null;
 }
 

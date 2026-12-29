@@ -1,22 +1,20 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Clapperboard, Image as ImageIcon, Search, X } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { AuthSheet } from './components/AuthSheet';
+import { ModelSearch } from './components/ModelSearch';
 import { SettingsDialog } from './components/SettingsDialog';
 import {
   LiquidGlassBottomBar,
   SiteHeader,
-  StudioDialog,
   type AppRoute,
 } from './components/ShellChrome';
 import { SiteFooter } from './components/SiteFooter';
-import { fetchCatalogAll, fetchShowcase, fetchWallet, formatCreditsToBdt } from './lib/api';
+import { ApiError, fetchCatalogAll, fetchShowcase, fetchWallet, formatCreditsToBdt } from './lib/api';
 import { useAuth } from './lib/auth';
 import {
   loadBottomNavItems,
   saveBottomNavItems,
   type NavItemId,
 } from './lib/navConfig';
-import { deriveImageFamily, formatModelName } from './lib/schema';
 import type { CatalogImageModel, ShowcaseItem, VideoModelSummary, WalletData } from './types/studio';
 import { HomeView } from './views/HomeView';
 import { ImageStudioView } from './views/ImageStudioView';
@@ -25,6 +23,7 @@ import { VideoStudioView } from './views/VideoStudioView';
 import { WalletView } from './views/WalletView';
 
 const VALID_ROUTES: AppRoute[] = ['home', 'image', 'video', 'library', 'wallet'];
+const SHOWCASE_PAGE_SIZE = 12;
 export const AUTH_RETURN_ROUTE_KEY = 'boooqd.auth.return_route.v1';
 
 function readInitialRoute(): AppRoute {
@@ -60,21 +59,37 @@ export function App() {
   const [videoModels, setVideoModels] = useState<VideoModelSummary[]>([]);
   const [imageModels, setImageModels] = useState<CatalogImageModel[]>([]);
   const [catalogLoaded, setCatalogLoaded] = useState(false);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
   const [showcase, setShowcase] = useState<ShowcaseItem[]>([]);
+  const [showcaseHasMore, setShowcaseHasMore] = useState(false);
+  const [showcaseLoading, setShowcaseLoading] = useState(true);
+  const [showcaseLoadingMore, setShowcaseLoadingMore] = useState(false);
+  const [showcaseError, setShowcaseError] = useState<string | null>(null);
   const [creditsPerBdt, setCreditsPerBdt] = useState<number | null>(null);
   const [wallet, setWallet] = useState<WalletData | null>(null);
   const [walletLoading, setWalletLoading] = useState(false);
   const [walletError, setWalletError] = useState<string | null>(null);
 
   // Launch presets
-  const [videoPreset, setVideoPreset] = useState<{ prompt?: string; model?: string; aspectRatio?: string }>({});
-  const [imagePreset, setImagePreset] = useState<{ prompt?: string; model?: string; aspectRatio?: string }>({});
+  const [videoPreset, setVideoPreset] = useState<{
+    prompt?: string;
+    model?: string;
+    aspectRatio?: string;
+    settings?: Record<string, unknown>;
+    presetKey?: number;
+  }>({});
+  const [imagePreset, setImagePreset] = useState<{
+    prompt?: string;
+    model?: string;
+    aspectRatio?: string;
+    settings?: Record<string, unknown>;
+    presetKey?: number;
+  }>({});
 
   // Sheets & Dialogs
   const [authOpen, setAuthOpen] = useState(false);
   const [authNote, setAuthNote] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Keep route synced with browser Back/Forward & reload
@@ -84,24 +99,88 @@ export function App() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
-  useEffect(() => {
-    const ctrl = new AbortController();
-    fetchCatalogAll(ctrl.signal)
+  const loadCatalog = useCallback((signal?: AbortSignal) => {
+    setCatalogError(null);
+    setCatalogLoaded(false);
+    fetchCatalogAll(signal)
       .then((res) => {
+        if (signal?.aborted) return;
         setVideoModels(res.data?.video || []);
         setImageModels(res.data?.image || []);
         if (res.credits_per_bdt) setCreditsPerBdt(res.credits_per_bdt);
       })
-      .catch(() => {})
+      .catch((err) => {
+        if (signal?.aborted) return;
+        setCatalogError(
+          err instanceof ApiError ? err.message : 'Could not load model catalog. Please try again.',
+        );
+      })
       .finally(() => {
-        if (!ctrl.signal.aborted) setCatalogLoaded(true);
+        if (!signal?.aborted) setCatalogLoaded(true);
       });
+  }, []);
 
-    fetchShowcase(12, 0, ctrl.signal)
-      .then((res) => setShowcase(res.data || []))
-      .catch(() => {});
+  const loadShowcaseFirst = useCallback((signal?: AbortSignal) => {
+    setShowcaseLoading(true);
+    setShowcaseError(null);
+    fetchShowcase(SHOWCASE_PAGE_SIZE, 0, signal)
+      .then((res) => {
+        if (signal?.aborted) return;
+        setShowcase(res.data || []);
+        setShowcaseHasMore(Boolean(res.hasMore));
+      })
+      .catch((err) => {
+        if (signal?.aborted) return;
+        setShowcaseError(
+          err instanceof ApiError ? err.message : 'Could not load showcase. Please try again.',
+        );
+      })
+      .finally(() => {
+        if (!signal?.aborted) setShowcaseLoading(false);
+      });
+  }, []);
 
+  const loadMoreShowcase = useCallback(() => {
+    if (showcaseLoadingMore || !showcaseHasMore) return;
+    setShowcaseLoadingMore(true);
+    setShowcaseError(null);
+    fetchShowcase(SHOWCASE_PAGE_SIZE, showcase.length)
+      .then((res) => {
+        setShowcase((prev) => {
+          const map = new Map<string, ShowcaseItem>();
+          for (const item of prev) map.set(item.id, item);
+          for (const item of res.data || []) map.set(item.id, item);
+          return Array.from(map.values());
+        });
+        setShowcaseHasMore(Boolean(res.hasMore));
+      })
+      .catch((err) => {
+        setShowcaseError(
+          err instanceof ApiError ? err.message : 'Could not load more items. Please try again.',
+        );
+      })
+      .finally(() => {
+        setShowcaseLoadingMore(false);
+      });
+  }, [showcaseLoadingMore, showcaseHasMore, showcase.length]);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    loadCatalog(ctrl.signal);
+    loadShowcaseFirst(ctrl.signal);
     return () => ctrl.abort();
+  }, [loadCatalog, loadShowcaseFirst]);
+
+  // Global Ctrl/Cmd+K shortcut to open ModelSearch
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   const refreshWallet = useCallback(() => {
@@ -177,12 +256,31 @@ export function App() {
   }, []);
 
   const handleRecreateFromLibrary = useCallback(
-    (payload: { kind: 'video' | 'image'; prompt?: string; model?: string; aspectRatio?: string }) => {
+    (payload: {
+      kind: 'video' | 'image';
+      prompt?: string;
+      model?: string;
+      aspectRatio?: string;
+      settings?: Record<string, unknown>;
+    }) => {
+      const presetKey = Date.now();
       if (payload.kind === 'video') {
-        setVideoPreset({ prompt: payload.prompt, model: payload.model, aspectRatio: payload.aspectRatio });
+        setVideoPreset({
+          prompt: payload.prompt,
+          model: payload.model,
+          aspectRatio: payload.aspectRatio,
+          settings: payload.settings,
+          presetKey,
+        });
         navigate('video');
       } else {
-        setImagePreset({ prompt: payload.prompt, model: payload.model, aspectRatio: payload.aspectRatio });
+        setImagePreset({
+          prompt: payload.prompt,
+          model: payload.model,
+          aspectRatio: payload.aspectRatio,
+          settings: payload.settings,
+          presetKey,
+        });
         navigate('image');
       }
     },
@@ -192,34 +290,6 @@ export function App() {
   const balanceLabel = wallet
     ? formatCreditsToBdt(wallet.balance, wallet.credits_per_bdt ?? creditsPerBdt, 'balance')
     : null;
-
-  const filteredSearch = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const videos = videoModels
-      .filter(
-        (m) =>
-          !q ||
-          m.name.toLowerCase().includes(q) ||
-          m.family.toLowerCase().includes(q) ||
-          m.id.toLowerCase().includes(q),
-      )
-      .map((m) => ({ id: m.id, title: m.name, sub: `${m.family} · Video`, kind: 'video' as const }));
-    const images = imageModels
-      .filter(
-        (m) =>
-          !q ||
-          m.id.toLowerCase().includes(q) ||
-          formatModelName(m.id).toLowerCase().includes(q) ||
-          deriveImageFamily(m.id).toLowerCase().includes(q),
-      )
-      .map((m) => ({
-        id: m.id,
-        title: formatModelName(m.id),
-        sub: `${deriveImageFamily(m.id)} · Image`,
-        kind: 'image' as const,
-      }));
-    return [...videos, ...images];
-  }, [searchQuery, videoModels, imageModels]);
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg)] text-[var(--ink)]">
@@ -238,19 +308,21 @@ export function App() {
       <main className="flex-1">
         {route === 'home' && (
           <HomeView
-            videoModels={videoModels}
-            imageModels={imageModels}
             showcase={showcase}
+            showcaseLoading={showcaseLoading}
+            showcaseLoadingMore={showcaseLoadingMore}
+            showcaseError={showcaseError}
+            showcaseHasMore={showcaseHasMore}
+            onRetryShowcase={() => loadShowcaseFirst()}
+            onLoadMoreShowcase={loadMoreShowcase}
             onOpenVideo={(preset) => {
-              if (preset) setVideoPreset(preset);
+              if (preset) setVideoPreset({ ...preset, presetKey: Date.now() });
               navigate('video');
             }}
             onOpenImage={(preset) => {
-              if (preset) setImagePreset(preset);
+              if (preset) setImagePreset({ ...preset, presetKey: Date.now() });
               navigate('image');
             }}
-            onOpenLibrary={() => navigate('library')}
-            onOpenWallet={() => navigate('wallet')}
           />
         )}
 
@@ -262,6 +334,8 @@ export function App() {
             initialPrompt={videoPreset.prompt}
             initialModel={videoPreset.model}
             initialAspectRatio={videoPreset.aspectRatio}
+            initialSettings={videoPreset.settings}
+            presetKey={videoPreset.presetKey}
             onRequireAuth={handleRequireAuth}
             onWalletUpdated={refreshWallet}
             onOpenWallet={() => navigate('wallet')}
@@ -276,6 +350,8 @@ export function App() {
             initialPrompt={imagePreset.prompt}
             initialModel={imagePreset.model}
             initialAspectRatio={imagePreset.aspectRatio}
+            initialSettings={imagePreset.settings}
+            presetKey={imagePreset.presetKey}
             onRequireAuth={handleRequireAuth}
             onWalletUpdated={refreshWallet}
             onOpenWallet={() => navigate('wallet')}
@@ -303,19 +379,7 @@ export function App() {
         )}
       </main>
 
-      <SiteFooter
-        videoModels={videoModels}
-        imageModels={imageModels}
-        onNavigate={navigate}
-        onSelectVideoModel={(id) => {
-          setVideoPreset({ model: id });
-          navigate('video');
-        }}
-        onSelectImageModel={(id) => {
-          setImagePreset({ model: id });
-          navigate('image');
-        }}
-      />
+      {route === 'home' && <SiteFooter onNavigate={navigate} />}
 
       <LiquidGlassBottomBar
         active={route}
@@ -336,90 +400,25 @@ export function App() {
 
       <AuthSheet open={authOpen} note={authNote} returnRoute={route} onClose={() => setAuthOpen(false)} />
 
-      {/* Full-Screen Model Search */}
-      <StudioDialog
+      <ModelSearch
         open={searchOpen}
-        title="Search models"
-        subtitle="Jump directly into any video or image engine"
-        badge={<Search className="h-[18px] w-[18px]" strokeWidth={1.9} />}
         onClose={() => setSearchOpen(false)}
-      >
-        <div className="space-y-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-zinc-400" />
-              <input
-                type="search"
-                autoFocus
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search video or image models…"
-                className="studio-input h-14 w-full pl-12 pr-12 text-[16px]"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
-                  className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/[0.08] text-zinc-300 hover:bg-white/[0.15] hover:text-white cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-            <p className="shrink-0 text-[13px] text-zinc-400 tabular-nums sm:pl-2">
-              {filteredSearch.length} model{filteredSearch.length === 1 ? '' : 's'}
-            </p>
-          </div>
-
-          {!catalogLoaded ? (
-            <p className="py-16 text-center text-[14px] text-zinc-400">
-              Loading model catalog…
-            </p>
-          ) : filteredSearch.length === 0 ? (
-            <p className="py-16 text-center text-[14px] text-zinc-400">
-              No matching models found.
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {filteredSearch.map((item) => (
-                <button
-                  key={`${item.kind}:${item.id}`}
-                  type="button"
-                  onClick={() => {
-                    setSearchOpen(false);
-                    if (item.kind === 'video') {
-                      setVideoPreset({ model: item.id });
-                      navigate('video');
-                    } else {
-                      setImagePreset({ model: item.id });
-                      navigate('image');
-                    }
-                  }}
-                  className="studio-card chroma-sweep group flex items-center justify-between gap-3 p-4 text-left cursor-pointer"
-                >
-                  <div className="flex min-w-0 items-center gap-3.5">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.09] bg-white/[0.045] text-zinc-300 group-hover:text-white">
-                      {item.kind === 'video' ? (
-                        <Clapperboard className="h-4 w-4" strokeWidth={1.85} />
-                      ) : (
-                        <ImageIcon className="h-4 w-4" strokeWidth={1.85} />
-                      )}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-[14px] font-semibold text-white">
-                        {item.title}
-                      </p>
-                      <p className="truncate text-[12px] text-zinc-400">{item.sub}</p>
-                    </div>
-                  </div>
-                  <ArrowUpRight className="h-4 w-4 shrink-0 text-zinc-500 transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-white" />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      </StudioDialog>
+        videoModels={videoModels}
+        imageModels={imageModels}
+        catalogLoaded={catalogLoaded}
+        catalogError={catalogError}
+        onRetryCatalog={() => loadCatalog()}
+        onSelectModel={(kind, id) => {
+          const presetKey = Date.now();
+          if (kind === 'video') {
+            setVideoPreset({ model: id, presetKey });
+            navigate('video');
+          } else {
+            setImagePreset({ model: id, presetKey });
+            navigate('image');
+          }
+        }}
+      />
     </div>
   );
 }

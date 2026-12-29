@@ -56,6 +56,8 @@ interface VideoStudioViewProps {
   initialPrompt?: string;
   initialModel?: string;
   initialAspectRatio?: string;
+  initialSettings?: Record<string, unknown>;
+  presetKey?: number;
   onRequireAuth: (note?: string) => void;
   onWalletUpdated: () => void;
   onOpenWallet: () => void;
@@ -68,6 +70,8 @@ export function VideoStudioView({
   initialPrompt,
   initialModel,
   initialAspectRatio,
+  initialSettings,
+  presetKey,
   onRequireAuth,
   onWalletUpdated,
   onOpenWallet,
@@ -80,10 +84,22 @@ export function VideoStudioView({
   // Draft / composer state
   const [selectedModel, setSelectedModel] = useState<string>(initialModel || initialDraft.model);
   const [prompt, setPrompt] = useState<string>(initialPrompt ?? initialDraft.prompt);
-  const [seconds, setSeconds] = useState<number>(initialDraft.seconds);
-  const [resolution, setResolution] = useState<string>(initialDraft.resolution);
+  const [seconds, setSeconds] = useState<number>(() =>
+    typeof initialSettings?.seconds === 'number' && Number.isFinite(initialSettings.seconds)
+      ? initialSettings.seconds
+      : initialDraft.seconds,
+  );
+  const [resolution, setResolution] = useState<string>(() =>
+    typeof initialSettings?.resolution === 'string' && initialSettings.resolution
+      ? initialSettings.resolution
+      : initialDraft.resolution,
+  );
   const [videoAspect, setVideoAspect] = useState<string>(initialAspectRatio || initialDraft.aspect_ratio);
-  const [generateAudio, setGenerateAudio] = useState<boolean>(initialDraft.generate_audio);
+  const [generateAudio, setGenerateAudio] = useState<boolean>(() =>
+    typeof initialSettings?.generate_audio === 'boolean'
+      ? initialSettings.generate_audio
+      : initialDraft.generate_audio,
+  );
   const [uploads, setUploads] = useState<UploadedRef[]>(initialDraft.uploads);
 
   // Picker modal
@@ -139,15 +155,28 @@ export function VideoStudioView({
   // Apply external presets when launched from Home / Search / Library
   useEffect(() => {
     if (initialPrompt !== undefined && initialPrompt !== '') setPrompt(initialPrompt);
-  }, [initialPrompt]);
+  }, [initialPrompt, presetKey]);
 
   useEffect(() => {
     if (initialAspectRatio) setVideoAspect(initialAspectRatio);
-  }, [initialAspectRatio]);
+  }, [initialAspectRatio, presetKey]);
 
   useEffect(() => {
     if (initialModel) setSelectedModel(initialModel);
-  }, [initialModel]);
+  }, [initialModel, presetKey]);
+
+  useEffect(() => {
+    if (!initialSettings) return;
+    if (typeof initialSettings.seconds === 'number' && Number.isFinite(initialSettings.seconds)) {
+      setSeconds(initialSettings.seconds);
+    }
+    if (typeof initialSettings.resolution === 'string' && initialSettings.resolution) {
+      setResolution(initialSettings.resolution);
+    }
+    if (typeof initialSettings.generate_audio === 'boolean') {
+      setGenerateAudio(initialSettings.generate_audio);
+    }
+  }, [initialSettings, presetKey]);
 
   // Auto-select first enabled model when model is missing
   useEffect(() => {
@@ -546,11 +575,15 @@ export function VideoStudioView({
       const res = await createVideoJob(body, token, idemKey);
       idemRef.current = null;
 
-      cacheJobPrompt(res.id, {
+      cacheJobPrompt(userKeyRef.current, res.id, {
         prompt: trimmedPrompt,
         model: selectedModel,
         aspectRatio: videoAspect,
-        settings: { seconds, resolution },
+        settings: {
+          seconds,
+          resolution,
+          ...(videoSpec.supportsAudio ? { generate_audio: generateAudio } : {}),
+        },
       });
 
       const createdAt = Date.now();

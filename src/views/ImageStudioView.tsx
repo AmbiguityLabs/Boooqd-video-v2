@@ -246,6 +246,8 @@ interface ImageStudioViewProps {
   initialPrompt?: string;
   initialModel?: string;
   initialAspectRatio?: string;
+  initialSettings?: Record<string, unknown>;
+  presetKey?: number;
   onRequireAuth: (note?: string) => void;
   onWalletUpdated: () => void;
   onOpenWallet: () => void;
@@ -258,6 +260,8 @@ export function ImageStudioView({
   initialPrompt,
   initialModel,
   initialAspectRatio,
+  initialSettings,
+  presetKey,
   onRequireAuth,
   onWalletUpdated,
   onOpenWallet,
@@ -334,19 +338,52 @@ export function ImageStudioView({
   const userKeyRef = useRef<string>(userKey);
   userKeyRef.current = userKey;
   const pendingAspectRef = useRef<string | null>(initialAspectRatio || null);
+  const pendingSettingsRef = useRef<Record<string, unknown> | null>(
+    initialSettings ? { ...initialSettings } : null,
+  );
+  const appliedPresetRef = useRef<string>('');
 
   // External presets
   useEffect(() => {
     if (initialPrompt !== undefined && initialPrompt !== '') setPrompt(initialPrompt);
-  }, [initialPrompt]);
+  }, [initialPrompt, presetKey]);
 
   useEffect(() => {
     if (initialModel) setSelectedModel(initialModel);
-  }, [initialModel]);
+  }, [initialModel, presetKey]);
 
   useEffect(() => {
     if (initialAspectRatio) pendingAspectRef.current = initialAspectRatio;
-  }, [initialAspectRatio]);
+  }, [initialAspectRatio, presetKey]);
+
+  useEffect(() => {
+    if (!initialSettings) return;
+    const marker = `${presetKey ?? 'init'}:${initialModel ?? ''}`;
+    if (appliedPresetRef.current === marker) return;
+    pendingSettingsRef.current = { ...initialSettings };
+    if (schema && (!initialModel || selectedModel === initialModel)) {
+      const reconciled = reconcileValuesForSchema(initialSettings, schema);
+      const nextValues =
+        Object.keys(reconciled.values).length > 0
+          ? reconciled.values
+          : buildDefaultImageValues(schema);
+      const nextAspectKey = schema.properties?.aspect_ratio
+        ? 'aspect_ratio'
+        : schema.properties?.ratio
+          ? 'ratio'
+          : null;
+      if (pendingAspectRef.current && nextAspectKey) {
+        const allowed = schema.properties?.[nextAspectKey]?.enum;
+        if (!Array.isArray(allowed) || allowed.includes(pendingAspectRef.current)) {
+          nextValues[nextAspectKey] = pendingAspectRef.current;
+        }
+        pendingAspectRef.current = null;
+      }
+      pendingSettingsRef.current = null;
+      appliedPresetRef.current = marker;
+      setValues(nextValues);
+    }
+  }, [initialSettings, presetKey, initialModel, selectedModel, schema]);
 
   // Auto-select first enabled model when missing
   useEffect(() => {
@@ -395,7 +432,9 @@ export function ImageStudioView({
       setSchema(nextSchema);
       setSchemaError(null);
       setValues((prev) => {
-        const reconciled = reconcileValuesForSchema(prev, nextSchema);
+        const source = pendingSettingsRef.current ?? prev;
+        pendingSettingsRef.current = null;
+        const reconciled = reconcileValuesForSchema(source, nextSchema);
         const nextValues =
           Object.keys(reconciled.values).length > 0
             ? reconciled.values
@@ -854,7 +893,7 @@ export function ImageStudioView({
       const gen = await createGeneration(body, token, idemKey);
       idemRef.current = null;
 
-      cacheJobPrompt(gen.id, {
+      cacheJobPrompt(userKeyRef.current, gen.id, {
         prompt: trimmedPrompt,
         model: selectedModel,
         aspectRatio: activeAspect,

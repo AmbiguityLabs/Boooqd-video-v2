@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -38,6 +38,12 @@ export function SettingsDialog({
   onSignIn,
   onSignOut,
 }: SettingsDialogProps) {
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+
+  useEffect(() => {
+    if (!open) setConfirmingSignOut(false);
+  }, [open]);
+
   const toggleItem = (id: NavItemId) => {
     const exists = bottomNavItems.includes(id);
     if (exists) {
@@ -63,42 +69,96 @@ export function SettingsDialog({
     bottomNavItems.length === DEFAULT_BOTTOM_NAV.length &&
     bottomNavItems.every((id, idx) => id === DEFAULT_BOTTOM_NAV[idx]);
 
-  const unpinnedCount = ALL_NAV_ITEMS.length - bottomNavItems.length;
-
   return (
     <StudioDialog
       open={open}
       title="Settings"
-      subtitle="Customize your floating glass dock and account"
-      badge={<SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={1.9} />}
+      subtitle="Account and mobile dock"
+      badge={<SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={1.75} />}
       onClose={onClose}
     >
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
-        {/* Left column: Bottom Navigation Dock Configurator */}
-        <section className="space-y-4 lg:col-span-7">
+      <div className="mx-auto max-w-[640px] space-y-8">
+        {/* 1. Account (email, balance) */}
+        <section className="space-y-3 rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] p-5">
+          <h3 className="text-[14px] font-semibold text-[var(--ink)]">Account</h3>
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--surface-elevated)] text-[14px] font-semibold text-[var(--ink)]">
+              {userEmail ? (
+                userEmail.slice(0, 1).toUpperCase()
+              ) : (
+                <User className="h-[18px] w-[18px] text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-[14.5px] font-medium text-[var(--ink)]">
+                {userEmail || 'Not signed in'}
+              </p>
+              <p className="font-mono text-[13px] text-[var(--muted)] tabular-nums">
+                {userEmail ? balanceLabel || 'Balance unavailable' : 'Sign in to sync your wallet and library'}
+              </p>
+            </div>
+          </div>
+
+          {!userEmail && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onSignIn();
+              }}
+              className="studio-btn-primary mt-1 h-11 w-full px-5 text-[14px] cursor-pointer"
+            >
+              Sign in
+            </button>
+          )}
+        </section>
+
+        {/* 2. Mobile dock (add, remove, reorder, min 2, max 5, Reset) */}
+        <section className="space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h4 className="text-[16px] font-semibold text-white">
-                Bottom bar shortcuts
-              </h4>
+              <h3 className="text-[15px] font-semibold text-[var(--ink)]">Mobile dock</h3>
               <p className="mt-1 text-[13px] text-[var(--muted)]">
-                Pick {MIN_BOTTOM_NAV_ITEMS}–{MAX_BOTTOM_NAV_ITEMS} icons for the liquid glass dock. The other {unpinnedCount} appear in the top-right menu.
+                Choose {MIN_BOTTOM_NAV_ITEMS}–{MAX_BOTTOM_NAV_ITEMS} items ({bottomNavItems.length} selected).
               </p>
             </div>
             {!isDefault && (
               <button
                 type="button"
                 onClick={() => onChangeBottomNav(DEFAULT_BOTTOM_NAV)}
-                className="studio-btn-secondary inline-flex h-10 shrink-0 items-center gap-1.5 px-4 text-[13px] cursor-pointer"
+                className="studio-btn-secondary inline-flex h-11 shrink-0 items-center gap-1.5 px-4 text-[13.5px] cursor-pointer"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
+                <RotateCcw className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                 <span>Reset</span>
               </button>
             )}
           </div>
 
-          {/* Toggle & Order list */}
-          <div className="divide-y divide-white/[0.06] overflow-hidden rounded-[18px] border border-white/[0.08] bg-white/[0.02]">
+          {/* Neutral dock preview (no sky/amber glow) */}
+          <div className="flex justify-center rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--bg)] px-4 py-5">
+            <div className="flex h-14 w-full max-w-[380px] items-center rounded-full border border-[var(--line-strong)] bg-[var(--surface-elevated)] p-1">
+              {bottomNavItems.map((id, idx) => {
+                const def = NAV_ITEM_MAP[id];
+                const Icon = def.icon;
+                const active = idx === 0;
+                return (
+                  <div
+                    key={id}
+                    className={`flex h-full flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] ${
+                      active
+                        ? 'bg-[var(--surface)] font-semibold text-[var(--ink)]'
+                        : 'font-medium text-[var(--muted)]'
+                    }`}
+                  >
+                    <Icon className="h-[18px] w-[18px]" strokeWidth={active ? 2 : 1.5} />
+                    <span className="leading-none">{def.shortLabel}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="divide-y divide-[var(--line)] overflow-hidden rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)]">
             {ALL_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const pinnedIdx = bottomNavItems.indexOf(item.id);
@@ -110,50 +170,50 @@ export function SettingsDialog({
               return (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5"
+                  className="flex items-center justify-between gap-2 px-3.5 py-2.5 sm:px-4"
                 >
-                  <div className="flex min-w-0 items-center gap-3.5">
+                  <div className="flex min-w-0 items-center gap-3">
                     <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] border ${
                         isPinned
-                          ? 'border-white/25 bg-white/10 text-white'
+                          ? 'border-[var(--line-strong)] bg-[var(--surface-elevated)] text-[var(--ink)]'
                           : 'border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--muted)]'
                       }`}
                     >
-                      <Icon className="h-4 w-4" strokeWidth={1.85} />
+                      <Icon className="h-[18px] w-[18px]" strokeWidth={1.5} />
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate text-[14px] font-medium text-white">
+                      <p className="truncate text-[14px] font-medium text-[var(--ink)]">
                         {item.label}
                       </p>
                       <p className="truncate text-[12px] text-[var(--muted)]">
-                        {isPinned ? `Pinned · Slot ${pinnedIdx + 1}` : 'In top-right menu'}
+                        {isPinned ? `Slot ${pinnedIdx + 1}` : 'Hidden'}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-1.5">
                     {isPinned && (
-                      <div className="flex items-center gap-1">
+                      <>
                         <button
                           type="button"
                           disabled={pinnedIdx === 0}
                           onClick={() => moveItem(item.id, -1)}
                           aria-label={`Move ${item.label} earlier`}
-                          className="flex h-9 w-9 items-center justify-center rounded-[10px] text-[var(--muted)] hover:bg-white/10 hover:text-white disabled:opacity-30 cursor-pointer"
+                          className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-[var(--line)] text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink)] disabled:opacity-30 cursor-pointer"
                         >
-                          <ArrowUp className="h-4 w-4" />
+                          <ArrowUp className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                         </button>
                         <button
                           type="button"
                           disabled={pinnedIdx === bottomNavItems.length - 1}
                           onClick={() => moveItem(item.id, 1)}
                           aria-label={`Move ${item.label} later`}
-                          className="flex h-9 w-9 items-center justify-center rounded-[10px] text-[var(--muted)] hover:bg-white/10 hover:text-white disabled:opacity-30 cursor-pointer"
+                          className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-[var(--line)] text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink)] disabled:opacity-30 cursor-pointer"
                         >
-                          <ArrowDown className="h-4 w-4" />
+                          <ArrowDown className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                         </button>
-                      </div>
+                      </>
                     )}
 
                     <button
@@ -161,13 +221,13 @@ export function SettingsDialog({
                       disabled={toggleDisabled}
                       onClick={() => toggleItem(item.id)}
                       aria-pressed={isPinned}
-                      className={`h-9 min-w-[82px] rounded-[10px] border px-4 text-[12.5px] font-medium transition-colors disabled:opacity-40 cursor-pointer ${
+                      className={`h-11 min-w-[78px] rounded-[var(--radius-control)] border px-3.5 text-[13px] font-medium transition-colors disabled:opacity-40 cursor-pointer ${
                         isPinned
-                          ? 'border-white bg-white text-black'
-                          : 'border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)]'
+                          ? 'border-[var(--accent)] bg-[var(--accent)] text-[#0a0a0a]'
+                          : 'border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--line-strong)]'
                       }`}
                     >
-                      {isPinned ? 'Pinned' : 'Show'}
+                      {isPinned ? 'Added' : 'Add'}
                     </button>
                   </div>
                 </div>
@@ -176,95 +236,47 @@ export function SettingsDialog({
           </div>
         </section>
 
-        {/* Right column: Live Dock Preview + Account */}
-        <div className="space-y-6 lg:col-span-5">
-          <section className="space-y-3">
-            <h4 className="text-[14px] font-semibold text-white">Live preview</h4>
-            <div className="relative flex justify-center overflow-hidden rounded-[20px] border border-white/[0.08] bg-[#040406] px-4 py-14 sm:py-16">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -left-8 top-1/2 h-20 w-56 -translate-y-1/2 rounded-full bg-sky-300/20 blur-2xl"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -right-8 top-1/2 h-20 w-56 -translate-y-1/2 rounded-full bg-amber-100/15 blur-2xl"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-10 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-gradient-to-r from-sky-200/10 via-white/65 to-amber-100/20"
-              />
-              <div className="liquid-dock-shell flex h-[64px] w-full max-w-[400px] items-center p-1.5">
-                <div aria-hidden="true" className="liquid-dock-backdrop">
-                  <span className="liquid-dock-refract" />
-                  <span className="liquid-dock-rim" />
-                  <span className="liquid-dock-sheen" />
-                  <span className="liquid-dock-caustic" />
-                </div>
-                {bottomNavItems.map((id, idx) => {
-                  const def = NAV_ITEM_MAP[id];
-                  const Icon = def.icon;
-                  const active = idx === 0;
-                  return (
-                    <div
-                      key={id}
-                      className={`relative z-10 flex h-full flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10.5px] ${
-                        active
-                          ? 'font-semibold text-white [filter:drop-shadow(0_0_8px_rgba(218,234,255,0.22))]'
-                          : 'font-medium text-slate-200/54'
-                      }`}
-                    >
-                      <Icon className="h-[19px] w-[19px]" strokeWidth={active ? 2.25 : 1.75} />
-                      <span className="leading-none">{def.shortLabel}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-
-          <section className="space-y-4 rounded-[20px] border border-white/[0.08] bg-white/[0.025] p-5 sm:p-6">
-            <h4 className="text-[14px] font-semibold text-white">Account</h4>
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3.5">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.07] text-sm font-semibold text-white">
-                  {userEmail ? userEmail.slice(0, 1).toUpperCase() : <User className="h-4.5 w-4.5 text-zinc-300" />}
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-[14px] font-semibold text-white">
-                    {userEmail || 'Guest session'}
-                  </p>
-                  <p className="text-[12.5px] text-zinc-400 tabular-nums">
-                    {userEmail ? balanceLabel || 'Signed in' : 'Sign in to sync wallet and history'}
-                  </p>
+        {/* 3. Sign out with inline confirmation */}
+        {userEmail && (
+          <section className="border-t border-[var(--line)] pt-5">
+            {confirmingSignOut ? (
+              <div className="space-y-3 rounded-[var(--radius-panel)] border border-[var(--danger)]/35 bg-[var(--danger-bg)] p-4">
+                <p className="text-[14px] font-medium text-[var(--danger)]">
+                  Sign out of {userEmail}?
+                </p>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmingSignOut(false);
+                      onClose();
+                      onSignOut();
+                    }}
+                    className="h-11 rounded-[var(--radius-control)] bg-[var(--danger)] px-4 text-[13.5px] font-semibold text-white cursor-pointer"
+                  >
+                    Confirm sign out
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingSignOut(false)}
+                    className="studio-btn-secondary h-11 px-4 text-[13.5px] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
                 </div>
               </div>
-            </div>
-            {userEmail ? (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onSignOut();
-                }}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[11px] border border-white/[0.12] px-4 text-[13.5px] font-medium text-[var(--danger)] hover:bg-[var(--danger-bg)] transition-colors cursor-pointer"
-              >
-                <LogOut className="h-4 w-4" />
-                <span>Sign out</span>
-              </button>
             ) : (
               <button
                 type="button"
-                onClick={() => {
-                  onClose();
-                  onSignIn();
-                }}
-                className="studio-btn-primary chroma-sweep h-11 w-full px-5 text-[14px] cursor-pointer"
+                onClick={() => setConfirmingSignOut(true)}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--line)] px-4 text-[14px] font-medium text-[var(--danger)] hover:bg-[var(--danger-bg)] transition-colors cursor-pointer"
               >
-                Sign in
+                <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>Sign out</span>
               </button>
             )}
           </section>
-        </div>
+        )}
       </div>
     </StudioDialog>
   );
