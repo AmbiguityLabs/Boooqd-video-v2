@@ -17,12 +17,12 @@ import {
   X,
 } from 'lucide-react';
 import { BottomSheet } from '../components/BottomSheet';
-import { ModelButton } from '../components/ModelButton';
 import { ModelLogo } from '../components/ModelLogo';
 import { buildImageModelListItems, ModelList } from '../components/ModelList';
 import { StudioDialog } from '../components/ShellChrome';
 import { ErrorState, Skeleton } from '../components/States';
 import { GenerateButton } from '../components/studio/GenerateButton';
+import { ModelSlideRail } from '../components/studio/ModelSlideRail';
 import { StudioFrame } from '../components/studio/StudioFrame';
 import { TakesStrip } from '../components/studio/TakesStrip';
 import { aspectRatioToCss } from '../lib/aspect';
@@ -1156,11 +1156,25 @@ export function ImageStudioView({
     activeFrameRatio === '3:4' ||
     activeFrameRatio === '2:3' ||
     activeFrameRatio === '4:5';
+  const imageRailItems = useMemo(
+    () =>
+      imageModels
+        .filter((m) => m.enabled)
+        .map((m) => {
+          const name = formatModelName(m.id);
+          return {
+            id: m.id,
+            name,
+            company: resolveModelLogo(m.id, name)?.company,
+          };
+        }),
+    [imageModels],
+  );
   const activeLogoInfo = resolveModelLogo(selectedModel, currentModel ? formatModelName(currentModel.id) : undefined);
 
   return (
     <section
-      className={`relative flex w-full flex-col overflow-hidden bg-[var(--bg)] md:h-[calc(100dvh-var(--header-h))] ${
+      className={`relative flex w-full flex-col overflow-hidden bg-transparent md:h-[calc(100dvh-var(--header-h))] ${
         keyboardOpen
           ? 'h-[calc(100dvh-var(--header-h))]'
           : 'h-[calc(100dvh-var(--header-h)-70px-env(safe-area-inset-bottom))]'
@@ -1171,18 +1185,18 @@ export function ImageStudioView({
     >
       <h1 className="sr-only">Image studio</h1>
 
-      {/* Top compact HeyGen Studio header bar */}
-      <div className="relative z-20 flex shrink-0 items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--bg)]/95 px-3 py-2 backdrop-blur-md sm:px-5">
-        <div className="inline-flex items-center rounded-[10px] border border-[var(--line)] bg-[var(--surface)] p-0.5">
+      {/* Top borderless Studio header bar */}
+      <div className="relative z-20 flex shrink-0 items-center justify-between gap-2 bg-black/15 px-3 py-1.5 backdrop-blur-md sm:px-5">
+        <div className="inline-flex items-center gap-1">
           {onOpenVideo && (
             <button
               type="button"
               onClick={onOpenVideo}
               aria-label="Video studio"
               title="Video studio"
-              className="inline-flex h-8 w-9 items-center justify-center rounded-[8px] text-[var(--muted)] transition-colors hover:text-[var(--ink)] cursor-pointer"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-transparent text-[var(--muted)] transition-colors hover:text-[var(--ink)] cursor-pointer"
             >
-              <Clapperboard className="h-[15px] w-[15px]" strokeWidth={1.8} aria-hidden="true" />
+              <Clapperboard className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
             </button>
           )}
           <button
@@ -1190,43 +1204,22 @@ export function ImageStudioView({
             aria-current="page"
             aria-label="Image studio"
             title="Image studio"
-            className="inline-flex h-8 w-9 items-center justify-center rounded-[8px] bg-[var(--surface-elevated)] text-[var(--accent)] shadow-[inset_0_0_0_1px_var(--line-strong)] cursor-default"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-transparent text-[var(--accent)] cursor-default"
           >
-            <ImageIcon className="h-[15px] w-[15px]" strokeWidth={2} aria-hidden="true" />
+            <ImageIcon className="h-[18px] w-[18px]" strokeWidth={2.15} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex min-w-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              if (typeof window !== 'undefined' && window.innerWidth >= 768) {
-                setDesktopPopoverOpen((v) => !v);
-              } else {
-                setPickerOpen(true);
-              }
-            }}
-            className="hidden h-8 min-w-0 items-center gap-1.5 rounded-[9px] border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[12px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--line-strong)] sm:inline-flex cursor-pointer"
-          >
-            <ModelLogo
-              modelId={selectedModel}
-              modelName={currentModel ? formatModelName(currentModel.id) : undefined}
-              kind="image"
-              size={14}
-            />
-            <span className="max-w-[140px] truncate">
-              {currentModel ? formatModelName(currentModel.id) : 'Choose model'}
-            </span>
-            <ChevronDown className="h-3 w-3 shrink-0 text-[var(--muted)]" strokeWidth={1.8} aria-hidden="true" />
-          </button>
-
+        <div className="flex min-w-0 items-center gap-1.5">
           {selectedTake && (
             <button
               type="button"
               onClick={() => setSelectedTakeId(null)}
-              className="inline-flex h-8 items-center rounded-[9px] border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[12px] font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)] cursor-pointer"
+              aria-label="New frame"
+              title="New frame"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-transparent text-[var(--ink-secondary)] transition-colors hover:text-[var(--accent)] cursor-pointer"
             >
-              New frame
+              <Plus className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
             </button>
           )}
 
@@ -1236,13 +1229,28 @@ export function ImageStudioView({
               onClick={onOpenLibrary}
               aria-label="History"
               title="History"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)] cursor-pointer"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-transparent text-[var(--muted)] transition-colors hover:text-[var(--ink)] cursor-pointer"
             >
-              <History className="h-3.5 w-3.5" strokeWidth={1.85} aria-hidden="true" />
+              <History className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
             </button>
           )}
         </div>
       </div>
+
+      {/* Sliding Image Model Rail — selected model stays pinned in primary spot */}
+      <ModelSlideRail
+        kind="image"
+        items={imageRailItems}
+        selectedId={selectedModel}
+        onSelect={(id) => setSelectedModel(id)}
+        onOpenPicker={() => {
+          if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+            setDesktopPopoverOpen((v) => !v);
+          } else {
+            setPickerOpen(true);
+          }
+        }}
+      />
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-6 sm:py-5">
         <div
@@ -1286,10 +1294,10 @@ export function ImageStudioView({
           /* HeyGen-style centered aspect-ratio-morphing preview canvas + quick starter chips */
           <div className="flex flex-1 flex-col items-center justify-center gap-4 py-1 sm:gap-5 sm:py-3">
             <div
-              className={`cinema-edge-media relative flex w-full flex-col items-center justify-center overflow-hidden rounded-[18px] transition-all duration-300 ${
+              className={`relative flex w-full flex-col items-center justify-center overflow-hidden rounded-[18px] border-0 bg-transparent transition-all duration-300 ${
                 isVerticalPreview
-                  ? 'min-h-[250px] max-w-[270px] sm:max-w-[300px]'
-                  : 'min-h-[200px] max-w-[660px]'
+                  ? 'min-h-[240px] max-w-[270px] sm:max-w-[300px]'
+                  : 'min-h-[190px] max-w-[660px]'
               }`}
               style={{ aspectRatio: ratioCss }}
             >
@@ -1298,22 +1306,34 @@ export function ImageStudioView({
                 alt={SCREEN_ART.imageStudio.alt}
                 style={{ objectPosition: SCREEN_ART.imageStudio.position }}
                 referrerPolicy="no-referrer"
-                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-28 [mask-image:radial-gradient(ellipse_78%_76%_at_50%_50%,black_45%,transparent_100%)]"
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_70%_at_50%_45%,rgba(215,255,0,0.08)_0%,rgba(10,10,11,0.78)_75%,rgba(10,10,11,0.92)_100%)]"
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_62%_62%_at_50%_46%,rgba(215,255,0,0.09)_0%,rgba(10,10,11,0.5)_65%,transparent_100%)]"
               />
 
               <div className="relative z-10 flex w-full flex-col items-center gap-2.5 px-4 py-5 text-center sm:gap-3 sm:px-6 sm:py-6">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] border border-white/15 bg-black/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] sm:h-12 sm:w-12 sm:rounded-[14px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+                      setDesktopPopoverOpen((v) => !v);
+                    } else {
+                      setPickerOpen(true);
+                    }
+                  }}
+                  aria-label="Choose image model"
+                  title={currentModel ? formatModelName(currentModel.id) : 'Choose model'}
+                  className="flex shrink-0 items-center justify-center border-0 bg-transparent transition-transform duration-150 hover:scale-105 cursor-pointer"
+                >
                   <ModelLogo
                     modelId={selectedModel}
                     modelName={currentModel ? formatModelName(currentModel.id) : undefined}
                     kind="image"
-                    size={24}
+                    size={38}
                   />
-                </span>
+                </button>
                 <div className="max-w-full space-y-1">
                   <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
                     {activeLogoInfo?.company || 'Image Studio'} · {activeFrameRatio}
@@ -1329,7 +1349,7 @@ export function ImageStudioView({
             </div>
 
             {imagePromptStarters.length > 0 && (
-              <div className="no-scrollbar flex w-full max-w-[720px] items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap sm:justify-center sm:overflow-visible">
+              <div className="no-scrollbar flex w-full max-w-[720px] items-center gap-4 overflow-x-auto pb-0.5 sm:flex-wrap sm:justify-center sm:overflow-visible">
                 {imagePromptStarters.map((mood) => (
                   <button
                     key={mood.id}
@@ -1338,7 +1358,7 @@ export function ImageStudioView({
                       setPrompt(mood.prompt);
                       promptRef.current?.focus();
                     }}
-                    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-[var(--surface)] px-3 text-[12px] text-[var(--ink-secondary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--ink)] cursor-pointer"
+                    className="inline-flex h-8 shrink-0 items-center gap-1.5 border-0 bg-transparent text-[12px] text-[var(--muted)] transition-colors hover:text-[var(--ink)] cursor-pointer"
                   >
                     <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
                     <span>{mood.title}</span>
@@ -1408,7 +1428,7 @@ export function ImageStudioView({
                           className="video-frame-reveal h-full w-full object-contain"
                         />
                       </button>
-                      <div className="absolute right-3 top-3 z-20 flex flex-wrap justify-end gap-2">
+                      <div className="absolute right-3 top-3 z-20 flex flex-wrap justify-end gap-1.5">
                         {canUploadRef && (
                           <button
                             type="button"
@@ -1416,9 +1436,9 @@ export function ImageStudioView({
                             onClick={() => void handleUseAsReference()}
                             aria-label="Use as reference"
                             title="Use as reference"
-                            className="studio-btn-secondary inline-flex h-9 w-9 items-center justify-center rounded-[7px] cursor-pointer"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-black/45 text-[var(--ink)] backdrop-blur-sm transition-colors hover:text-[var(--accent)] cursor-pointer disabled:text-[var(--text-muted)]"
                           >
-                            <ImagePlus className="h-4 w-4" strokeWidth={1.65} aria-hidden="true" />
+                            <ImagePlus className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
                           </button>
                         )}
                         <a
@@ -1426,18 +1446,18 @@ export function ImageStudioView({
                           download={`boooqd-${selectedTake.id}.${downloadExt}`}
                           aria-label="Download image"
                           title="Download image"
-                          className="studio-btn-secondary inline-flex h-9 w-9 items-center justify-center rounded-[7px]"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-black/45 text-[var(--ink)] backdrop-blur-sm transition-colors hover:text-[var(--accent)]"
                         >
-                          <Download className="h-4 w-4" strokeWidth={1.65} aria-hidden="true" />
+                          <Download className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
                         </a>
                         <button
                           type="button"
                           onClick={() => setZoomOpen(true)}
                           aria-label="Expand image"
                           title="Expand image"
-                          className="studio-btn-secondary inline-flex h-9 w-9 items-center justify-center rounded-[7px] cursor-pointer"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-black/45 text-[var(--ink)] backdrop-blur-sm transition-colors hover:text-[var(--accent)] cursor-pointer"
                         >
-                          <Maximize2 className="h-4 w-4" strokeWidth={1.65} aria-hidden="true" />
+                          <Maximize2 className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
                         </button>
                       </div>
                     </div>
@@ -1466,19 +1486,19 @@ export function ImageStudioView({
         </div>
       </div>
 
-      {/* HeyGen-style Bottom Prompt Composer Dock (normal flex flow — never overlaps stage) */}
+      {/* Borderless Bottom Prompt Composer Dock */}
       <div
         ref={popoverWrapRef}
-        className={`heygen-composer relative mx-auto mb-2.5 mt-2 w-[calc(100%-20px)] max-w-[820px] shrink-0 p-3 md:mb-4 md:p-3.5 ${
+        className={`heygen-composer-borderless relative mx-auto mb-2.5 mt-1 w-[calc(100%-20px)] max-w-[820px] shrink-0 p-3 md:mb-4 md:p-3.5 ${
           desktopPopoverOpen ? 'z-40' : 'z-30'
-        } ${dragActive ? 'border-[var(--accent)]' : ''}`}
+        } ${dragActive ? 'bg-[var(--accent-soft)]' : ''}`}
       >
         {/* Faithful Higgsfield 11 Desktop Anchored Floating Model Picker Popover */}
         {desktopPopoverOpen && (
           <div
             role="dialog"
             aria-label="Choose image model"
-            className="popover-in absolute bottom-[calc(100%+10px)] left-0 z-50 hidden w-[360px] max-w-[calc(100vw-32px)] overflow-hidden rounded-[12px] border border-white/15 bg-[#151519] shadow-[0_24px_60px_-16px_rgba(0,0,0,0.95)] md:flex md:flex-col"
+            className="liquid-glass-surface-strong popover-in absolute bottom-[calc(100%+10px)] left-0 z-50 hidden w-[360px] max-w-[calc(100vw-32px)] overflow-hidden rounded-[12px] border-0 md:flex md:flex-col"
           >
             <div className="border-b border-[var(--line)] p-2.5">
               <div className="relative">
@@ -1527,9 +1547,7 @@ export function ImageStudioView({
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] border border-[var(--line)] bg-[var(--bg)]">
-                          <ModelLogo modelId={item.id} modelName={item.name} kind="image" size={18} />
-                        </span>
+                        <ModelLogo modelId={item.id} modelName={item.name} kind="image" size={20} />
                         <div className="min-w-0">
                           <p className="truncate text-[13px] font-semibold text-[var(--ink)]">
                             {item.name}
@@ -1558,7 +1576,7 @@ export function ImageStudioView({
                 {uploads.map((ref) => (
                   <div
                     key={ref.key}
-                    className="flex h-10 shrink-0 items-center gap-1 rounded-[7px] border border-[var(--line)] bg-[var(--surface)] pl-1 pr-0.5"
+                    className="flex h-10 shrink-0 items-center gap-1 rounded-[7px] border-0 bg-white/[0.06] pl-1 pr-0.5"
                   >
                     {ref.previewUrl ? (
                       <img
@@ -1599,7 +1617,7 @@ export function ImageStudioView({
               />
             </div>
 
-            <div className="no-scrollbar flex min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5 md:pb-0">
+            <div className="no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto pb-0.5 md:pb-0">
               {canUploadRef && (
                 <>
                   <input
@@ -1615,38 +1633,25 @@ export function ImageStudioView({
                     onClick={() => fileInputRef.current?.click()}
                     disabled={isUploading || uploads.length >= classified.imageMaxItems}
                     aria-label="Upload reference image"
-                    className="studio-btn-secondary flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] text-[var(--ink-secondary)] cursor-pointer"
+                    title="Upload reference image"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-[var(--ink-secondary)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer disabled:text-[var(--text-muted)]"
                   >
                     {isUploading ? (
-                      <span className="font-mono text-[10.5px] tabular-nums text-[var(--ink)]">
+                      <span className="font-mono text-[10.5px] tabular-nums text-[var(--accent)]">
                         {uploadingPct}%
                       </span>
                     ) : (
-                      <Plus className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+                      <Plus className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
                     )}
                   </button>
                 </>
               )}
 
-              {/* Inline Model button — opens anchored popover on desktop, full dialog on mobile */}
-              <ModelButton
-                kind="image"
-                modelId={selectedModel}
-                name={currentModel ? formatModelName(currentModel.id) : 'Choose model'}
-                onClick={() => {
-                  if (typeof window !== 'undefined' && window.innerWidth >= 768) {
-                    setDesktopPopoverOpen((v) => !v);
-                  } else {
-                    setPickerOpen(true);
-                  }
-                }}
-                className="h-9 shrink-0"
-              />
-
+              {/* Borderless Aspect/Quality/Resolution triggers */}
               {schemaLoading && (
                 <>
-                  <Skeleton className="h-9 w-14 shrink-0 rounded-[8px]" />
-                  <Skeleton className="h-9 w-14 shrink-0 rounded-[8px]" />
+                  <Skeleton className="h-8 w-12 shrink-0 rounded-[8px]" />
+                  <Skeleton className="h-8 w-12 shrink-0 rounded-[8px]" />
                 </>
               )}
 
@@ -1656,7 +1661,7 @@ export function ImageStudioView({
                     <button
                       type="button"
                       onClick={() => setOptionDialogKey('aspect')}
-                      className="studio-chip h-9 min-h-[36px] shrink-0 gap-1 font-mono text-[12px] tabular-nums cursor-pointer"
+                      className="inline-flex h-9 shrink-0 items-center gap-1 rounded-[8px] border-0 bg-transparent px-2 font-mono text-[12px] tabular-nums text-[var(--ink-secondary)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer"
                     >
                       <span>{String(values[classified.aspectKey] ?? classified.aspectProp.default ?? activeAspect)}</span>
                       <ChevronDown className="h-3 w-3 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
@@ -1667,7 +1672,7 @@ export function ImageStudioView({
                     <button
                       type="button"
                       onClick={() => setOptionDialogKey('quality')}
-                      className="studio-chip h-9 min-h-[36px] shrink-0 gap-1 text-[12px] capitalize cursor-pointer"
+                      className="inline-flex h-9 shrink-0 items-center gap-1 rounded-[8px] border-0 bg-transparent px-2 text-[12px] capitalize text-[var(--ink-secondary)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer"
                     >
                       <span>
                         {String(values[classified.qualityKey] ?? classified.qualityProp.default ?? classified.qualityProp.enum[0])}
@@ -1680,7 +1685,7 @@ export function ImageStudioView({
                     <button
                       type="button"
                       onClick={() => setOptionDialogKey('resolution')}
-                      className="studio-chip h-9 min-h-[36px] shrink-0 gap-1 font-mono text-[12px] tabular-nums cursor-pointer"
+                      className="inline-flex h-9 shrink-0 items-center gap-1 rounded-[8px] border-0 bg-transparent px-2 font-mono text-[12px] tabular-nums text-[var(--ink-secondary)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer"
                     >
                       <span>
                         {String(
@@ -1698,7 +1703,7 @@ export function ImageStudioView({
                       <button
                         type="button"
                         onClick={() => setOptionDialogKey('extra')}
-                        className="studio-chip h-9 min-h-[36px] shrink-0 gap-1 text-[12px] uppercase cursor-pointer"
+                        className="inline-flex h-9 shrink-0 items-center gap-1 rounded-[8px] border-0 bg-transparent px-2 text-[12px] uppercase text-[var(--ink-secondary)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer"
                       >
                         <span>
                           {String(
@@ -1712,7 +1717,6 @@ export function ImageStudioView({
                     ) : singleExtraField.kind === 'boolean' ? (
                       <button
                         type="button"
-                        data-selected={Boolean(values[singleExtraField.key] ?? singleExtraField.prop.default)}
                         aria-pressed={Boolean(values[singleExtraField.key] ?? singleExtraField.prop.default)}
                         onClick={() =>
                           setValues((prev) => ({
@@ -1722,7 +1726,11 @@ export function ImageStudioView({
                             ),
                           }))
                         }
-                        className="studio-chip h-9 min-h-[36px] shrink-0 text-[12px] cursor-pointer"
+                        className={`inline-flex h-9 shrink-0 items-center rounded-[8px] border-0 bg-transparent px-2 text-[12px] transition-colors hover:bg-white/[0.06] cursor-pointer ${
+                          Boolean(values[singleExtraField.key] ?? singleExtraField.prop.default)
+                            ? 'text-[var(--accent)]'
+                            : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                        }`}
                       >
                         <span>{singleExtraField.prop.title || humanizeFieldName(singleExtraField.key)}</span>
                       </button>
@@ -1730,10 +1738,11 @@ export function ImageStudioView({
                       <button
                         type="button"
                         onClick={() => setSettingsOpen(true)}
-                        className="studio-chip h-9 min-h-[36px] shrink-0 gap-1.5 text-[12px] cursor-pointer"
+                        aria-label={singleExtraField.prop.title || humanizeFieldName(singleExtraField.key)}
+                        title={singleExtraField.prop.title || humanizeFieldName(singleExtraField.key)}
+                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-[var(--muted)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer"
                       >
-                        <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
-                        <span>{singleExtraField.prop.title || humanizeFieldName(singleExtraField.key)}</span>
+                        <SlidersHorizontal className="h-[17px] w-[17px]" strokeWidth={1.75} aria-hidden="true" />
                       </button>
                     ))}
 
@@ -1743,9 +1752,9 @@ export function ImageStudioView({
                       onClick={() => setSettingsOpen(true)}
                       aria-label="Settings"
                       title="Settings"
-                      className="studio-chip h-9 min-h-[36px] w-9 shrink-0 p-0 cursor-pointer"
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-[var(--muted)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer"
                     >
-                      <SlidersHorizontal className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
+                      <SlidersHorizontal className="h-[17px] w-[17px]" strokeWidth={1.75} aria-hidden="true" />
                     </button>
                   )}
                 </>

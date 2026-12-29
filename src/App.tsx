@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AuthSheet } from './components/AuthSheet';
+import { LiquidGlassBackground } from './components/LiquidGlassBackground';
 import { ModelSearch } from './components/ModelSearch';
 import { SettingsDialog } from './components/SettingsDialog';
 import {
@@ -11,8 +12,11 @@ import { SiteFooter } from './components/SiteFooter';
 import { ApiError, fetchCatalogAll, fetchShowcase, fetchWallet, formatCreditsToBdt } from './lib/api';
 import { useAuth } from './lib/auth';
 import {
+  loadBottomDockPrefs,
   loadBottomNavItems,
+  saveBottomDockPrefs,
   saveBottomNavItems,
+  type BottomDockPrefs,
   type NavItemId,
 } from './lib/navConfig';
 import type { CatalogImageModel, ShowcaseItem, VideoModelSummary, WalletData } from './types/studio';
@@ -55,6 +59,7 @@ export function App() {
   const { user, token, loading: authLoading, signOut } = useAuth();
   const [route, setRoute] = useState<AppRoute>(() => readInitialRoute());
   const [bottomNavItems, setBottomNavItems] = useState<NavItemId[]>(() => loadBottomNavItems());
+  const [dockPrefs, setDockPrefs] = useState<BottomDockPrefs>(() => loadBottomDockPrefs());
 
   // Live backend state
   const [videoModels, setVideoModels] = useState<VideoModelSummary[]>([]);
@@ -255,6 +260,11 @@ export function App() {
     saveBottomNavItems(next);
   }, []);
 
+  const handleChangeDockPrefs = useCallback((next: BottomDockPrefs) => {
+    setDockPrefs(next);
+    saveBottomDockPrefs(next);
+  }, []);
+
   const handleRequireAuth = useCallback((note?: string) => {
     setAuthNote(note || null);
     setAuthOpen(true);
@@ -297,10 +307,14 @@ export function App() {
     : null;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--bg)] text-[var(--ink)]">
+    <div className="relative flex min-h-screen flex-col text-[var(--ink)]">
+      <LiquidGlassBackground route={route} />
+
+      <div className="relative z-10 flex min-h-screen flex-col">
       <SiteHeader
         active={route}
         bottomNavItems={bottomNavItems}
+        dockPrefs={dockPrefs}
         onSelectNavItem={handleSelectNavItem}
         onOpenSettings={() => setSettingsOpen(true)}
         onSignIn={() => handleRequireAuth()}
@@ -417,12 +431,16 @@ export function App() {
         )}
       </main>
 
-      {(route === 'home' || route === 'pricing') && <SiteFooter onNavigate={navigate} />}
+      {(route === 'home' || route === 'pricing') && (
+        <SiteFooter dockPrefs={dockPrefs} onNavigate={navigate} />
+      )}
 
       <LiquidGlassBottomBar
         active={route}
         items={bottomNavItems}
+        dockPrefs={dockPrefs}
         onSelect={handleSelectNavItem}
+        onCustomize={() => setSettingsOpen(true)}
       />
 
       <SettingsDialog
@@ -430,6 +448,8 @@ export function App() {
         onClose={() => setSettingsOpen(false)}
         bottomNavItems={bottomNavItems}
         onChangeBottomNav={handleChangeBottomNav}
+        dockPrefs={dockPrefs}
+        onChangeDockPrefs={handleChangeDockPrefs}
         userEmail={user?.email || null}
         balanceLabel={balanceLabel}
         onSignIn={() => handleRequireAuth()}
@@ -457,6 +477,7 @@ export function App() {
           }
         }}
       />
+      </div>
     </div>
   );
 }

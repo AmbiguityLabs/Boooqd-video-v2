@@ -567,8 +567,8 @@ export function WalletView({
           </div>
         </div>
 
-        {/* Right: Matte obsidian Activity summary (strictly real API values) */}
-        <div className="flex flex-col justify-between rounded-[12px] border border-[var(--line)] bg-[#111113] p-5 sm:p-6">
+        {/* Right: Frosted liquid glass Activity summary (strictly real API values) */}
+        <div className="liquid-glass-surface flex flex-col justify-between rounded-[12px] border p-5 sm:p-6">
           <div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
             <h2 className="text-[13px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-secondary)]">
               Summary
@@ -607,7 +607,7 @@ export function WalletView({
       </div>
 
       {hostedReturnNotice && (
-        <div className="flex items-start gap-2.5 rounded-[10px] border border-[var(--line)] bg-[#111113] px-4 py-3 text-[13px] text-[var(--ink-secondary)]">
+        <div className="liquid-glass-surface-subtle flex items-start gap-2.5 rounded-[10px] border px-4 py-3 text-[13px] text-[var(--ink-secondary)]">
           <Clock className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
           <span>
             Returned from checkout. Balance has been refreshed — check Orders below for payment status.
@@ -616,7 +616,7 @@ export function WalletView({
       )}
 
       {/* 2 & 3. Amount & Payment Flow */}
-      <div className="space-y-5 rounded-[12px] border border-[var(--line)] bg-[#111113] p-5 sm:p-6">
+      <div className="liquid-glass-surface space-y-5 rounded-[12px] border p-5 sm:p-6">
         <div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
           <h2 className="text-[15px] font-bold tracking-[-0.01em] text-[var(--ink)]">
             Add credits
@@ -1132,7 +1132,7 @@ export function WalletView({
 
       {/* 4. History (hidden when signed out — H1; borderless EmptyState — H5) */}
       {token && (
-        <div className="overflow-hidden rounded-[12px] border border-[var(--line)] bg-[#111113]">
+        <div className="liquid-glass-surface overflow-hidden rounded-[12px] border">
           <div className="flex items-center justify-between border-b border-[var(--line)] px-5 py-3.5">
             <h2 className="text-[15px] font-bold tracking-[-0.01em] text-[var(--ink)]">History</h2>
             <div className="studio-segmented" role="tablist" aria-label="Wallet history">

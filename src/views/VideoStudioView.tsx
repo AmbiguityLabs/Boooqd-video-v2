@@ -20,6 +20,7 @@ import { buildVideoModelListItems, ModelList } from '../components/ModelList';
 import { ErrorState } from '../components/States';
 import { aspectRatioToCss } from '../lib/aspect';
 import { GenerateButton } from '../components/studio/GenerateButton';
+import { ModelSlideRail } from '../components/studio/ModelSlideRail';
 import { StudioFrame } from '../components/studio/StudioFrame';
 import { TakesStrip } from '../components/studio/TakesStrip';
 import {
@@ -793,13 +794,15 @@ export function VideoStudioView({
     [videoModels],
   );
 
-  const filteredStripModels = useMemo(() => {
-    const q = pickerQuery.trim().toLowerCase();
-    if (!q) return enabledStripModels.slice(0, 14);
-    return enabledStripModels
-      .filter((m) => m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q))
-      .slice(0, 14);
-  }, [enabledStripModels, pickerQuery]);
+  const videoRailItems = useMemo(
+    () =>
+      enabledStripModels.map((m) => ({
+        id: m.id,
+        name: m.name?.trim() || m.id,
+        company: resolveModelLogo(m.id, m.name)?.company,
+      })),
+    [enabledStripModels],
+  );
 
   const activeLogoInfo = resolveModelLogo(selectedModel, currentModel?.name);
   const videoPromptStarters = useMemo(
@@ -812,7 +815,7 @@ export function VideoStudioView({
 
   return (
     <section
-      className={`relative flex w-full flex-col overflow-hidden bg-[var(--bg)] md:h-[calc(100dvh-var(--header-h))] ${
+      className={`relative flex w-full flex-col overflow-hidden bg-transparent md:h-[calc(100dvh-var(--header-h))] ${
         keyboardOpen
           ? 'h-[calc(100dvh-var(--header-h))]'
           : 'h-[calc(100dvh-var(--header-h)-70px-env(safe-area-inset-bottom))]'
@@ -835,18 +838,18 @@ export function VideoStudioView({
         />
       )}
 
-      {/* Top compact HeyGen Studio header bar */}
-      <div className="relative z-20 flex shrink-0 items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--bg)]/95 px-3 py-2 backdrop-blur-md sm:px-5">
-        {/* Left: Video / Image Studio icon-only tab switcher */}
-        <div className="inline-flex items-center rounded-[10px] border border-[var(--line)] bg-[var(--surface)] p-0.5">
+      {/* Top borderless Studio header bar */}
+      <div className="relative z-20 flex shrink-0 items-center justify-between gap-2 bg-black/15 px-3 py-1.5 backdrop-blur-md sm:px-5">
+        {/* Left: borderless icon-only Video / Image Studio switcher */}
+        <div className="inline-flex items-center gap-1">
           <button
             type="button"
             aria-current="page"
             aria-label="Video studio"
             title="Video studio"
-            className="inline-flex h-8 w-9 items-center justify-center rounded-[8px] bg-[var(--surface-elevated)] text-[var(--accent)] shadow-[inset_0_0_0_1px_var(--line-strong)] cursor-default"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-transparent text-[var(--accent)] cursor-default"
           >
-            <Clapperboard className="h-[15px] w-[15px]" strokeWidth={2} aria-hidden="true" />
+            <Clapperboard className="h-[18px] w-[18px]" strokeWidth={2.15} aria-hidden="true" />
           </button>
           {onOpenImage && (
             <button
@@ -854,32 +857,24 @@ export function VideoStudioView({
               onClick={onOpenImage}
               aria-label="Image studio"
               title="Image studio"
-              className="inline-flex h-8 w-9 items-center justify-center rounded-[8px] text-[var(--muted)] transition-colors hover:text-[var(--ink)] cursor-pointer"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-transparent text-[var(--muted)] transition-colors hover:text-[var(--ink)] cursor-pointer"
             >
-              <ImageIcon className="h-[15px] w-[15px]" strokeWidth={1.8} aria-hidden="true" />
+              <ImageIcon className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
             </button>
           )}
         </div>
 
-        {/* Center/Right: compact model picker + History */}
-        <div className="flex min-w-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setPickerOpen(true)}
-            className="hidden h-8 min-w-0 items-center gap-1.5 rounded-[9px] border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[12px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--line-strong)] sm:inline-flex cursor-pointer"
-          >
-            <ModelLogo modelId={selectedModel} modelName={currentModel?.name} kind="video" size={14} />
-            <span className="max-w-[140px] truncate">{currentModel ? currentModel.name : 'Choose model'}</span>
-            <ChevronDown className="h-3 w-3 shrink-0 text-[var(--muted)]" strokeWidth={1.8} aria-hidden="true" />
-          </button>
-
+        {/* Right: borderless actions */}
+        <div className="flex min-w-0 items-center gap-1.5">
           {selectedTake && (
             <button
               type="button"
               onClick={() => setSelectedTakeId(null)}
-              className="inline-flex h-8 items-center rounded-[9px] border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[12px] font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)] cursor-pointer"
+              aria-label="New clip"
+              title="New clip"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-transparent text-[var(--ink-secondary)] transition-colors hover:text-[var(--accent)] cursor-pointer"
             >
-              New clip
+              <Plus className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
             </button>
           )}
 
@@ -889,13 +884,22 @@ export function VideoStudioView({
               onClick={onOpenLibrary}
               aria-label="History"
               title="History"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)] cursor-pointer"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-transparent text-[var(--muted)] transition-colors hover:text-[var(--ink)] cursor-pointer"
             >
-              <History className="h-3.5 w-3.5" strokeWidth={1.85} aria-hidden="true" />
+              <History className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
             </button>
           )}
         </div>
       </div>
+
+      {/* Sliding Video Model Rail — selected model stays pinned in primary spot */}
+      <ModelSlideRail
+        kind="video"
+        items={videoRailItems}
+        selectedId={selectedModel}
+        onSelect={(id) => setSelectedModel(id)}
+        onOpenPicker={() => setPickerOpen(true)}
+      />
 
       {/* Main HeyGen centered preview canvas — independent scroll area so nothing slips under composer */}
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-6 sm:py-5">
@@ -906,12 +910,12 @@ export function VideoStudioView({
         >
         {!selectedTake ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 py-1 sm:gap-5 sm:py-3">
-            {/* Aspect-ratio-morphing dark stage viewport (matches HeyGen preview window!) */}
+            {/* Borderless aspect-ratio-morphing ambient preview canvas */}
             <div
-              className={`cinema-edge-media relative flex w-full flex-col items-center justify-center overflow-hidden rounded-[18px] transition-all duration-300 ${
+              className={`relative flex w-full flex-col items-center justify-center overflow-hidden rounded-[18px] border-0 bg-transparent transition-all duration-300 ${
                 isVerticalPreview
-                  ? 'min-h-[250px] max-w-[270px] sm:max-w-[300px]'
-                  : 'min-h-[200px] max-w-[680px]'
+                  ? 'min-h-[240px] max-w-[270px] sm:max-w-[300px]'
+                  : 'min-h-[190px] max-w-[680px]'
               }`}
               style={{ aspectRatio: ratioCss }}
             >
@@ -920,22 +924,28 @@ export function VideoStudioView({
                 alt={SCREEN_ART.videoStudio.alt}
                 style={{ objectPosition: SCREEN_ART.videoStudio.position }}
                 referrerPolicy="no-referrer"
-                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-28 [mask-image:radial-gradient(ellipse_78%_76%_at_50%_50%,black_45%,transparent_100%)]"
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_70%_at_50%_45%,rgba(215,255,0,0.08)_0%,rgba(10,10,11,0.78)_75%,rgba(10,10,11,0.92)_100%)]"
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_62%_62%_at_50%_46%,rgba(215,255,0,0.09)_0%,rgba(10,10,11,0.5)_65%,transparent_100%)]"
               />
 
               <div className="relative z-10 flex w-full flex-col items-center gap-2.5 px-4 py-5 text-center sm:gap-3 sm:px-6 sm:py-6">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] border border-white/15 bg-black/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] sm:h-12 sm:w-12 sm:rounded-[14px]">
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen(true)}
+                  aria-label="Choose video model"
+                  title={currentModel ? currentModel.name : 'Choose model'}
+                  className="flex shrink-0 items-center justify-center border-0 bg-transparent transition-transform duration-150 hover:scale-105 cursor-pointer"
+                >
                   <ModelLogo
                     modelId={selectedModel}
                     modelName={currentModel?.name}
                     kind="video"
-                    size={24}
+                    size={38}
                   />
-                </span>
+                </button>
                 <div className="max-w-full space-y-1">
                   <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
                     {activeLogoInfo?.company || 'Video Studio'} · {activeFrameRatio}
@@ -948,25 +958,23 @@ export function VideoStudioView({
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-center gap-1.5 pt-0.5 font-mono text-[11px] tabular-nums text-[var(--muted)] sm:gap-2">
-                  <span className="rounded-[6px] border border-white/10 bg-black/50 px-2 py-0.5">
-                    {seconds}s
-                  </span>
-                  <span className="rounded-[6px] border border-white/10 bg-black/50 px-2 py-0.5">
-                    {resolution}
-                  </span>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5 font-mono text-[11px] tabular-nums text-[var(--muted)]">
+                  <span>{seconds}s</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{resolution}</span>
                   {videoSpec.supportsAudio && (
-                    <span className="rounded-[6px] border border-white/10 bg-black/50 px-2 py-0.5">
-                      Audio {generateAudio ? 'On' : 'Off'}
-                    </span>
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>Audio {generateAudio ? 'On' : 'Off'}</span>
+                    </>
                   )}
                 </div>
               </div>
             </div>
 
-            {/* HeyGen quick tap-to-fill prompt starter chips (real moods, zero fake features) */}
+            {/* Borderless quick tap-to-fill prompt starters */}
             {videoPromptStarters.length > 0 && (
-              <div className="no-scrollbar flex w-full max-w-[720px] items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap sm:justify-center sm:overflow-visible">
+              <div className="no-scrollbar flex w-full max-w-[720px] items-center gap-4 overflow-x-auto pb-0.5 sm:flex-wrap sm:justify-center sm:overflow-visible">
                 {videoPromptStarters.map((mood) => (
                   <button
                     key={mood.id}
@@ -975,7 +983,7 @@ export function VideoStudioView({
                       setPrompt(mood.prompt);
                       promptRef.current?.focus();
                     }}
-                    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-[var(--surface)] px-3 text-[12px] text-[var(--ink-secondary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--ink)] cursor-pointer"
+                    className="inline-flex h-8 shrink-0 items-center gap-1.5 border-0 bg-transparent text-[12px] text-[var(--muted)] transition-colors hover:text-[var(--ink)] cursor-pointer"
                   >
                     <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
                     <span>{mood.title}</span>
@@ -1043,9 +1051,9 @@ export function VideoStudioView({
                         download={`boooqd-${selectedTake.id}.mp4`}
                         aria-label="Download video"
                         title="Download video"
-                        className="studio-btn-secondary absolute right-3 top-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-[9px]"
+                        className="absolute right-3 top-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-black/45 text-[var(--ink)] backdrop-blur-sm transition-colors hover:text-[var(--accent)]"
                       >
-                        <Download className="h-4 w-4" strokeWidth={1.65} aria-hidden="true" />
+                        <Download className="h-[18px] w-[18px]" strokeWidth={1.85} aria-hidden="true" />
                       </a>
                     </>
                   )}
@@ -1073,10 +1081,10 @@ export function VideoStudioView({
         </div>
       </div>
 
-      {/* HeyGen-style Bottom Prompt Composer (normal flex flow — never overlaps stage) */}
+      {/* Borderless Bottom Prompt Composer */}
       <div
-        className={`heygen-composer relative z-30 mx-auto mb-2.5 mt-2 w-[calc(100%-20px)] max-w-[820px] shrink-0 p-3 md:mb-4 md:p-3.5 ${
-          dragActive ? 'border-[var(--accent)]' : ''
+        className={`heygen-composer-borderless relative z-30 mx-auto mb-2.5 mt-1 w-[calc(100%-20px)] max-w-[820px] shrink-0 p-3 md:mb-4 md:p-3.5 ${
+          dragActive ? 'bg-[var(--accent-soft)]' : ''
         }`}
       >
         <div className="flex flex-col gap-2.5">
@@ -1093,7 +1101,7 @@ export function VideoStudioView({
                 return (
                   <div
                     key={ref.key}
-                    className="flex h-10 shrink-0 items-center gap-1.5 overflow-hidden rounded-[9px] border border-white/12 bg-[var(--surface)] pl-1 pr-0.5"
+                    className="flex h-10 shrink-0 items-center gap-1.5 overflow-hidden rounded-[9px] border-0 bg-white/[0.06] pl-1 pr-0.5"
                   >
                     {ref.previewUrl ? (
                       <img
@@ -1141,74 +1149,57 @@ export function VideoStudioView({
 
           {/* Bottom inline chip toolbar + Acid-Lime Generate CTA */}
           <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
-            <div className="no-scrollbar flex min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5 md:pb-0">
+            <div className="no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto pb-0.5 md:pb-0">
               {videoSpec.maxImages > 0 && (
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isUploading || uploads.length >= videoSpec.maxImages}
                   aria-label="Add start or end frame"
-                  className="studio-btn-secondary flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-[var(--ink-secondary)] cursor-pointer"
+                  title="Add frame"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-[var(--ink-secondary)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer disabled:text-[var(--text-muted)]"
                 >
                   {isUploading ? (
                     <span className="font-mono text-[10.5px] tabular-nums text-[var(--accent)]">
                       {uploadingPct}%
                     </span>
                   ) : (
-                    <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                    <Plus className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
                   )}
                 </button>
               )}
 
-              {/* Model chip */}
-              <button
-                type="button"
-                onClick={() => setPickerOpen(true)}
-                className="studio-chip h-9 min-h-[36px] shrink-0 gap-1.5 rounded-[10px] text-[12px] cursor-pointer"
-              >
-                <ModelLogo
-                  modelId={selectedModel}
-                  modelName={currentModel?.name}
-                  kind="video"
-                  size={15}
-                />
-                <span className="max-w-[110px] truncate text-[var(--ink)]">
-                  {currentModel ? currentModel.name : 'Model'}
-                </span>
-                <ChevronDown className="h-3 w-3 text-[var(--muted)]" strokeWidth={1.8} aria-hidden="true" />
-              </button>
-
-              {/* Aspect Ratio chip */}
+              {/* Borderless Aspect Ratio trigger */}
               <button
                 type="button"
                 onClick={() => setOpenInline('ratio')}
-                className="studio-chip h-9 min-h-[36px] shrink-0 gap-1 rounded-[10px] font-mono text-[12px] tabular-nums cursor-pointer"
+                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-[8px] border-0 bg-transparent px-2 font-mono text-[12px] tabular-nums text-[var(--ink-secondary)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer"
               >
                 <span>{videoAspect}</span>
                 <ChevronDown className="h-3 w-3 text-[var(--muted)]" strokeWidth={1.7} aria-hidden="true" />
               </button>
 
-              {/* Duration chip */}
+              {/* Borderless Duration trigger */}
               <button
                 type="button"
                 onClick={() => setOpenInline('duration')}
-                className="studio-chip h-9 min-h-[36px] shrink-0 gap-1 rounded-[10px] font-mono text-[12px] tabular-nums cursor-pointer"
+                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-[8px] border-0 bg-transparent px-2 font-mono text-[12px] tabular-nums text-[var(--ink-secondary)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer"
               >
                 <span>{seconds}s</span>
                 <ChevronDown className="h-3 w-3 text-[var(--muted)]" strokeWidth={1.7} aria-hidden="true" />
               </button>
 
-              {/* Quality chip */}
+              {/* Borderless Quality trigger */}
               <button
                 type="button"
                 onClick={() => setOpenInline('resolution')}
-                className="studio-chip h-9 min-h-[36px] shrink-0 gap-1 rounded-[10px] font-mono text-[12px] tabular-nums cursor-pointer"
+                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-[8px] border-0 bg-transparent px-2 font-mono text-[12px] tabular-nums text-[var(--ink-secondary)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer"
               >
                 <span>{resolution}</span>
                 <ChevronDown className="h-3 w-3 text-[var(--muted)]" strokeWidth={1.7} aria-hidden="true" />
               </button>
 
-              {/* Audio toggle icon button (only when model supports it) */}
+              {/* Borderless Audio toggle icon button (only when model supports it) */}
               {videoSpec.supportsAudio && (
                 <button
                   type="button"
@@ -1216,13 +1207,14 @@ export function VideoStudioView({
                   aria-pressed={generateAudio}
                   aria-label={generateAudio ? 'Audio on' : 'Muted'}
                   title={generateAudio ? 'Audio on' : 'Muted'}
-                  data-selected={generateAudio}
-                  className="studio-chip h-9 min-h-[36px] w-9 shrink-0 rounded-[10px] p-0 cursor-pointer"
+                  className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-0 bg-transparent transition-colors hover:bg-white/[0.06] cursor-pointer ${
+                    generateAudio ? 'text-[var(--accent)]' : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                  }`}
                 >
                   {generateAudio ? (
-                    <Volume2 className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
+                    <Volume2 className="h-[17px] w-[17px]" strokeWidth={1.9} aria-hidden="true" />
                   ) : (
-                    <VolumeX className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
+                    <VolumeX className="h-[17px] w-[17px]" strokeWidth={1.8} aria-hidden="true" />
                   )}
                 </button>
               )}

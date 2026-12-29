@@ -1065,7 +1065,7 @@ export function LibraryView({
 
   if (!token) {
     return (
-      <div className="flex min-h-[calc(100dvh-var(--header-h))] flex-col items-center justify-center bg-[var(--bg)] px-4 pb-28 pt-10 text-center">
+      <div className="flex min-h-[calc(100dvh-var(--header-h))] flex-col items-center justify-center bg-transparent px-4 pb-28 pt-10 text-center">
         <div className="flex w-full max-w-[420px] flex-col items-center gap-6">
           {/* Fanned sharp 0px preview plates (Higgsfield 17) */}
           <div className="relative flex h-[176px] w-[260px] items-center justify-center" aria-hidden="true">
@@ -1120,11 +1120,11 @@ export function LibraryView({
     filter === 'video' ? videos.length : filter === 'image' ? images.length : totalLoadedCount;
 
   return (
-    <div className="flex min-h-[calc(100dvh-var(--header-h))] flex-col bg-[var(--bg)] text-[var(--ink)] lg:flex-row">
-      {/* Desktop flush full-height left obsidian sidebar (Higgsfield 17, strictly real API filters) */}
+    <div className="flex min-h-[calc(100dvh-var(--header-h))] flex-col bg-transparent text-[var(--ink)] lg:flex-row">
+      {/* Desktop flush full-height left frosted glass sidebar (strictly real API filters) */}
       <aside
         aria-label="Asset filters"
-        className="hidden lg:sticky lg:top-[var(--header-h)] lg:flex lg:h-[calc(100dvh-var(--header-h))] lg:w-[220px] lg:shrink-0 lg:flex-col lg:border-r lg:border-[var(--line)] lg:bg-[var(--surface)] lg:px-3 lg:py-5"
+        className="liquid-glass-surface-subtle hidden lg:sticky lg:top-[var(--header-h)] lg:flex lg:h-[calc(100dvh-var(--header-h))] lg:w-[220px] lg:shrink-0 lg:flex-col lg:border-r lg:border-white/10 lg:px-3 lg:py-5"
       >
         <div className="mb-4 flex items-center justify-between px-2.5">
           <h1 className="text-[15px] font-bold uppercase tracking-[0.01em] text-[var(--ink)]">

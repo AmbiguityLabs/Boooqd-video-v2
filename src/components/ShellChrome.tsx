@@ -10,11 +10,17 @@ import {
   X,
 } from 'lucide-react';
 import {
+  DEFAULT_DOCK_PREFS,
+  DOCK_ACCENT_HEX,
+  DOCK_ICON_SIZE_PX,
   NAV_ITEM_MAP,
+  resolveNavIconName,
   type AppRoute,
+  type BottomDockPrefs,
   type NavItemId,
 } from '../lib/navConfig';
 import { BrandLogo } from './BrandLogo';
+import { GoogleIcon } from './GoogleIcon';
 import { useFocusTrap } from '../lib/useFocusTrap';
 
 export type { AppRoute };
@@ -22,6 +28,7 @@ export type { AppRoute };
 /** Pure OLED top bar with wordmark left + secondary wallet/sign-in chip and 3-row menu right */
 export function SiteHeader({
   active,
+  dockPrefs = DEFAULT_DOCK_PREFS,
   onSelectNavItem,
   onOpenSettings,
   onSignIn,
@@ -32,6 +39,7 @@ export function SiteHeader({
 }: {
   active: AppRoute;
   bottomNavItems: NavItemId[];
+  dockPrefs?: BottomDockPrefs;
   onSelectNavItem: (id: NavItemId) => void;
   onOpenSettings: () => void;
   onSignIn: () => void;
@@ -90,8 +98,8 @@ export function SiteHeader({
           >
             {desktopNavItems.map((nav) => {
               const def = NAV_ITEM_MAP[nav.id];
-              const Icon = def.icon;
               const isActive = active === nav.id;
+              const accentPalette = DOCK_ACCENT_HEX[dockPrefs.accent];
               return (
                 <button
                   key={nav.id}
@@ -100,16 +108,25 @@ export function SiteHeader({
                   aria-label={def.label}
                   title={def.label}
                   aria-current={isActive ? 'page' : undefined}
+                  style={
+                    isActive
+                      ? {
+                          backgroundColor: accentPalette.soft,
+                          color: accentPalette.fg,
+                          boxShadow: `inset 0 0 0 1px ${accentPalette.border}`,
+                        }
+                      : undefined
+                  }
                   className={`relative flex h-[32px] w-[42px] shrink-0 items-center justify-center rounded-full transition-all duration-150 cursor-pointer ${
                     isActive
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent)] shadow-[inset_0_0_0_1px_rgba(215,255,0,0.34),inset_0_1px_0_rgba(235,255,110,0.22)]'
+                      ? ''
                       : 'text-[var(--ink-secondary)] hover:bg-white/[0.06] hover:text-[var(--ink)]'
                   }`}
                 >
-                  <Icon
-                    className="h-[17px] w-[17px]"
-                    strokeWidth={isActive ? 2.15 : 1.75}
-                    aria-hidden="true"
+                  <GoogleIcon
+                    name={resolveNavIconName(nav.id, dockPrefs)}
+                    filled={isActive}
+                    size={20}
                   />
                 </button>
               );
@@ -245,16 +262,24 @@ export function SiteHeader({
 export function LiquidGlassBottomBar({
   active,
   items,
+  dockPrefs = DEFAULT_DOCK_PREFS,
   onSelect,
+  onCustomize,
 }: {
   active: AppRoute;
   items: NavItemId[];
+  dockPrefs?: BottomDockPrefs;
   onSelect: (id: NavItemId) => void;
+  onCustomize?: () => void;
 }) {
   const activeIdx = items.findIndex((id) => id === active);
   const count = Math.max(items.length, 1);
+  const accentPalette = DOCK_ACCENT_HEX[dockPrefs.accent];
+  const iconPx = DOCK_ICON_SIZE_PX[dockPrefs.iconSize];
 
   const navRef = useRef<HTMLElement | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressTriggeredRef = useRef(false);
   const [pillSlot, setPillSlot] = useState<number>(activeIdx);
   const [isFloating, setIsFloating] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState<boolean>(false);
@@ -304,6 +329,10 @@ export function LiquidGlassBottomBar({
     if (stretchTimerRef.current !== null) {
       window.clearTimeout(stretchTimerRef.current);
       stretchTimerRef.current = null;
+    }
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
     }
   };
 
@@ -454,11 +483,25 @@ export function LiquidGlassBottomBar({
     }
 
     // Immediately float the liquid glass pill up when user touches/presses the nav bar
+    longPressTriggeredRef.current = false;
     if (pillSlotRef.current < 0) {
       setPillSlot(nearest);
       setHighlightIdx(nearest);
     }
     setIsFloating(true);
+
+    if (onCustomize) {
+      longPressTimerRef.current = window.setTimeout(() => {
+        if (dragRef.current && !dragRef.current.moved) {
+          longPressTriggeredRef.current = true;
+          dragRef.current = null;
+          setIsDragging(false);
+          setIsFloating(false);
+          setStretch({ x: 0, y: 0 });
+          onCustomize();
+        }
+      }, 560);
+    }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
@@ -469,6 +512,10 @@ export function LiquidGlassBottomBar({
     if (!drag.moved && Math.abs(totalDx) >= 6) {
       drag.moved = true;
       setIsDragging(true);
+      if (longPressTimerRef.current !== null) {
+        window.clearTimeout(longPressTimerRef.current);
+        longPressTimerRef.current = null;
+      }
     }
 
     if (!drag.moved) return;
@@ -512,6 +559,16 @@ export function LiquidGlassBottomBar({
       // Ignore synthetic events
     }
 
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+
+    if (longPressTriggeredRef.current) {
+      longPressTriggeredRef.current = false;
+      return;
+    }
+
     dragRef.current = null;
     lastPointerUpRef.current = Date.now();
     setIsDragging(false);
@@ -546,11 +603,31 @@ export function LiquidGlassBottomBar({
     ? `translate3d(0, -2px, 0) scale(${(1.03 + stretch.x * 0.4).toFixed(3)}, ${(1.06 - stretch.y * 0.4).toFixed(3)})`
     : 'translate3d(0, 0, 0) scale(1, 1)';
 
+  const surfaceClass =
+    dockPrefs.surface === 'clear'
+      ? 'liquid-dock-shell dock-surface-clear'
+      : dockPrefs.surface === 'solid'
+        ? 'liquid-dock-shell dock-surface-solid'
+        : dockPrefs.surface === 'borderless'
+          ? 'liquid-dock-shell dock-surface-borderless'
+          : 'liquid-dock-shell';
+
+  const isFullEdge = dockPrefs.layout === 'full';
+  const widthClass =
+    dockPrefs.layout === 'compact'
+      ? 'max-w-[276px]'
+      : isFullEdge
+        ? 'max-w-none !rounded-none !border-x-0 !border-b-0'
+        : 'max-w-[348px]';
+  const heightClass = dockPrefs.showLabels ? 'h-[62px]' : 'h-[54px]';
+
   return (
     <div
-      className={`pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden ${
-        keyboardOpen ? 'hidden' : ''
-      }`}
+      className={`pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center md:hidden ${
+        isFullEdge
+          ? 'px-0 pb-0'
+          : 'px-3 pb-[max(12px,env(safe-area-inset-bottom))]'
+      } ${keyboardOpen ? 'hidden' : ''}`}
     >
       <nav
         ref={navRef}
@@ -559,12 +636,17 @@ export function LiquidGlassBottomBar({
         onPointerMove={handlePointerMove}
         onPointerUp={(e) => finishPointer(e, false)}
         onPointerCancel={(e) => finishPointer(e, true)}
-        className="pointer-events-auto liquid-dock-shell flex h-[54px] w-full max-w-[340px] select-none items-center px-1.5"
+        onContextMenu={(e) => {
+          if (onCustomize) e.preventDefault();
+        }}
+        className={`pointer-events-auto ${surfaceClass} ${widthClass} ${heightClass} flex w-full select-none items-center px-1.5 ${
+          isFullEdge ? 'pb-[env(safe-area-inset-bottom)]' : ''
+        }`}
         style={{
           touchAction: 'none',
         }}
       >
-        {pillVisible && (
+        {pillVisible && dockPrefs.indicator !== 'none' && (
           <div
             aria-hidden="true"
             className="pointer-events-none absolute top-1.5 bottom-1.5 left-1.5 z-[1]"
@@ -577,18 +659,46 @@ export function LiquidGlassBottomBar({
               willChange: 'transform',
             }}
           >
-            <div
-              className="liquid-active-drop static inset-auto h-full w-full"
-              data-dragging={isDragging ? 'true' : 'false'}
-              style={{ transform: dropTransform }}
-            />
+            {dockPrefs.indicator === 'pill' && (
+              <div
+                className="liquid-active-drop static inset-auto h-full w-full"
+                data-dragging={isDragging ? 'true' : 'false'}
+                style={{
+                  transform: dropTransform,
+                  background: `linear-gradient(180deg, ${accentPalette.soft} 0%, transparent 120%)`,
+                  borderColor: accentPalette.border,
+                  boxShadow: `inset 0 1px 0 rgba(255,255,255,0.18), 0 6px 18px -8px ${accentPalette.glow}`,
+                }}
+              />
+            )}
+            {dockPrefs.indicator === 'dot' && (
+              <div className="flex h-full items-end justify-center pb-1">
+                <span
+                  className="h-1.5 w-1.5 rounded-full transition-transform duration-150"
+                  style={{
+                    backgroundColor: accentPalette.fg,
+                    boxShadow: `0 0 8px ${accentPalette.glow}`,
+                  }}
+                />
+              </div>
+            )}
+            {dockPrefs.indicator === 'bar' && (
+              <div className="flex h-full items-end justify-center pb-0.5">
+                <span
+                  className="h-[3px] w-6 rounded-full"
+                  style={{
+                    backgroundColor: accentPalette.fg,
+                    boxShadow: `0 0 10px ${accentPalette.glow}`,
+                  }}
+                />
+              </div>
+            )}
           </div>
         )}
 
         {items.map((id, idx) => {
           const def = NAV_ITEM_MAP[id];
           if (!def) return null;
-          const Icon = def.icon;
           const isActive = def.kind === 'route' && active === id;
           const isLensTarget = isFloating ? highlightIdx === idx : isActive;
           return (
@@ -600,17 +710,24 @@ export function LiquidGlassBottomBar({
               aria-label={def.label}
               title={def.label}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative z-10 flex h-full flex-1 items-center justify-center transition-colors duration-150 cursor-pointer ${
+              style={isLensTarget ? { color: accentPalette.fg } : undefined}
+              className={`relative z-10 flex h-full flex-1 flex-col items-center justify-center gap-0.5 transition-colors duration-150 cursor-pointer ${
                 isLensTarget
-                  ? 'text-[var(--accent)]'
+                  ? ''
                   : 'text-[var(--muted)] hover:text-[var(--ink)]'
               }`}
             >
-              <Icon
-                className="h-[20px] w-[20px]"
-                strokeWidth={isLensTarget ? 2.15 : 1.7}
-                aria-hidden="true"
+              <GoogleIcon
+                name={resolveNavIconName(id, dockPrefs)}
+                filled={isLensTarget}
+                size={iconPx}
+                weight={isLensTarget ? 500 : 380}
               />
+              {dockPrefs.showLabels && (
+                <span className="max-w-[56px] truncate text-[9.5px] font-medium leading-none tracking-[0.01em]">
+                  {def.shortLabel}
+                </span>
+              )}
             </button>
           );
         })}
@@ -650,13 +767,13 @@ export function StudioDialog({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="screen-enter fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-[var(--bg)] text-[var(--ink)] outline-none"
+      className="liquid-glass-surface-strong screen-enter fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden text-[var(--ink)] outline-none"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
       {!hideHeader && (
-        <header className="sticky top-0 z-20 shrink-0 border-b border-[var(--line)] bg-[var(--bg)]">
+        <header className="cinema-header-glass sticky top-0 z-20 shrink-0">
           <div className="mx-auto flex h-[var(--header-h)] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3">
               {/* Mobile-only Back button (B6) */}

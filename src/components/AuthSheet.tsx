@@ -219,19 +219,19 @@ export function AuthSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm lg:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/58 backdrop-blur-md lg:p-6"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      {/* Centered matte dark split modal on desktop (Higgsfield 05), full-screen sheet on mobile */}
+      {/* Centered liquid glass split modal on desktop, full-screen sheet on mobile */}
       <div
         ref={dialogRef}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Account sign-in"
-        className="screen-enter relative flex h-[100dvh] w-full flex-col overflow-y-auto bg-[#111113] text-[var(--ink)] outline-none lg:grid lg:h-auto lg:min-h-[600px] lg:max-w-[920px] lg:grid-cols-[1.06fr_1fr] lg:overflow-hidden lg:rounded-[16px] lg:border lg:border-white/12 lg:shadow-[0_32px_90px_rgba(0,0,0,0.85)]"
+        className="liquid-glass-surface-strong screen-enter relative flex h-[100dvh] w-full flex-col overflow-y-auto text-[var(--ink)] outline-none lg:grid lg:h-auto lg:min-h-[600px] lg:max-w-[920px] lg:grid-cols-[1.06fr_1fr] lg:overflow-hidden lg:rounded-[18px] lg:border lg:border-white/15"
       >
         {/* Left visual showcase (strictly sharp 0px imagery + segmented progress selector) */}
         <div className="relative hidden overflow-hidden rounded-none bg-black lg:flex lg:flex-col lg:justify-end">
@@ -283,7 +283,7 @@ export function AuthSheet({
         {/* Right auth column */}
         <div className="relative flex flex-1 flex-col justify-between px-5 pb-[max(28px,env(safe-area-inset-bottom))] pt-5 sm:px-8 lg:px-10 lg:py-8">
           {/* Top close button */}
-          <div className="sticky top-0 z-20 -mx-5 flex items-center justify-end bg-[#111113]/92 px-5 py-2 backdrop-blur-sm sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none">
+          <div className="sticky top-0 z-20 -mx-5 flex items-center justify-end bg-black/25 px-5 py-2 backdrop-blur-md sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none">
             <button
               type="button"
               onClick={onClose}

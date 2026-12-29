@@ -55,7 +55,7 @@ export function StudioFrame({
   return (
     <div className="studio-frame-stage" style={maxHeightCss ? { maxHeight: maxHeightCss } : undefined}>
       <div
-        className="studio-frame-box short-h-compact-frame cinema-frame-sheen relative flex max-h-full max-w-full items-center justify-center overflow-hidden rounded-none border border-white/15 bg-black/55 backdrop-blur-md"
+        className="studio-frame-box short-h-compact-frame cinema-frame-sheen relative flex max-h-full max-w-full items-center justify-center overflow-hidden rounded-[14px] border-0 bg-black/35 backdrop-blur-md"
         style={{
           aspectRatio: `${ratio.w} / ${ratio.h}`,
           width: `min(100cqw, calc(100cqh * ${ratio.w} / ${ratio.h}))`,

@@ -210,21 +210,13 @@ export function ModelList({
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <span
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border bg-[var(--bg)] ${
-                      isSelected
-                        ? 'border-[var(--accent-border)]'
-                        : 'border-[var(--line)]'
-                    }`}
-                  >
-                    <ModelLogo
-                      modelId={item.id}
-                      modelName={item.name}
-                      kind={item.kind}
-                      size={20}
-                      muted={!item.enabled}
-                    />
-                  </span>
+                  <ModelLogo
+                    modelId={item.id}
+                    modelName={item.name}
+                    kind={item.kind}
+                    size={22}
+                    muted={!item.enabled}
+                  />
                   <div className="min-w-0">
                     <div
                       className={`truncate text-[13.5px] font-semibold tracking-[-0.01em] ${

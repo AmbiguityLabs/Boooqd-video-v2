@@ -29,7 +29,7 @@ export function BottomSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm md:items-center md:p-6"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/52 backdrop-blur-md md:items-center md:p-6"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -40,7 +40,7 @@ export function BottomSheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="sheet-slide-up flex max-h-[84dvh] w-full flex-col overflow-hidden rounded-t-[24px] border border-white/12 bg-[#141417] text-[var(--ink)] shadow-[0_-18px_60px_rgba(0,0,0,0.85)] outline-none md:max-h-[78dvh] md:max-w-[500px] md:rounded-[20px] md:shadow-[0_28px_80px_rgba(0,0,0,0.9)]"
+        className="liquid-glass-surface-strong sheet-slide-up flex max-h-[84dvh] w-full flex-col overflow-hidden rounded-t-[24px] border border-white/15 text-[var(--ink)] outline-none md:max-h-[78dvh] md:max-w-[500px] md:rounded-[20px]"
       >
         {/* Mobile drag grabber handle */}
         <div className="flex justify-center pb-1 pt-2.5 md:hidden" aria-hidden="true">

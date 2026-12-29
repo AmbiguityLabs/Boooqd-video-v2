@@ -598,7 +598,7 @@ export function PricingView({
   return (
     <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-8 px-4 pb-12 pt-6 sm:px-6 md:pb-16 md:pt-8 lg:px-8">
       {/* Top live conversion banner (Higgsfield 04 structure — zero fake discounts or timers) */}
-      <div className="relative overflow-hidden border border-[var(--accent-border)] bg-[linear-gradient(90deg,rgba(215,255,0,0.14)_0%,rgba(17,17,19,0.96)_48%,rgba(17,17,19,0.98)_100%)] px-4 py-3 sm:px-6">
+      <div className="liquid-glass-accent relative overflow-hidden border px-4 py-3 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] sm:text-[13px]">
             <span className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--accent)]">
@@ -651,11 +651,11 @@ export function PricingView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 font-mono text-[11.5px] text-[var(--ink-secondary)]">
-          <span className="inline-flex items-center gap-1.5 border border-[var(--line)] bg-[#111113] px-3 py-1.5">
+          <span className="liquid-glass-surface-subtle inline-flex items-center gap-1.5 border px-3 py-1.5">
             <Clapperboard className="h-3.5 w-3.5 text-[var(--accent)]" strokeWidth={1.8} aria-hidden="true" />
             <span className="tabular-nums">{enabledVideoModels.length}</span> video models
           </span>
-          <span className="inline-flex items-center gap-1.5 border border-[var(--line)] bg-[#111113] px-3 py-1.5">
+          <span className="liquid-glass-surface-subtle inline-flex items-center gap-1.5 border px-3 py-1.5">
             <ImageIcon className="h-3.5 w-3.5 text-[var(--accent)]" strokeWidth={1.8} aria-hidden="true" />
             <span className="tabular-nums">{enabledImageModels.length}</span> image models
           </span>
@@ -708,10 +708,10 @@ export function PricingView({
                 onClick={() => applyAmount(bdt)}
                 className={`relative flex flex-col justify-between border p-5 transition-all duration-200 cursor-pointer ${
                   isFeatured
-                    ? 'border-[var(--accent)] bg-[linear-gradient(165deg,rgba(215,255,0,0.16)_0%,#131510_42%,#0E0E10_100%)] shadow-[0_24px_60px_-30px_rgba(215,255,0,0.35)]'
+                    ? 'liquid-glass-accent'
                     : isSelected
-                      ? 'border-[var(--accent-border)] bg-[#141417]'
-                      : 'border-[var(--line)] bg-[#111113] hover:border-[var(--line-strong)] hover:bg-[#141417]'
+                      ? 'liquid-glass-surface-strong border-[var(--accent-border)]'
+                      : 'liquid-glass-surface hover:border-white/25'
                 }`}
               >
                 <div>
@@ -867,7 +867,7 @@ export function PricingView({
       {/* Interactive Custom Taka Calculator */}
       <section
         aria-label="Custom taka calculator"
-        className="border border-[var(--line-strong)] bg-[#111113] p-5 sm:p-6"
+        className="liquid-glass-surface border p-5 sm:p-6"
       >
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1">
@@ -1115,8 +1115,8 @@ export function PricingView({
 
         {/* Video Models Table */}
         {(categoryTab === 'all' || categoryTab === 'video') && (
-          <div className="overflow-hidden border border-[var(--line)] bg-[#111113]">
-            <div className="flex items-center justify-between border-b border-[var(--line)] bg-[#0E0E10] px-4 py-3 sm:px-5">
+          <div className="liquid-glass-surface overflow-hidden border">
+            <div className="flex items-center justify-between border-b border-white/10 bg-white/[0.03] px-4 py-3 sm:px-5">
               <div className="flex items-center gap-2">
                 <Clapperboard className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.8} aria-hidden="true" />
                 <h3 className="text-[13px] font-bold uppercase tracking-[0.08em] text-[var(--ink)]">
@@ -1273,8 +1273,8 @@ export function PricingView({
 
         {/* Image Models Table */}
         {(categoryTab === 'all' || categoryTab === 'image') && (
-          <div className="overflow-hidden border border-[var(--line)] bg-[#111113]">
-            <div className="flex items-center justify-between border-b border-[var(--line)] bg-[#0E0E10] px-4 py-3 sm:px-5">
+          <div className="liquid-glass-surface overflow-hidden border">
+            <div className="flex items-center justify-between border-b border-white/10 bg-white/[0.03] px-4 py-3 sm:px-5">
               <div className="flex items-center gap-2">
                 <ImageIcon className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.8} aria-hidden="true" />
                 <h3 className="text-[13px] font-bold uppercase tracking-[0.08em] text-[var(--ink)]">
@@ -1405,7 +1405,7 @@ export function PricingView({
       </section>
 
       {/* Transparent Billing & Payment Footer Strip */}
-      <section className="grid grid-cols-1 gap-3 border border-[var(--line)] bg-[#111113] p-5 sm:grid-cols-3 sm:p-6">
+      <section className="liquid-glass-surface grid grid-cols-1 gap-3 border p-5 sm:grid-cols-3 sm:p-6">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2 text-[13px] font-bold text-[var(--ink)]">
             <ShieldCheck className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.9} aria-hidden="true" />

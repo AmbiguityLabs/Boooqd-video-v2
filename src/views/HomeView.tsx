@@ -363,7 +363,7 @@ export function HomeView({
   const spotlightReady = spotlightReveal.visible && Boolean(spotlightModel);
 
   return (
-    <div className="min-h-[calc(100dvh-var(--header-h))] bg-[var(--bg)] pb-24 text-[var(--ink)] md:pb-14">
+    <div className="min-h-[calc(100dvh-var(--header-h))] bg-transparent pb-24 text-[var(--ink)] md:pb-14">
       <div className="mx-auto max-w-[1720px] space-y-7 px-3 pt-3 sm:space-y-9 sm:px-5 sm:pt-4 lg:px-6">
         {/* 1. Edge-lit 4-up widescreen feature strip with staggered cinematic arrival */}
         <section ref={reelReveal.ref} aria-label="Featured looks">
