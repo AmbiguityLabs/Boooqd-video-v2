@@ -344,8 +344,8 @@ function VideoPosterTile({ id }: { id: string }) {
         />
       )}
       <span
-        className={`relative z-10 flex h-12 w-12 items-center justify-center rounded-full border border-[var(--line-strong)] transition-transform group-hover:scale-105 ${
-          posterUrl ? 'bg-[var(--overlay-scrim)] text-[var(--ink)]' : 'bg-[var(--surface-elevated)] text-[var(--ink)]'
+        className={`relative z-10 flex h-12 w-12 items-center justify-center rounded-full border-0 transition-transform group-hover:scale-105 ${
+          posterUrl ? 'bg-[rgba(12,12,16,0.82)] text-[var(--ink)]' : 'bg-white/[0.12] text-[var(--ink)]'
         }`}
       >
         <Play className="h-5 w-5 translate-x-[1px]" strokeWidth={1.75} aria-hidden="true" />
@@ -516,7 +516,7 @@ function DetailMedia({
 
   if (!ready) {
     return (
-      <div className="flex aspect-video w-full max-w-full flex-col items-center justify-center gap-2 rounded-none border border-[var(--line)] bg-[var(--surface)] px-6 text-center text-[13.5px] text-[var(--muted)]">
+      <div className="flex aspect-video w-full max-w-full flex-col items-center justify-center gap-2 rounded-none border border-dotted border-white/14 bg-[rgba(18,18,24,0.88)] px-6 text-center text-[13.5px] text-[var(--muted)]">
         {isActiveStatus(item.data.status) && (
           <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" strokeWidth={1.5} aria-hidden="true" />
         )}
@@ -533,7 +533,7 @@ function DetailMedia({
 
   if (failed) {
     return (
-      <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-none border border-[var(--line)] bg-[var(--surface)] px-6 text-center">
+      <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-none border border-dotted border-white/14 bg-[rgba(18,18,24,0.88)] px-6 text-center">
         <AlertCircle className="h-6 w-6 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
         <p className="text-[13.5px] text-[var(--muted)]">Could not load media.</p>
         <button
@@ -1069,14 +1069,14 @@ export function LibraryView({
         <div className="flex w-full max-w-[420px] flex-col items-center gap-6">
           {/* Fanned sharp 0px preview plates (Higgsfield 17) */}
           <div className="relative flex h-[176px] w-[260px] items-center justify-center" aria-hidden="true">
-            <div className="absolute h-[142px] w-[112px] -translate-x-[58px] translate-y-2 -rotate-[11deg] overflow-hidden rounded-none border border-white/15 bg-[#151518] shadow-[0_18px_40px_rgba(0,0,0,0.65)]">
+            <div className="absolute h-[142px] w-[112px] -translate-x-[58px] translate-y-2 -rotate-[11deg] overflow-hidden rounded-none border-0 bg-[#151518] shadow-[0_18px_40px_rgba(0,0,0,0.65)]">
               <img
                 src={CREATIVE_MOODS[3].image}
                 alt=""
                 className="h-full w-full object-cover opacity-80"
               />
             </div>
-            <div className="absolute h-[142px] w-[112px] translate-x-[58px] translate-y-2 rotate-[11deg] overflow-hidden rounded-none border border-white/15 bg-[#151518] shadow-[0_18px_40px_rgba(0,0,0,0.65)]">
+            <div className="absolute h-[142px] w-[112px] translate-x-[62px] translate-y-2 rotate-[11deg] overflow-hidden rounded-none border-0 bg-[#151518] shadow-[0_18px_40px_rgba(0,0,0,0.65)]">
               <img
                 src={SCREEN_ART.libraryEmpty.src}
                 alt=""
@@ -1084,7 +1084,7 @@ export function LibraryView({
                 className="h-full w-full object-cover opacity-80"
               />
             </div>
-            <div className="relative z-10 h-[156px] w-[124px] overflow-hidden rounded-none border border-white/22 bg-[#18181B] shadow-[0_24px_56px_rgba(0,0,0,0.85)]">
+            <div className="relative z-10 h-[156px] w-[124px] overflow-hidden rounded-none border-0 bg-[#18181B] shadow-[0_24px_56px_rgba(0,0,0,0.85)]">
               <img
                 src={SCREEN_ART.libraryArchive.src}
                 alt={SCREEN_ART.libraryArchive.alt}
@@ -1124,7 +1124,7 @@ export function LibraryView({
       {/* Desktop flush full-height left frosted glass sidebar (strictly real API filters) */}
       <aside
         aria-label="Asset filters"
-        className="liquid-glass-surface-subtle hidden lg:sticky lg:top-[var(--header-h)] lg:flex lg:h-[calc(100dvh-var(--header-h))] lg:w-[220px] lg:shrink-0 lg:flex-col lg:border-r lg:border-white/10 lg:px-3 lg:py-5"
+        className="liquid-glass-surface-subtle hidden lg:sticky lg:top-[var(--header-h)] lg:flex lg:h-[calc(100dvh-var(--header-h))] lg:w-[220px] lg:shrink-0 lg:flex-col lg:border-0 lg:border-r lg:border-dotted lg:border-white/12 lg:px-3 lg:py-5"
       >
         <div className="mb-4 flex items-center justify-between px-2.5">
           <h1 className="text-[15px] font-bold uppercase tracking-[0.01em] text-[var(--ink)]">
@@ -1184,7 +1184,7 @@ export function LibraryView({
       {/* Main canvas */}
       <div className="min-w-0 flex-1 px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-14 lg:pt-6">
         {/* Desktop canvas top header bar */}
-        <div className="mb-6 hidden items-center justify-between border-b border-[var(--line)] pb-4 lg:flex">
+        <div className="mb-6 hidden items-center justify-between border-b border-dotted border-white/14 pb-4 lg:flex">
           <div className="flex items-baseline gap-2.5">
             <h2 className="text-[18px] font-bold tracking-[-0.02em] text-[var(--ink)]">
               {activeFilterLabel}
@@ -1272,7 +1272,7 @@ export function LibraryView({
               {Array.from({ length: 8 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="overflow-hidden rounded-none border border-[var(--line)] bg-[var(--surface)]"
+                  className="overflow-hidden rounded-none border-0 bg-white/[0.045]"
                 >
                   <Skeleton className="aspect-[3/4] w-full rounded-none" />
                   <div className="space-y-1.5 px-3 py-2.5">
@@ -1286,7 +1286,7 @@ export function LibraryView({
             /* Higgsfield 17 centered fanned sharp 0px empty state — unboxed on obsidian canvas */
             <div className="flex min-h-[calc(100dvh-var(--header-h)-210px)] flex-col items-center justify-center gap-6 py-12 text-center">
               <div className="relative flex h-[176px] w-[268px] items-center justify-center" aria-hidden="true">
-                <div className="absolute h-[142px] w-[112px] -translate-x-[62px] translate-y-2.5 -rotate-[12deg] overflow-hidden rounded-none border border-white/15 bg-[#151518] shadow-[0_20px_42px_rgba(0,0,0,0.65)]">
+                <div className="absolute h-[142px] w-[112px] -translate-x-[62px] translate-y-2.5 -rotate-[12deg] overflow-hidden rounded-none border-0 bg-[#151518] shadow-[0_20px_42px_rgba(0,0,0,0.65)]">
                   <img
                     src={SCREEN_ART.libraryArchive.src}
                     alt=""
@@ -1294,14 +1294,14 @@ export function LibraryView({
                     className="h-full w-full object-cover opacity-80"
                   />
                 </div>
-                <div className="absolute h-[142px] w-[112px] translate-x-[62px] translate-y-2.5 rotate-[12deg] overflow-hidden rounded-none border border-white/15 bg-[#151518] shadow-[0_20px_42px_rgba(0,0,0,0.65)]">
+                <div className="absolute h-[142px] w-[112px] translate-x-[62px] translate-y-2.5 rotate-[12deg] overflow-hidden rounded-none border-0 bg-[#151518] shadow-[0_20px_42px_rgba(0,0,0,0.65)]">
                   <img
                     src={CREATIVE_MOODS[3].image}
                     alt=""
                     className="h-full w-full object-cover opacity-80"
                   />
                 </div>
-                <div className="relative z-10 h-[158px] w-[126px] overflow-hidden rounded-none border border-white/22 bg-[#18181B] shadow-[0_26px_60px_rgba(0,0,0,0.85)]">
+                <div className="relative z-10 h-[158px] w-[126px] overflow-hidden rounded-none border-0 bg-[#18181B] shadow-[0_26px_60px_rgba(0,0,0,0.85)]">
                   <img
                     src={SCREEN_ART.libraryEmpty.src}
                     alt={SCREEN_ART.libraryEmpty.alt}
@@ -1338,7 +1338,7 @@ export function LibraryView({
               </div>
             </div>
           ) : visibleStacks.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-4 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-6 py-14 text-center">
+            <div className="flex flex-col items-center justify-center gap-4 rounded-[12px] border border-dotted border-white/14 bg-white/[0.045] px-6 py-14 text-center">
             <p className="text-[14px] text-[var(--muted)]">
               {filter === 'video'
                 ? 'No videos in your library yet.'
@@ -1418,7 +1418,7 @@ export function LibraryView({
                           )}
 
                           {stack.count > 1 && (
-                            <span className="absolute right-2 top-2 z-20 inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-[var(--line-strong)] bg-[var(--overlay-scrim)] px-2 py-0.5 font-mono text-[12px] font-medium tabular-nums text-[var(--ink)]">
+                            <span className="absolute right-2 top-2 z-20 inline-flex items-center gap-1 rounded-[var(--radius-control)] border-0 bg-[rgba(12,12,16,0.86)] px-2 py-0.5 font-mono text-[12px] font-medium tabular-nums text-[var(--ink)]">
                               <Layers className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
                               <span>{stack.count}</span>
                             </span>
@@ -1487,7 +1487,7 @@ export function LibraryView({
         {selectedStack && activeDetailItem && (
           <div className="grid min-h-[calc(100dvh-var(--header-h))] w-full grid-cols-1 lg:grid-cols-[1.45fr_0.55fr]">
             {/* Media / Takes Compare Stage */}
-            <div className="flex flex-col justify-center gap-4 bg-black p-4 sm:p-6 lg:border-r lg:border-[var(--line)] lg:p-8">
+            <div className="flex flex-col justify-center gap-4 bg-[rgba(10,10,14,0.94)] p-4 sm:p-6 lg:border-r lg:border-dotted lg:border-white/12 lg:p-8">
               {selectedStack.count > 1 && (
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {/* Take selector buttons (oldest -> newest) */}
@@ -1554,7 +1554,7 @@ export function LibraryView({
                               ))}
                             </select>
                           </div>
-                          <div className="flex min-h-[280px] items-center justify-center rounded-none border border-[var(--line)] bg-[var(--bg)] p-2">
+                          <div className="flex min-h-[280px] items-center justify-center rounded-none border border-dotted border-white/14 bg-[rgba(12,12,16,0.72)] p-2">
                             <DetailMedia
                               item={paneItem}
                               token={token}
@@ -1593,7 +1593,7 @@ export function LibraryView({
                           className="flex w-full shrink-0 snap-center items-center justify-center px-1"
                         >
                           {t.kind === 'video' && idx !== clampedTakeIdx ? (
-                            <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-[var(--radius-panel)] border border-[var(--line)] bg-black/90 text-[var(--muted)]">
+                            <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-[var(--radius-panel)] border border-dotted border-white/14 bg-[rgba(12,12,16,0.82)] text-[var(--muted)]">
                               <Play className="h-6 w-6" strokeWidth={1.5} aria-hidden="true" />
                               <span className="font-mono text-[12px] tabular-nums">Take {idx + 1}</span>
                             </div>
@@ -1659,7 +1659,7 @@ export function LibraryView({
                 {activeDetailItem.data.status === 'failed' &&
                   typeof activeDetailItem.data.refunded_credits === 'number' &&
                   activeDetailItem.data.refunded_credits > 0 && (
-                    <div className="flex items-center gap-2 rounded-[var(--radius-control)] border border-[var(--ok)]/30 bg-[var(--ok-bg)] px-3.5 py-2.5 text-[13px] font-medium text-[var(--ok)] tabular-nums">
+                    <div className="flex items-center gap-2 rounded-[var(--radius-control)] border border-dotted border-[var(--ok)]/40 bg-[var(--ok-bg)] px-3.5 py-2.5 text-[13px] font-medium text-[var(--ok)] tabular-nums">
                       <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                       <span>
                         Refunded ৳{formatCreditNumber(activeDetailItem.data.refunded_credits, creditsPerBdt, 'balance')}
@@ -1667,7 +1667,7 @@ export function LibraryView({
                     </div>
                   )}
 
-                <div className="space-y-2 border-t border-[var(--line)] pt-4">
+                <div className="space-y-2 border-t border-dotted border-white/14 pt-4">
                   <p className="text-[12px] font-medium text-[var(--muted)]">Prompt</p>
                   {activeDetailCached?.prompt?.trim() ? (
                     <p dir="auto" className="text-[14px] leading-relaxed text-[var(--ink)]">
@@ -1679,7 +1679,7 @@ export function LibraryView({
                 </div>
 
                 {/* Settings & Details (Date is in subtitle; Cost shown once here — G4) */}
-                <div className="space-y-2 border-t border-[var(--line)] pt-4">
+                <div className="space-y-2 border-t border-dotted border-white/14 pt-4">
                   <p className="text-[12px] font-medium text-[var(--muted)]">Details</p>
                   <dl className="space-y-1.5 text-[14px]">
                     {detailSettingsRows.map((row) => (
@@ -1709,7 +1709,7 @@ export function LibraryView({
               </div>
 
               {/* Actions (strictly NO delete, share, or favorite) */}
-              <div className="flex flex-col gap-2.5 border-t border-[var(--line)] pt-5">
+              <div className="flex flex-col gap-2.5 border-t border-dotted border-white/14 pt-5">
                 <button
                   type="button"
                   onClick={() => {
@@ -1788,7 +1788,7 @@ export function LibraryView({
                 {/* Cancel requires inline confirmation */}
                 {isActiveStatus(activeDetailItem.data.status) && (
                   confirmCancelId === activeDetailItem.id ? (
-                    <div className="space-y-2 rounded-[var(--radius-control)] border border-[var(--danger)]/35 bg-[var(--danger-bg)] p-3">
+                    <div className="space-y-2 rounded-[var(--radius-control)] border border-dotted border-[var(--danger)]/40 bg-[var(--danger-bg)] p-3">
                       <p className="text-[13px] font-medium text-[var(--danger)]">
                         Cancel this job?
                       </p>
@@ -1797,7 +1797,7 @@ export function LibraryView({
                           type="button"
                           disabled={cancellingId === activeDetailItem.id}
                           onClick={() => void handleCancel(activeDetailItem)}
-                          className="h-10 rounded-[var(--radius-control)] bg-[var(--danger)] px-3 text-[14px] font-semibold text-white cursor-pointer disabled:bg-[var(--surface-elevated)] disabled:text-[var(--muted)] disabled:border disabled:border-[var(--line)] disabled:cursor-not-allowed"
+                          className="h-10 rounded-[var(--radius-control)] bg-[var(--danger)] px-3 text-[14px] font-semibold text-white cursor-pointer disabled:bg-white/[0.06] disabled:text-[var(--muted)] disabled:cursor-not-allowed"
                         >
                           {cancellingId === activeDetailItem.id ? 'Cancelling…' : 'Confirm cancel'}
                         </button>
@@ -1815,7 +1815,7 @@ export function LibraryView({
                     <button
                       type="button"
                       onClick={() => setConfirmCancelId(activeDetailItem.id)}
-                      className="h-11 w-full rounded-[var(--radius-control)] border border-[var(--line)] px-5 text-[13.5px] font-medium text-[var(--danger)] hover:bg-[var(--danger-bg)] cursor-pointer"
+                      className="h-11 w-full rounded-[var(--radius-control)] border-0 bg-[var(--danger-bg)]/60 px-5 text-[13.5px] font-medium text-[var(--danger)] transition-colors hover:bg-[var(--danger-bg)] cursor-pointer"
                     >
                       Cancel job
                     </button>

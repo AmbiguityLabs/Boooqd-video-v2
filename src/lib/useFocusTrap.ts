@@ -110,10 +110,9 @@ export function useFocusTrap(
       if (openDialogStack.length === 0) {
         document.body.style.overflow = savedBodyOverflow ?? '';
         savedBodyOverflow = null;
-      }
-
-      if (previousFocus && previousFocus.isConnected) {
-        previousFocus.focus({ preventScroll: true });
+        if (previousFocus && previousFocus.isConnected) {
+          previousFocus.focus({ preventScroll: true });
+        }
       }
     };
   }, [open, ref]);

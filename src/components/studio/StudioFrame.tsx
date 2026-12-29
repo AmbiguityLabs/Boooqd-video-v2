@@ -55,7 +55,7 @@ export function StudioFrame({
   return (
     <div className="studio-frame-stage" style={maxHeightCss ? { maxHeight: maxHeightCss } : undefined}>
       <div
-        className="studio-frame-box short-h-compact-frame cinema-frame-sheen relative flex max-h-full max-w-full items-center justify-center overflow-hidden rounded-[14px] border-0 bg-black/35 backdrop-blur-md"
+        className="studio-frame-box short-h-compact-frame cinema-frame-sheen relative flex max-h-full max-w-full items-center justify-center overflow-hidden rounded-[14px] border-0 bg-[rgba(14,14,18,0.82)]"
         style={{
           aspectRatio: `${ratio.w} / ${ratio.h}`,
           width: `min(100cqw, calc(100cqh * ${ratio.w} / ${ratio.h}))`,
@@ -136,7 +136,7 @@ export function StudioFrame({
               </div>
             )}
             {confirmCancel ? (
-              <div className="mt-1 flex flex-col items-center gap-2 rounded-[var(--radius-control)] border border-[var(--line-strong)] bg-[var(--surface-elevated)] px-4 py-3">
+              <div className="mt-1 flex flex-col items-center gap-2 rounded-[var(--radius-control)] border border-dotted border-white/22 bg-[rgba(20,20,26,0.92)] px-4 py-3">
                 <p className="text-[12px] text-[var(--ink-secondary)]">
                   Cancel this job? Credits will be refunded if canceled in time.
                 </p>
@@ -233,7 +233,7 @@ export function StudioFrame({
             key={flyingPrompt.id}
             aria-hidden="true"
             dir="auto"
-            className="video-prompt-fly pointer-events-none absolute inset-x-6 bottom-6 z-20 mx-auto max-w-[80%] truncate rounded-[var(--radius-control)] border border-[var(--line-strong)] bg-[var(--overlay-scrim)] px-3.5 py-2 text-center text-[14px] text-[var(--ink)]"
+            className="video-prompt-fly pointer-events-none absolute inset-x-6 bottom-6 z-20 mx-auto max-w-[80%] truncate rounded-[var(--radius-control)] border-0 bg-[rgba(14,14,18,0.92)] px-3.5 py-2 text-center text-[14px] text-[var(--ink)]"
           >
             {flyingPrompt.text}
           </div>

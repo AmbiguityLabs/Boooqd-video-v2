@@ -21,6 +21,7 @@ import { ModelLogo } from '../components/ModelLogo';
 import { buildImageModelListItems, ModelList } from '../components/ModelList';
 import { StudioDialog } from '../components/ShellChrome';
 import { ErrorState, Skeleton } from '../components/States';
+import { FullScreenPromptEditor } from '../components/studio/FullScreenPromptEditor';
 import { GenerateButton } from '../components/studio/GenerateButton';
 import { ModelSlideRail } from '../components/studio/ModelSlideRail';
 import { StudioFrame } from '../components/studio/StudioFrame';
@@ -303,6 +304,7 @@ export function ImageStudioView({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [optionDialogKey, setOptionDialogKey] = useState<'aspect' | 'quality' | 'resolution' | 'extra' | null>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
+  const [promptEditorOpen, setPromptEditorOpen] = useState(false);
 
   // Upload & submit states
   const [uploadingPct, setUploadingPct] = useState<number | null>(null);
@@ -1186,7 +1188,7 @@ export function ImageStudioView({
       <h1 className="sr-only">Image studio</h1>
 
       {/* Top borderless Studio header bar */}
-      <div className="relative z-20 flex shrink-0 items-center justify-between gap-2 bg-black/15 px-3 py-1.5 backdrop-blur-md sm:px-5">
+      <div className="relative z-20 flex shrink-0 items-center justify-between gap-2 bg-black/30 px-3 py-1.5 sm:px-5">
         <div className="inline-flex items-center gap-1">
           {onOpenVideo && (
             <button
@@ -1270,7 +1272,7 @@ export function ImageStudioView({
         {unrenderableBlocked && (
           <div
             role="alert"
-            className="flex items-center gap-2 rounded-[10px] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[13px] text-[var(--danger)]"
+            className="flex items-center gap-2 rounded-[10px] border border-dotted border-[var(--danger)]/40 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[13px] text-[var(--danger)]"
           >
             <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
             <span>
@@ -1280,7 +1282,7 @@ export function ImageStudioView({
         )}
 
         {(resetNote || ignoredRefsNotice) && (
-          <div className="space-y-1 rounded-[10px] border border-[var(--line)] bg-[var(--surface)] px-3.5 py-2 text-[12.5px] text-[var(--muted)]">
+          <div className="space-y-1 rounded-[10px] border border-dotted border-white/14 bg-white/[0.05] px-3.5 py-2 text-[12.5px] text-[var(--muted)]">
             {resetNote && <p>{resetNote}</p>}
             {ignoredRefsNotice && (
               <p className="text-[var(--warn)]">
@@ -1436,7 +1438,7 @@ export function ImageStudioView({
                             onClick={() => void handleUseAsReference()}
                             aria-label="Use as reference"
                             title="Use as reference"
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-black/45 text-[var(--ink)] backdrop-blur-sm transition-colors hover:text-[var(--accent)] cursor-pointer disabled:text-[var(--text-muted)]"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-black/68 text-[var(--ink)] transition-colors hover:text-[var(--accent)] cursor-pointer disabled:text-[var(--text-muted)]"
                           >
                             <ImagePlus className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
                           </button>
@@ -1446,7 +1448,7 @@ export function ImageStudioView({
                           download={`boooqd-${selectedTake.id}.${downloadExt}`}
                           aria-label="Download image"
                           title="Download image"
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-black/45 text-[var(--ink)] backdrop-blur-sm transition-colors hover:text-[var(--accent)]"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-black/68 text-[var(--ink)] transition-colors hover:text-[var(--accent)]"
                         >
                           <Download className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
                         </a>
@@ -1455,7 +1457,7 @@ export function ImageStudioView({
                           onClick={() => setZoomOpen(true)}
                           aria-label="Expand image"
                           title="Expand image"
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-black/45 text-[var(--ink)] backdrop-blur-sm transition-colors hover:text-[var(--accent)] cursor-pointer"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-black/68 text-[var(--ink)] transition-colors hover:text-[var(--accent)] cursor-pointer"
                         >
                           <Maximize2 className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
                         </button>
@@ -1477,7 +1479,7 @@ export function ImageStudioView({
         {actionError && (
           <div
             role="alert"
-            className="mx-auto flex w-full max-w-[790px] items-center gap-2 rounded-[10px] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[13px] text-[var(--danger)]"
+            className="mx-auto flex w-full max-w-[790px] items-center gap-2 rounded-[10px] border border-dotted border-[var(--danger)]/40 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[13px] text-[var(--danger)]"
           >
             <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
             <span>{actionError}</span>
@@ -1500,7 +1502,7 @@ export function ImageStudioView({
             aria-label="Choose image model"
             className="liquid-glass-surface-strong popover-in absolute bottom-[calc(100%+10px)] left-0 z-50 hidden w-[360px] max-w-[calc(100vw-32px)] overflow-hidden rounded-[12px] border-0 md:flex md:flex-col"
           >
-            <div className="border-b border-[var(--line)] p-2.5">
+            <div className="border-b border-dotted border-white/14 p-2.5">
               <div className="relative">
                 <Search
                   className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--muted)]"
@@ -1514,7 +1516,7 @@ export function ImageStudioView({
                   onChange={(e) => setPickerQuery(e.target.value)}
                   placeholder="Search models…"
                   aria-label="Search image models"
-                  className="h-9 w-full rounded-[8px] border border-[var(--line)] bg-[var(--bg)] pl-9 pr-3 text-[13px] text-[var(--ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-border)] focus:outline-none"
+                  className="h-9 w-full rounded-[8px] border border-dotted border-transparent bg-white/[0.06] pl-9 pr-3 text-[13px] text-[var(--ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-border)] focus:bg-white/[0.09] focus:outline-none"
                 />
               </div>
             </div>
@@ -1600,7 +1602,7 @@ export function ImageStudioView({
               </div>
             )}
 
-            <div>
+            <div className="relative flex items-start gap-2">
               <label htmlFor="image-prompt-input" className="sr-only">
                 Image prompt
               </label>
@@ -1608,13 +1610,29 @@ export function ImageStudioView({
                 id="image-prompt-input"
                 ref={promptRef}
                 dir="auto"
+                readOnly
                 value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
+                onClick={() => setPromptEditorOpen(true)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setPromptEditorOpen(true);
+                  }
+                }}
                 onPaste={handlePromptPaste}
                 rows={2}
                 placeholder="Describe the scene you imagine"
-                className="min-h-[44px] max-h-[96px] w-full resize-none overflow-y-auto bg-transparent px-1 py-1 text-[14px] leading-snug text-[var(--ink)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                className="min-h-[44px] max-h-[96px] w-full flex-1 resize-none overflow-y-auto bg-transparent px-1 py-1 text-[14px] leading-snug text-[var(--ink)] placeholder:text-[var(--text-muted)] focus:outline-none cursor-pointer"
               />
+              <button
+                type="button"
+                onClick={() => setPromptEditorOpen(true)}
+                aria-label="Open full-screen prompt editor"
+                title="Expand prompt"
+                className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border-0 bg-white/[0.05] text-[var(--muted)] transition-colors hover:bg-white/[0.11] hover:text-[var(--ink)] cursor-pointer"
+              >
+                <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+              </button>
             </div>
 
             <div className="no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto pb-0.5 md:pb-0">
@@ -1819,10 +1837,10 @@ export function ImageStudioView({
                     setValues((prev) => ({ ...prev, [currentOptionDialog.key]: opt }));
                     setOptionDialogKey(null);
                   }}
-                  className={`flex h-12 items-center justify-between gap-2 rounded-[12px] border px-4 text-[14px] transition-colors cursor-pointer ${
+                  className={`flex h-12 items-center justify-between gap-2 rounded-[12px] px-4 text-[14px] transition-colors cursor-pointer ${
                     isSelected
-                      ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                      : 'border-[var(--line)] bg-[var(--surface-elevated)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]'
+                      ? 'border border-dotted border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'border-0 bg-white/[0.06] text-[var(--ink-secondary)] hover:bg-white/[0.11] hover:text-[var(--ink)]'
                   }`}
                 >
                   <span className="truncate font-mono tabular-nums capitalize">{strVal}</span>
@@ -1882,7 +1900,7 @@ export function ImageStudioView({
               return (
                 <div
                   key={key}
-                  className="flex items-center justify-between gap-4 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-4 py-3"
+                  className="flex items-center justify-between gap-4 rounded-[var(--radius-control)] border border-dotted border-white/14 bg-white/[0.045] px-4 py-3"
                 >
                   <div className="min-w-0">
                     <p className="text-[14px] font-medium text-[var(--ink)]">{label}</p>
@@ -1896,10 +1914,10 @@ export function ImageStudioView({
                     aria-checked={checked}
                     aria-label={label}
                     onClick={() => setValues((prev) => ({ ...prev, [key]: !checked }))}
-                    className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors cursor-pointer ${
+                    className={`relative h-7 w-12 shrink-0 rounded-full border-0 transition-colors cursor-pointer ${
                       checked
-                        ? 'border-[var(--accent)] bg-[var(--accent)]'
-                        : 'border-[var(--line-strong)] bg-[var(--surface-elevated)]'
+                        ? 'bg-[var(--accent)]'
+                        : 'bg-white/[0.14]'
                     }`}
                   >
                     <span
@@ -2003,6 +2021,28 @@ export function ImageStudioView({
           </div>
         )}
       </StudioDialog>
+
+      <FullScreenPromptEditor
+        open={promptEditorOpen}
+        kind="image"
+        modelId={selectedModel}
+        modelName={currentModel ? formatModelName(currentModel.id) : 'Image Studio'}
+        metaLabel={activeFrameRatio}
+        prompt={prompt}
+        placeholder="Describe the scene you imagine"
+        onChange={setPrompt}
+        onPaste={handlePromptPaste}
+        onClose={() => setPromptEditorOpen(false)}
+        onGenerate={executePrimaryAction}
+        generateState={submitState}
+        generating={submitting || estimating || isUploading}
+        uploads={canUploadRef ? uploads : []}
+        maxUploads={canUploadRef ? classified.imageMaxItems : 0}
+        isUploading={isUploading}
+        uploadingPct={uploadingPct}
+        onTriggerUpload={() => fileInputRef.current?.click()}
+        onRemoveUpload={handleRemoveUpload}
+      />
     </section>
   );
 }

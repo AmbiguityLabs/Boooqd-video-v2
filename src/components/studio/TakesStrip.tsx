@@ -28,10 +28,10 @@ export function TakesStrip<T extends StudioTakeBase>({
               type="button"
               onClick={() => onSelect(take)}
               data-selected={isSelected}
-              className={`flex min-h-[44px] shrink-0 flex-col items-start justify-center rounded-[var(--radius-control)] border px-3 py-2 text-left transition-colors cursor-pointer ${
+              className={`flex min-h-[44px] shrink-0 flex-col items-start justify-center rounded-[var(--radius-control)] px-3 py-2 text-left transition-colors cursor-pointer ${
                 isSelected
-                  ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--ink)]'
-                  : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)]'
+                  ? 'border border-dotted border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--ink)]'
+                  : 'border-0 bg-white/[0.06] text-[var(--ink-secondary)] hover:bg-white/[0.11]'
               }`}
             >
               <span className="font-mono text-[14px] font-medium tabular-nums">

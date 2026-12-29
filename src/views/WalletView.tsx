@@ -515,7 +515,7 @@ export function WalletView({
 
   return (
     <section className="mx-auto flex w-full max-w-[820px] flex-col gap-5 px-4 pb-28 pt-6 md:pb-14 md:pt-8">
-      <header className="flex flex-col gap-1 border-b border-[var(--line)] pb-4">
+      <header className="flex flex-col gap-1 border-b border-dotted border-white/14 pb-4">
         <h1 className="text-[22px] font-extrabold uppercase tracking-[-0.02em] text-[var(--ink)]">
           Wallet
         </h1>
@@ -527,7 +527,7 @@ export function WalletView({
       {/* Top 2-column summary strip (Higgsfield 20: Balance card + real Activity summary) */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[1.25fr_1fr]">
         {/* Left: Sharp 0px balance artwork card */}
-        <div className="relative overflow-hidden rounded-none border border-[var(--line-strong)] bg-[#111113]">
+        <div className="relative overflow-hidden rounded-none border-0 bg-[#111113] shadow-[0_24px_60px_rgba(0,0,0,0.45)]">
           <img
             src={SCREEN_ART.walletVault.src}
             alt={SCREEN_ART.walletVault.alt}
@@ -568,8 +568,8 @@ export function WalletView({
         </div>
 
         {/* Right: Frosted liquid glass Activity summary (strictly real API values) */}
-        <div className="liquid-glass-surface flex flex-col justify-between rounded-[12px] border p-5 sm:p-6">
-          <div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
+        <div className="liquid-glass-surface flex flex-col justify-between rounded-[12px] border border-dotted p-5 sm:p-6">
+          <div className="flex items-center justify-between border-b border-dotted border-white/14 pb-3">
             <h2 className="text-[13px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-secondary)]">
               Summary
             </h2>
@@ -580,7 +580,7 @@ export function WalletView({
               Sign in to see your orders and ledger activity.
             </p>
           ) : (
-            <dl className="divide-y divide-[var(--line-subtle)] pt-1">
+            <dl className="divide-y divide-dotted divide-white/10 pt-1">
               <div className="flex items-center justify-between py-2.5 text-[13.5px]">
                 <dt className="text-[var(--muted)]">Orders</dt>
                 <dd className="font-mono font-semibold tabular-nums text-[var(--ink)]">
@@ -607,7 +607,7 @@ export function WalletView({
       </div>
 
       {hostedReturnNotice && (
-        <div className="liquid-glass-surface-subtle flex items-start gap-2.5 rounded-[10px] border px-4 py-3 text-[13px] text-[var(--ink-secondary)]">
+        <div className="liquid-glass-surface-subtle flex items-start gap-2.5 rounded-[10px] border border-dotted px-4 py-3 text-[13px] text-[var(--ink-secondary)]">
           <Clock className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
           <span>
             Returned from checkout. Balance has been refreshed — check Orders below for payment status.
@@ -616,8 +616,8 @@ export function WalletView({
       )}
 
       {/* 2 & 3. Amount & Payment Flow */}
-      <div className="liquid-glass-surface space-y-5 rounded-[12px] border p-5 sm:p-6">
-        <div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
+      <div className="liquid-glass-surface space-y-5 rounded-[12px] border border-dotted p-5 sm:p-6">
+        <div className="flex items-center justify-between border-b border-dotted border-white/14 pb-3">
           <h2 className="text-[15px] font-bold tracking-[-0.01em] text-[var(--ink)]">
             Add credits
           </h2>
@@ -665,19 +665,19 @@ export function WalletView({
                     }`}
                   >
                     <span
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] border font-mono text-[11px] font-semibold tabular-nums ${
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] border-0 font-mono text-[11px] font-semibold tabular-nums ${
                         active
-                          ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                           : done
-                            ? 'border-[var(--line-strong)] bg-[var(--surface-elevated)] text-[var(--ink)]'
-                            : 'border-[var(--line)] text-[var(--text-muted)]'
+                            ? 'bg-white/[0.1] text-[var(--ink)]'
+                            : 'bg-white/[0.04] text-[var(--text-muted)]'
                       }`}
                     >
                       {idx + 1}
                     </span>
                     <span className="truncate">{item.label}</span>
                     {idx < STEP_LIST.length - 1 && (
-                      <span className="h-px flex-1 bg-[var(--line)]" aria-hidden="true" />
+                      <span className="flex-1 border-t border-dotted border-white/16" aria-hidden="true" />
                     )}
                   </li>
                 );
@@ -716,10 +716,10 @@ export function WalletView({
                         setAmount(bdt);
                         setError(null);
                       }}
-                      className={`flex h-12 items-center justify-center rounded-[10px] border font-mono text-[15px] font-semibold tabular-nums transition-all cursor-pointer ${
+                      className={`flex h-12 items-center justify-center rounded-[10px] font-mono text-[15px] font-semibold tabular-nums transition-all cursor-pointer ${
                         active
-                          ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                          : 'border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]'
+                          ? 'border border-dotted border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                          : 'border-0 bg-white/[0.06] text-[var(--ink-secondary)] hover:bg-white/[0.1] hover:text-[var(--ink)]'
                       }`}
                     >
                       ৳{bdt.toLocaleString('en-US')}
@@ -788,7 +788,7 @@ export function WalletView({
                 )}
 
                 {!directVerifyAvailable && !hostedCheckoutAvailable && (
-                  <p className="rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface-subtle)] px-4 py-3 text-[14px] text-[var(--muted)]">
+                  <p className="rounded-[var(--radius-control)] border border-dotted border-white/14 bg-white/[0.04] px-4 py-3 text-[14px] text-[var(--muted)]">
                     Top-up payments are currently unavailable.
                   </p>
                 )}
@@ -800,7 +800,7 @@ export function WalletView({
         {/* Step 2: Order summary & method selection (strictly from API) */}
         {step === 'order' && order && (
           <div className="space-y-5">
-            <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] pb-4">
+            <div className="flex items-center justify-between gap-3 border-b border-dotted border-white/14 pb-4">
               <div>
                 <p className="text-[12px] text-[var(--muted)]">Order amount</p>
                 <p className="font-mono text-[28px] font-semibold tabular-nums text-[var(--ink)]">
@@ -823,7 +823,7 @@ export function WalletView({
 
             {isExpired ? (
               <div className="space-y-3">
-                <p className="rounded-[var(--radius-control)] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-4 py-3 text-[13px] text-[var(--danger)]">
+                <p className="rounded-[var(--radius-control)] border border-dotted border-[var(--danger)]/40 bg-[var(--danger-bg)] px-4 py-3 text-[13px] text-[var(--danger)]">
                   This order has expired. Start a new order to continue.
                 </p>
                 <button
@@ -852,10 +852,10 @@ export function WalletView({
                               setSelectedMfs(m.id);
                               if (!m.supports_phone_verify) setVerifyMode('trxid');
                             }}
-                            className={`h-11 rounded-[var(--radius-control)] border px-4 text-[14px] font-medium transition-colors cursor-pointer ${
+                            className={`h-11 rounded-[var(--radius-control)] px-4 text-[14px] font-medium transition-colors cursor-pointer ${
                               active
-                                ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--ink)]'
-                                : 'border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)]'
+                                ? 'border border-dotted border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--ink)]'
+                                : 'border-0 bg-white/[0.06] text-[var(--ink-secondary)] hover:bg-white/[0.1] hover:text-[var(--ink)]'
                             }`}
                           >
                             {m.label}
@@ -891,7 +891,7 @@ export function WalletView({
         {/* Step 3: Send money (large number, amount, and copy button) */}
         {step === 'send' && order && activeMethod && (
           <div className="space-y-5">
-            <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] pb-4">
+            <div className="flex items-center justify-between gap-3 border-b border-dotted border-white/14 pb-4">
               <div>
                 <p className="text-[12px] text-[var(--muted)]">
                   {activeMethod.action} · {activeMethod.account_type} ({activeMethod.label})
@@ -916,7 +916,7 @@ export function WalletView({
 
             {isExpired ? (
               <div className="space-y-3">
-                <p className="rounded-[var(--radius-control)] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-4 py-3 text-[13px] text-[var(--danger)]">
+                <p className="rounded-[var(--radius-control)] border border-dotted border-[var(--danger)]/40 bg-[var(--danger-bg)] px-4 py-3 text-[13px] text-[var(--danger)]">
                   This order has expired. Start a new order to continue.
                 </p>
                 <button
@@ -929,7 +929,7 @@ export function WalletView({
               </div>
             ) : (
               <>
-                <div className="flex flex-col gap-3 rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface-elevated)] p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-3 rounded-[var(--radius-panel)] border border-dotted border-white/16 bg-white/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
                     <p className="text-[12px] text-[var(--muted)]">Send to this number</p>
                     <p className="mt-1 font-mono text-[24px] font-semibold tracking-wide text-[var(--ink)] tabular-nums">
@@ -980,7 +980,7 @@ export function WalletView({
         {/* Step 4: Verify (manual submit only, disabled while busy, no auto-retry) */}
         {step === 'verify' && order && activeMethod && (
           <form onSubmit={handleVerify} className="space-y-4">
-            <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] pb-3">
+            <div className="flex items-center justify-between gap-3 border-b border-dotted border-white/14 pb-3">
               <div>
                 <p className="text-[12px] text-[var(--muted)]">{activeMethod.label}</p>
                 <p className="font-mono text-[20px] font-semibold tabular-nums text-[var(--ink)]">
@@ -1000,7 +1000,7 @@ export function WalletView({
 
             {isExpired ? (
               <div className="space-y-3">
-                <p className="rounded-[var(--radius-control)] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-4 py-3 text-[13px] text-[var(--danger)]">
+                <p className="rounded-[var(--radius-control)] border border-dotted border-[var(--danger)]/40 bg-[var(--danger-bg)] px-4 py-3 text-[13px] text-[var(--danger)]">
                   This order has expired. Verification is closed.
                 </p>
                 <button
@@ -1090,7 +1090,7 @@ export function WalletView({
         {/* Step 5: Receipt */}
         {step === 'receipt' && receipt && (
           <div className="space-y-4">
-            <div className="flex items-start gap-3 rounded-[var(--radius-control)] border border-[var(--ok)]/30 bg-[var(--ok-bg)] p-4">
+            <div className="flex items-start gap-3 rounded-[var(--radius-control)] border border-dotted border-[var(--ok)]/40 bg-[var(--ok-bg)] p-4">
               <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--ok)]" strokeWidth={1.5} aria-hidden="true" />
               <div className="space-y-1">
                 <p className="text-[15px] font-semibold text-[var(--ink)]">
@@ -1122,7 +1122,7 @@ export function WalletView({
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-[var(--radius-control)] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[13px] text-[var(--danger)]"
+            className="flex items-start gap-2 rounded-[var(--radius-control)] border border-dotted border-[var(--danger)]/40 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[13px] text-[var(--danger)]"
           >
             <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0" strokeWidth={1.5} aria-hidden="true" />
             <span>{error}</span>
@@ -1132,8 +1132,8 @@ export function WalletView({
 
       {/* 4. History (hidden when signed out — H1; borderless EmptyState — H5) */}
       {token && (
-        <div className="liquid-glass-surface overflow-hidden rounded-[12px] border">
-          <div className="flex items-center justify-between border-b border-[var(--line)] px-5 py-3.5">
+        <div className="liquid-glass-surface overflow-hidden rounded-[12px] border border-dotted">
+          <div className="flex items-center justify-between border-b border-dotted border-white/14 px-5 py-3.5">
             <h2 className="text-[15px] font-bold tracking-[-0.01em] text-[var(--ink)]">History</h2>
             <div className="studio-segmented" role="tablist" aria-label="Wallet history">
               {(['orders', 'ledger'] as const).map((tab) => (
@@ -1170,7 +1170,7 @@ export function WalletView({
                 description="Top-up orders will appear here."
               />
             ) : (
-              <div className="divide-y divide-[var(--line-subtle)]">
+              <div className="divide-y divide-dotted divide-white/10">
                 {orders.map((ord) => {
                   const status = orderStatusMeta(ord.status);
                   const reason = ord.failure_reason
@@ -1215,7 +1215,7 @@ export function WalletView({
               description="Credit additions and deductions appear here."
             />
           ) : (
-            <div className="divide-y divide-[var(--line-subtle)]">
+            <div className="divide-y divide-dotted divide-white/10">
               {ledger.map((entry) => {
                 const isCredit = entry.delta >= 0;
                 const formatted = formatCreditNumber(

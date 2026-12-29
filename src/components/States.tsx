@@ -56,7 +56,7 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="flex flex-col items-center justify-center gap-3 rounded-[12px] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-6 py-8 text-center sm:flex-row sm:justify-between sm:text-left"
+      className="flex flex-col items-center justify-center gap-3 rounded-[12px] border border-dotted border-[var(--danger)]/40 bg-[var(--danger-bg)] px-6 py-8 text-center sm:flex-row sm:justify-between sm:text-left"
     >
       <div className="flex items-start gap-2.5 text-[14px] text-[var(--danger)]">
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />

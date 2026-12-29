@@ -145,10 +145,10 @@ export function SettingsDialog({
     >
       <div className="mx-auto max-w-[680px] space-y-7">
         {/* Account */}
-        <section className="space-y-4 rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] p-5">
+        <section className="space-y-4 rounded-[var(--radius-panel)] border border-dotted border-white/14 bg-white/[0.045] p-5">
           <h3 className="text-[14px] font-semibold text-[var(--ink)]">Account</h3>
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--surface-elevated)] text-[14px] font-semibold text-[var(--ink)]">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.09] text-[14px] font-semibold text-[var(--ink)]">
               {userEmail ? (
                 userEmail.slice(0, 1).toUpperCase()
               ) : (
@@ -209,7 +209,7 @@ export function SettingsDialog({
           </div>
 
           {/* Live Interactive Preview */}
-          <div className="flex flex-col items-center gap-2 rounded-[var(--radius-panel)] border border-[var(--line)] bg-[radial-gradient(ellipse_at_bottom,rgba(215,255,0,0.06),#0A0A0B_70%)] px-3 py-6">
+          <div className="flex flex-col items-center gap-2 rounded-[var(--radius-panel)] border border-dotted border-white/14 bg-[radial-gradient(ellipse_at_bottom,rgba(215,255,0,0.06),rgba(12,12,16,0.82)_70%)] px-3 py-6">
             <div
               className={`${previewSurfaceClass} ${previewWidthClass} flex w-full items-center p-1.5 transition-all duration-200 ${
                 dockPrefs.showLabels ? 'h-[62px]' : 'h-[54px]'
@@ -226,7 +226,6 @@ export function SettingsDialog({
                       active && dockPrefs.indicator === 'pill'
                         ? {
                             background: `linear-gradient(180deg, ${accentPalette.soft} 0%, transparent 120%)`,
-                            border: `1px solid ${accentPalette.border}`,
                             color: accentPalette.fg,
                           }
                         : active
@@ -276,7 +275,7 @@ export function SettingsDialog({
           </div>
 
           {/* Style Controls */}
-          <div className="space-y-4 rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5">
+          <div className="space-y-4 rounded-[var(--radius-panel)] border border-dotted border-white/14 bg-white/[0.045] p-4 sm:p-5">
             {/* Surface */}
             <div className="space-y-2">
               <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--muted)]">
@@ -415,10 +414,10 @@ export function SettingsDialog({
                         onClick={() => updatePref('accent', opt.id)}
                         aria-label={`Accent ${opt.label}`}
                         title={opt.label}
-                        className={`flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-chip)] border transition-colors cursor-pointer ${
+                        className={`flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-chip)] border-0 transition-colors cursor-pointer ${
                           active
-                            ? 'border-white/40 bg-white/[0.09] text-[var(--ink)]'
-                            : 'border-[var(--line)] bg-[var(--surface-elevated)] text-[var(--muted)] hover:border-[var(--line-strong)]'
+                            ? 'bg-white/[0.12] text-[var(--ink)]'
+                            : 'bg-white/[0.05] text-[var(--muted)] hover:bg-white/[0.09]'
                         }`}
                       >
                         <span
@@ -439,7 +438,7 @@ export function SettingsDialog({
             <h4 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--muted)]">
               In dock ({inDockItems.length}/{MAX_BOTTOM_NAV_ITEMS}) — tap icon to swap
             </h4>
-            <div className="divide-y divide-[var(--line)] overflow-hidden rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)]">
+            <div className="divide-y divide-dotted divide-white/12 overflow-hidden rounded-[var(--radius-panel)] border border-dotted border-white/14 bg-white/[0.045]">
               {inDockItems.map((item, idx) => {
                 const activeIconName = resolveNavIconName(item.id, dockPrefs);
                 const canRemove = bottomNavItems.length > MIN_BOTTOM_NAV_ITEMS;
@@ -453,10 +452,10 @@ export function SettingsDialog({
                           onClick={() => setEditingIconId(isPickingIcon ? null : item.id)}
                           aria-label={`Change icon for ${item.label}`}
                           title="Tap to swap Google icon"
-                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors cursor-pointer ${
+                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-0 transition-colors cursor-pointer ${
                             isPickingIcon
-                              ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                              : 'border-[var(--line)] bg-[var(--surface-elevated)] text-[var(--ink)] hover:border-[var(--line-strong)]'
+                              ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                              : 'bg-white/[0.07] text-[var(--ink)] hover:bg-white/[0.12]'
                           }`}
                         >
                           <GoogleIcon name={activeIconName} filled={isPickingIcon} size={21} />
@@ -502,7 +501,7 @@ export function SettingsDialog({
                     </div>
 
                     {isPickingIcon && (
-                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--line-subtle)] pt-3">
+                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-dotted border-white/10 pt-3">
                         {item.iconChoices.map((iconName) => {
                           const selected = activeIconName === iconName;
                           return (
@@ -516,15 +515,14 @@ export function SettingsDialog({
                                 selected
                                   ? {
                                       backgroundColor: accentPalette.soft,
-                                      borderColor: accentPalette.border,
                                       color: accentPalette.fg,
                                     }
                                   : undefined
                               }
-                              className={`flex h-10 w-10 items-center justify-center rounded-full border transition-colors cursor-pointer ${
+                              className={`flex h-10 w-10 items-center justify-center rounded-full border-0 transition-colors cursor-pointer ${
                                 selected
                                   ? ''
-                                  : 'border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--muted)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]'
+                                  : 'bg-white/[0.06] text-[var(--muted)] hover:bg-white/[0.11] hover:text-[var(--ink)]'
                               }`}
                             >
                               <GoogleIcon name={iconName} filled={selected} size={22} />
@@ -545,7 +543,7 @@ export function SettingsDialog({
               <h4 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--muted)]">
                 Available to add
               </h4>
-              <div className="divide-y divide-[var(--line)] overflow-hidden rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)]">
+              <div className="divide-y divide-dotted divide-white/12 overflow-hidden rounded-[var(--radius-panel)] border border-dotted border-white/14 bg-white/[0.045]">
                 {notInDockItems.map((item) => {
                   const canAdd = bottomNavItems.length < MAX_BOTTOM_NAV_ITEMS;
                   return (
@@ -554,7 +552,7 @@ export function SettingsDialog({
                       className="flex items-center justify-between gap-2 px-3 py-2.5"
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--muted)]">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-[var(--muted)]">
                           <GoogleIcon name={resolveNavIconName(item.id, dockPrefs)} size={20} />
                         </span>
                         <div className="min-w-0">
@@ -585,9 +583,9 @@ export function SettingsDialog({
 
         {/* Sign out */}
         {userEmail && (
-          <section className="border-t border-[var(--line)] pt-5">
+          <section className="border-t border-dotted border-white/14 pt-5">
             {confirmingSignOut ? (
-              <div className="space-y-3 rounded-[var(--radius-panel)] border border-[var(--danger)]/35 bg-[var(--danger-bg)] p-4">
+              <div className="space-y-3 rounded-[var(--radius-panel)] border border-dotted border-[var(--danger)]/40 bg-[var(--danger-bg)] p-4">
                 <p className="text-[14px] font-medium text-[var(--danger)]">
                   Sign out of {userEmail}?
                 </p>
@@ -616,7 +614,7 @@ export function SettingsDialog({
               <button
                 type="button"
                 onClick={() => setConfirmingSignOut(true)}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--line)] px-4 text-[14px] font-medium text-[var(--danger)] transition-colors hover:bg-[var(--danger-bg)] cursor-pointer"
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border-0 bg-[var(--danger-bg)]/60 px-4 text-[14px] font-medium text-[var(--danger)] transition-colors hover:bg-[var(--danger-bg)] cursor-pointer"
               >
                 <LogOut className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
                 <span>Sign out</span>

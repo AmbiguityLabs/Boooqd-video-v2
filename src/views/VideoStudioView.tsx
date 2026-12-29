@@ -9,6 +9,7 @@ import {
   Image as ImageIcon,
   ImagePlus,
   Loader2,
+  Maximize2,
   Plus,
   Volume2,
   VolumeX,
@@ -19,6 +20,7 @@ import { ModelLogo } from '../components/ModelLogo';
 import { buildVideoModelListItems, ModelList } from '../components/ModelList';
 import { ErrorState } from '../components/States';
 import { aspectRatioToCss } from '../lib/aspect';
+import { FullScreenPromptEditor } from '../components/studio/FullScreenPromptEditor';
 import { GenerateButton } from '../components/studio/GenerateButton';
 import { ModelSlideRail } from '../components/studio/ModelSlideRail';
 import { StudioFrame } from '../components/studio/StudioFrame';
@@ -115,9 +117,10 @@ export function VideoStudioView({
   );
   const [uploads, setUploads] = useState<UploadedRef[]>(initialDraft.uploads);
 
-  // Picker modal
+  // Picker & full-screen prompt editor modals
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerQuery, setPickerQuery] = useState('');
+  const [promptEditorOpen, setPromptEditorOpen] = useState(false);
 
   // Upload & submit states
   const [uploadingPct, setUploadingPct] = useState<number | null>(null);
@@ -839,7 +842,7 @@ export function VideoStudioView({
       )}
 
       {/* Top borderless Studio header bar */}
-      <div className="relative z-20 flex shrink-0 items-center justify-between gap-2 bg-black/15 px-3 py-1.5 backdrop-blur-md sm:px-5">
+      <div className="relative z-20 flex shrink-0 items-center justify-between gap-2 bg-black/30 px-3 py-1.5 sm:px-5">
         {/* Left: borderless icon-only Video / Image Studio switcher */}
         <div className="inline-flex items-center gap-1">
           <button
@@ -1051,7 +1054,7 @@ export function VideoStudioView({
                         download={`boooqd-${selectedTake.id}.mp4`}
                         aria-label="Download video"
                         title="Download video"
-                        className="absolute right-3 top-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-black/45 text-[var(--ink)] backdrop-blur-sm transition-colors hover:text-[var(--accent)]"
+                        className="absolute right-3 top-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-black/68 text-[var(--ink)] transition-colors hover:text-[var(--accent)]"
                       >
                         <Download className="h-[18px] w-[18px]" strokeWidth={1.85} aria-hidden="true" />
                       </a>
@@ -1072,7 +1075,7 @@ export function VideoStudioView({
         {actionError && (
           <div
             role="alert"
-            className="mx-auto flex w-full max-w-[820px] items-center gap-2 rounded-[12px] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[12.5px] text-[var(--danger)]"
+            className="mx-auto flex w-full max-w-[820px] items-center gap-2 rounded-[12px] border border-dotted border-[var(--danger)]/40 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[12.5px] text-[var(--danger)]"
           >
             <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
             <span>{actionError}</span>
@@ -1129,8 +1132,8 @@ export function VideoStudioView({
             </div>
           )}
 
-          {/* Prompt textarea */}
-          <div>
+          {/* Prompt area (tap to open full-screen editor) */}
+          <div className="relative flex items-start gap-2">
             <label htmlFor="video-prompt-input" className="sr-only">
               Video prompt
             </label>
@@ -1138,13 +1141,29 @@ export function VideoStudioView({
               id="video-prompt-input"
               ref={promptRef}
               dir="auto"
+              readOnly
               value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
+              onClick={() => setPromptEditorOpen(true)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setPromptEditorOpen(true);
+                }
+              }}
               onPaste={handlePromptPaste}
               rows={2}
               placeholder="Describe your video idea, camera motion, or scene…"
-              className="min-h-[44px] max-h-[96px] w-full resize-none overflow-y-auto bg-transparent px-1.5 py-1 text-[14px] leading-snug text-[var(--ink)] placeholder:text-[var(--text-muted)] focus:outline-none"
+              className="min-h-[44px] max-h-[96px] w-full flex-1 resize-none overflow-y-auto bg-transparent px-1.5 py-1 text-[14px] leading-snug text-[var(--ink)] placeholder:text-[var(--text-muted)] focus:outline-none cursor-pointer"
             />
+            <button
+              type="button"
+              onClick={() => setPromptEditorOpen(true)}
+              aria-label="Open full-screen prompt editor"
+              title="Expand prompt"
+              className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border-0 bg-white/[0.05] text-[var(--muted)] transition-colors hover:bg-white/[0.11] hover:text-[var(--ink)] cursor-pointer"
+            >
+              <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+            </button>
           </div>
 
           {/* Bottom inline chip toolbar + Acid-Lime Generate CTA */}
@@ -1279,10 +1298,10 @@ export function VideoStudioView({
                     setSeconds(sec);
                     setOpenInline(null);
                   }}
-                  className={`flex h-12 items-center justify-between rounded-[12px] border px-4 font-mono text-[14px] tabular-nums transition-colors cursor-pointer ${
+                  className={`flex h-12 items-center justify-between rounded-[12px] px-4 font-mono text-[14px] tabular-nums transition-colors cursor-pointer ${
                     isSelected
-                      ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                      : 'border-[var(--line)] bg-[var(--surface-elevated)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]'
+                      ? 'border border-dotted border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'border-0 bg-white/[0.06] text-[var(--ink-secondary)] hover:bg-white/[0.11] hover:text-[var(--ink)]'
                   }`}
                 >
                   <span>{sec}s</span>
@@ -1302,10 +1321,10 @@ export function VideoStudioView({
                     setVideoAspect(ratio);
                     setOpenInline(null);
                   }}
-                  className={`flex h-12 items-center justify-between rounded-[12px] border px-4 font-mono text-[14px] tabular-nums transition-colors cursor-pointer ${
+                  className={`flex h-12 items-center justify-between rounded-[12px] px-4 font-mono text-[14px] tabular-nums transition-colors cursor-pointer ${
                     isSelected
-                      ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                      : 'border-[var(--line)] bg-[var(--surface-elevated)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]'
+                      ? 'border border-dotted border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'border-0 bg-white/[0.06] text-[var(--ink-secondary)] hover:bg-white/[0.11] hover:text-[var(--ink)]'
                   }`}
                 >
                   <span>{ratio}</span>
@@ -1325,10 +1344,10 @@ export function VideoStudioView({
                     setResolution(res);
                     setOpenInline(null);
                   }}
-                  className={`flex h-12 items-center justify-between rounded-[12px] border px-4 font-mono text-[14px] tabular-nums transition-colors cursor-pointer ${
+                  className={`flex h-12 items-center justify-between rounded-[12px] px-4 font-mono text-[14px] tabular-nums transition-colors cursor-pointer ${
                     isSelected
-                      ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                      : 'border-[var(--line)] bg-[var(--surface-elevated)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]'
+                      ? 'border border-dotted border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'border-0 bg-white/[0.06] text-[var(--ink-secondary)] hover:bg-white/[0.11] hover:text-[var(--ink)]'
                   }`}
                 >
                   <span>{res}</span>
@@ -1338,6 +1357,31 @@ export function VideoStudioView({
             })}
         </div>
       </BottomSheet>
+
+      <FullScreenPromptEditor
+        open={promptEditorOpen}
+        kind="video"
+        modelId={selectedModel}
+        modelName={currentModel ? currentModel.name : 'Video Studio'}
+        metaLabel={`${videoAspect} · ${seconds}s · ${resolution}${videoSpec.supportsAudio ? (generateAudio ? ' · Audio' : ' · Muted') : ''}`}
+        prompt={prompt}
+        placeholder="Describe your video idea, camera motion, or scene…"
+        onChange={setPrompt}
+        onPaste={handlePromptPaste}
+        onClose={() => setPromptEditorOpen(false)}
+        onGenerate={executePrimaryAction}
+        generateState={submitState}
+        generating={submitting || estimating || isUploading}
+        uploads={uploads}
+        maxUploads={videoSpec.maxImages}
+        isUploading={isUploading}
+        uploadingPct={uploadingPct}
+        onTriggerUpload={() => fileInputRef.current?.click()}
+        onRemoveUpload={handleRemoveUpload}
+        getUploadLabel={(_ref, idx) =>
+          videoSpec.maxImages === 2 ? (idx === 0 ? 'Start' : 'End') : `Frame ${idx + 1}`
+        }
+      />
     </section>
   );
 }

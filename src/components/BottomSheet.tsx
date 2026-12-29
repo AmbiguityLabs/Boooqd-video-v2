@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useFocusTrap } from '../lib/useFocusTrap';
 
@@ -25,11 +26,11 @@ export function BottomSheet({
   const sheetRef = useRef<HTMLDivElement | null>(null);
   useFocusTrap(sheetRef, open, onClose);
 
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/52 backdrop-blur-md md:items-center md:p-6"
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/70 backdrop-blur-md md:items-center md:p-6"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -40,7 +41,7 @@ export function BottomSheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="liquid-glass-surface-strong sheet-slide-up flex max-h-[84dvh] w-full flex-col overflow-hidden rounded-t-[24px] border border-white/15 text-[var(--ink)] outline-none md:max-h-[78dvh] md:max-w-[500px] md:rounded-[20px]"
+        className="liquid-glass-surface-strong sheet-slide-up flex max-h-[84dvh] w-full flex-col overflow-hidden rounded-t-[24px] border-0 text-[var(--ink)] outline-none md:max-h-[78dvh] md:max-w-[500px] md:rounded-[20px]"
       >
         {/* Mobile drag grabber handle */}
         <div className="flex justify-center pb-1 pt-2.5 md:hidden" aria-hidden="true">
@@ -48,10 +49,10 @@ export function BottomSheet({
         </div>
 
         {/* Sheet Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-3 md:px-5 md:py-3.5">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-dotted border-white/14 px-4 py-3 md:px-5 md:py-3.5">
           <div className="flex min-w-0 items-center gap-2.5">
             {badge && (
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border border-white/12 bg-black/45 text-[var(--accent)]">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-white/[0.08] text-[var(--accent)]">
                 {badge}
               </span>
             )}
@@ -84,6 +85,7 @@ export function BottomSheet({
           {children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

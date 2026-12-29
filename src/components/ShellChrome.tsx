@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   LogIn,
@@ -79,7 +80,7 @@ export function SiteHeader({
 
   return (
     <header className="cinema-header-glass sticky top-0 z-40">
-      <div className="mx-auto flex h-[var(--header-h)] w-full max-w-[1720px] items-center justify-between gap-4 px-3 sm:px-5 lg:px-6">
+      <div className="mx-auto flex h-[var(--header-h)] w-full max-w-[1720px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-5 lg:px-6">
         <div className="flex min-w-0 items-center gap-6 lg:gap-8">
           <button
             type="button"
@@ -113,7 +114,6 @@ export function SiteHeader({
                       ? {
                           backgroundColor: accentPalette.soft,
                           color: accentPalette.fg,
-                          boxShadow: `inset 0 0 0 1px ${accentPalette.border}`,
                         }
                       : undefined
                   }
@@ -666,8 +666,7 @@ export function LiquidGlassBottomBar({
                 style={{
                   transform: dropTransform,
                   background: `linear-gradient(180deg, ${accentPalette.soft} 0%, transparent 120%)`,
-                  borderColor: accentPalette.border,
-                  boxShadow: `inset 0 1px 0 rgba(255,255,255,0.18), 0 6px 18px -8px ${accentPalette.glow}`,
+                  boxShadow: `0 6px 18px -8px ${accentPalette.glow}`,
                 }}
               />
             )}
@@ -761,13 +760,13 @@ export function StudioDialog({
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useFocusTrap(dialogRef, open, onClose);
 
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="liquid-glass-surface-strong screen-enter fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden text-[var(--ink)] outline-none"
+      className="liquid-glass-surface-strong screen-enter fixed inset-0 z-[80] flex h-[100dvh] w-full flex-col overflow-hidden border-0 text-[var(--ink)] outline-none"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -787,7 +786,7 @@ export function StudioDialog({
               </button>
 
               {badge && (
-                <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface-elevated)] text-[var(--ink-secondary)] md:flex">
+                <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-white/[0.08] text-[var(--ink-secondary)] md:flex">
                   {badge}
                 </div>
               )}
@@ -835,6 +834,7 @@ export function StudioDialog({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

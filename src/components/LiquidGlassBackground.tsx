@@ -81,27 +81,24 @@ export function LiquidGlassBackground({ route }: { route: AppRoute }) {
         className="liquid-glass-art absolute inset-0 h-full w-full object-cover"
       />
 
-      {/* Layer 3: Drifting liquid caustic light pools (compositor-only transform) */}
+      {/* Layer 3: Static soft atmospheric caustic light pools (pure radial gradients, zero blur filter lag) */}
       <div
         className="liquid-orb liquid-orb-a"
-        style={{ background: `radial-gradient(circle, ${atmosphere.orbA} 0%, transparent 68%)` }}
+        style={{ background: `radial-gradient(circle, ${atmosphere.orbA} 0%, transparent 66%)` }}
       />
       <div
         className="liquid-orb liquid-orb-b"
-        style={{ background: `radial-gradient(circle, ${atmosphere.orbB} 0%, transparent 68%)` }}
+        style={{ background: `radial-gradient(circle, ${atmosphere.orbB} 0%, transparent 66%)` }}
       />
       <div
         className="liquid-orb liquid-orb-c"
-        style={{ background: `radial-gradient(circle, ${atmosphere.orbC} 0%, transparent 70%)` }}
+        style={{ background: `radial-gradient(circle, ${atmosphere.orbC} 0%, transparent 68%)` }}
       />
 
       {/* Layer 4: Subtle diagonal liquid glass sheen / refraction streaks */}
       <div className="liquid-glass-sheen absolute inset-0" />
 
-      {/* Layer 5: Frosted micro-diffusion veil + optical grain */}
-      <div className="liquid-glass-grain absolute inset-0" />
-
-      {/* Layer 6: Soft contrast vignette preserving crisp text legibility */}
+      {/* Layer 5: Soft contrast vignette preserving crisp text legibility */}
       <div className="liquid-glass-vignette absolute inset-0" />
     </div>
   );

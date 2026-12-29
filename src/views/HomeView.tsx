@@ -260,7 +260,7 @@ function ShowcaseVideoTile({
               type="button"
               onClick={handleTogglePlay}
               aria-label={playing ? `Pause ${item.title}` : `Play ${item.title}`}
-              className="absolute bottom-2.5 left-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-[8px] border border-white/15 bg-black/70 text-[var(--ink)] backdrop-blur-md transition-colors hover:border-[var(--accent-border)] hover:bg-black cursor-pointer"
+              className="absolute bottom-2.5 left-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-[8px] border-0 bg-black/78 text-[var(--ink)] transition-colors hover:bg-black/92 hover:text-[var(--accent)] cursor-pointer"
             >
               {playing ? (
                 <Pause className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden="true" />
@@ -460,7 +460,7 @@ export function HomeView({
               <button
                 type="button"
                 onClick={() => onOpenImage()}
-                className="inline-flex h-[42px] items-center rounded-[9px] border border-white/20 bg-black/55 px-4 text-[12.5px] font-semibold text-[var(--ink)] backdrop-blur-md transition-colors hover:border-[var(--accent-border)] hover:bg-black/80 cursor-pointer"
+                className="inline-flex h-[42px] items-center rounded-[9px] border-0 bg-white/[0.12] px-4 text-[12.5px] font-semibold text-[var(--ink)] transition-colors hover:bg-white/[0.19] cursor-pointer"
               >
                 Create image
               </button>
@@ -488,7 +488,7 @@ export function HomeView({
                 >
                   <div className="relative z-10 flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[9px] border border-white/12 bg-black/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-colors group-hover:border-[var(--accent-border)]">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[9px] border-0 bg-black/58">
                         <ModelLogo modelId={card.id} modelName={card.name} kind={card.kind} size={22} />
                       </span>
                       <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)] transition-colors group-hover:text-[var(--ink-secondary)]">
@@ -496,7 +496,7 @@ export function HomeView({
                       </span>
                     </div>
 
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] border border-white/10 bg-white/[0.03] text-[var(--text-muted)] transition-all duration-200 group-hover:border-[var(--accent-border)] group-hover:bg-[var(--accent-soft)] group-hover:text-[var(--accent)]">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] border-0 bg-white/[0.06] text-[var(--text-muted)] transition-all duration-200 group-hover:bg-[var(--accent-soft)] group-hover:text-[var(--accent)]">
                       <ArrowUpRight
                         className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
                         strokeWidth={1.9}
@@ -533,7 +533,7 @@ export function HomeView({
             }`}
           >
             <div className="relative z-10 mx-auto flex max-w-[820px] flex-col items-center gap-5">
-              <div className="flex h-14 w-14 items-center justify-center rounded-[14px] border border-white/14 bg-black/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_14px_34px_rgba(0,0,0,0.65)]">
+              <div className="flex h-14 w-14 items-center justify-center rounded-[14px] border-0 bg-white/[0.09] shadow-[0_14px_34px_rgba(0,0,0,0.55)]">
                 <ModelLogo
                   modelId={spotlightModel.id}
                   modelName={spotlightModel.name}
@@ -628,7 +628,7 @@ export function HomeView({
                         {mood.subtitle}
                       </p>
                     </div>
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border border-white/15 bg-black/50 text-[var(--accent)]">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border-0 bg-white/[0.09] text-[var(--accent)]">
                       <ArrowUpRight className="h-4 w-4 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" strokeWidth={1.9} aria-hidden="true" />
                     </span>
                   </div>

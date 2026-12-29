@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertCircle,
   CheckCircle2,
@@ -126,6 +127,7 @@ export function AuthSheet({
   const [slideIdx, setSlideIdx] = useState(0);
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const backdropMouseDownRef = useRef(false);
   useFocusTrap(dialogRef, open, onClose);
 
   useEffect(() => {
@@ -217,21 +219,29 @@ export function AuthSheet({
         ? 'Create account'
         : 'Sign in';
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/58 backdrop-blur-md lg:p-6"
+      className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-black/74 backdrop-blur-md lg:p-6"
+      onMouseDown={(e) => {
+        backdropMouseDownRef.current = e.target === e.currentTarget;
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (backdropMouseDownRef.current && e.target === e.currentTarget) {
+          onClose();
+        }
+        backdropMouseDownRef.current = false;
       }}
     >
-      {/* Centered liquid glass split modal on desktop, full-screen sheet on mobile */}
+      {/* Centered translucent-opaque split modal on desktop, full-screen sheet on mobile */}
       <div
         ref={dialogRef}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Account sign-in"
-        className="liquid-glass-surface-strong screen-enter relative flex h-[100dvh] w-full flex-col overflow-y-auto text-[var(--ink)] outline-none lg:grid lg:h-auto lg:min-h-[600px] lg:max-w-[920px] lg:grid-cols-[1.06fr_1fr] lg:overflow-hidden lg:rounded-[18px] lg:border lg:border-white/15"
+        className="liquid-glass-surface-strong screen-enter relative flex min-h-[100dvh] w-full flex-col overflow-y-auto text-[var(--ink)] outline-none lg:my-auto lg:grid lg:h-auto lg:max-h-[min(90dvh,680px)] lg:min-h-[560px] lg:max-w-[920px] lg:grid-cols-[1.06fr_1fr] lg:overflow-hidden lg:rounded-[20px] lg:border lg:border-dotted lg:border-white/18"
       >
         {/* Left visual showcase (strictly sharp 0px imagery + segmented progress selector) */}
         <div className="relative hidden overflow-hidden rounded-none bg-black lg:flex lg:flex-col lg:justify-end">
@@ -281,14 +291,14 @@ export function AuthSheet({
         </div>
 
         {/* Right auth column */}
-        <div className="relative flex flex-1 flex-col justify-between px-5 pb-[max(28px,env(safe-area-inset-bottom))] pt-5 sm:px-8 lg:px-10 lg:py-8">
+        <div className="relative flex flex-1 flex-col justify-between overflow-y-auto px-5 pb-[max(28px,env(safe-area-inset-bottom))] pt-5 sm:px-8 lg:px-10 lg:py-8">
           {/* Top close button */}
-          <div className="sticky top-0 z-20 -mx-5 flex items-center justify-end bg-black/25 px-5 py-2 backdrop-blur-md sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none">
+          <div className="sticky top-0 z-20 -mx-5 flex items-center justify-end bg-black/60 px-5 py-2 sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:py-0">
             <button
               type="button"
               onClick={onClose}
               aria-label="Close sign-in"
-              className="flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--ink)] cursor-pointer"
+              className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-white/[0.06] text-[var(--muted)] transition-colors hover:bg-white/[0.12] hover:text-[var(--ink)] cursor-pointer"
             >
               <X className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
             </button>
@@ -296,7 +306,7 @@ export function AuthSheet({
 
           <div className="mx-auto flex w-full max-w-[340px] flex-col gap-5 py-4 lg:py-2">
             {/* Compact sharp 0px banner on mobile */}
-            <div className="relative aspect-[16/8] w-full overflow-hidden rounded-none border border-white/10 bg-black lg:hidden">
+            <div className="relative aspect-[16/8] w-full overflow-hidden rounded-[12px] bg-black/60 lg:hidden">
               <img
                 src={activeSlide.src}
                 alt={activeSlide.alt}
@@ -315,7 +325,7 @@ export function AuthSheet({
 
             {/* Centered logo + heading (Higgsfield 05) */}
             <header className="flex flex-col items-center gap-2.5 text-center">
-              <div className="flex h-11 w-11 items-center justify-center rounded-[12px] border border-white/12 bg-[#18181B]">
+              <div className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-white/[0.08]">
                 <BrandLogo className="h-6 w-6" />
               </div>
               <div className="space-y-1">
@@ -331,7 +341,7 @@ export function AuthSheet({
             {!configured && (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 rounded-[10px] border border-[var(--warn)]/30 bg-[var(--warn-bg)] px-3.5 py-2.5 text-[13px] text-[var(--warn)]"
+                className="flex items-start gap-2.5 rounded-[10px] border border-dotted border-[var(--warn)]/40 bg-[var(--warn-bg)] px-3.5 py-2.5 text-[13px] text-[var(--warn)]"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
                 <span>Sign-in is not configured in this environment.</span>
@@ -343,7 +353,7 @@ export function AuthSheet({
               type="button"
               disabled={formDisabled}
               onClick={() => void handleGoogle()}
-              className="flex h-[46px] w-full items-center justify-center gap-2.5 rounded-[10px] border border-white/14 bg-[#1A1A1E] px-4 text-[13.5px] font-semibold text-[var(--ink)] transition-colors hover:border-white/25 hover:bg-[#222228] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex h-[46px] w-full items-center justify-center gap-2.5 rounded-[10px] border-0 bg-white/[0.09] px-4 text-[13.5px] font-semibold text-[var(--ink)] transition-colors hover:bg-white/[0.14] cursor-pointer disabled:bg-white/[0.04] disabled:text-[var(--muted)] disabled:cursor-not-allowed"
             >
               {googleBusy ? (
                 <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.7} aria-hidden="true" />
@@ -354,11 +364,11 @@ export function AuthSheet({
             </button>
 
             <div className="flex items-center gap-3" aria-hidden="true">
-              <span className="h-px flex-1 bg-white/10" />
+              <span className="flex-1 border-t border-dotted border-white/16" />
               <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--muted)]">
                 or
               </span>
-              <span className="h-px flex-1 bg-white/10" />
+              <span className="flex-1 border-t border-dotted border-white/16" />
             </div>
 
             {/* Strictly real wired Email / Password / Magic Link form */}
@@ -432,7 +442,7 @@ export function AuthSheet({
               {error && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-[10px] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[12.5px] text-[var(--danger)]"
+                  className="flex items-start gap-2 rounded-[10px] border border-dotted border-[var(--danger)]/40 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[12.5px] text-[var(--danger)]"
                 >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
                   <span>{error}</span>
@@ -440,7 +450,7 @@ export function AuthSheet({
               )}
 
               {message && (
-                <div className="flex items-start gap-2 rounded-[10px] border border-[var(--ok)]/30 bg-[var(--ok-bg)] px-3.5 py-2.5 text-[12.5px] text-[var(--ok)]">
+                <div className="flex items-start gap-2 rounded-[10px] border border-dotted border-[var(--ok)]/40 bg-[var(--ok-bg)] px-3.5 py-2.5 text-[12.5px] text-[var(--ok)]">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
                   <span>{message}</span>
                 </div>
@@ -492,6 +502,7 @@ export function AuthSheet({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
