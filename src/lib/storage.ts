@@ -1,9 +1,45 @@
-import type { ActiveTrackedJob, ImageDraft, PromptCacheEntry, VideoDraft } from '../types/studio';
+import type { ActiveTrackedJob, ImageDraft, PromptCacheEntry, UploadedRef, VideoDraft, VideoJobItem } from '../types/studio';
 
 const VIDEO_DRAFT_KEY = 'boooqd.draft.video.v1';
 const IMAGE_DRAFT_KEY = 'boooqd.draft.image.v1';
 const ACTIVE_JOBS_KEY = 'boooqd.jobs.active.v1';
 const PROMPT_CACHE_KEY = 'boooqd.prompts.cache.v1';
+const VIDEO_TAKES_PREFIX = 'boooqd.takes.video.v1.';
+const IMAGE_TAKES_PREFIX = 'boooqd.takes.image.v1.';
+const MAX_VIDEO_TAKES = 8;
+const MAX_IMAGE_TAKES = 8;
+
+export interface ImageTake {
+  id: string;
+  createdAt: number;
+  status: VideoJobItem['status'];
+  model: string;
+  prompt: string;
+  aspect_ratio: string;
+  values: Record<string, unknown>;
+  uploads: UploadedRef[];
+  cost?: number | null;
+  refunded_credits?: number | null;
+  has_asset?: boolean;
+  errorMessage?: string | null;
+}
+
+export interface VideoTake {
+  id: string;
+  createdAt: number;
+  status: VideoJobItem['status'];
+  model: string;
+  prompt: string;
+  seconds: number;
+  resolution: string;
+  aspect_ratio: string;
+  generate_audio: boolean;
+  uploads: UploadedRef[];
+  cost?: number | null;
+  refunded_credits?: number | null;
+  video_key?: string | null;
+  errorMessage?: string | null;
+}
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -24,7 +60,7 @@ function writeJson(key: string, value: unknown): void {
 }
 
 export const DEFAULT_VIDEO_DRAFT: VideoDraft = {
-  model: 'kling-v4.5-preview',
+  model: '',
   prompt: '',
   seconds: 5,
   resolution: '1080p',
@@ -104,4 +140,71 @@ export function cacheJobPrompt(id: string, entry: PromptCacheEntry): void {
 export function getCachedJobPrompt(id: string): PromptCacheEntry | null {
   const map = readJson<Record<string, PromptCacheEntry>>(PROMPT_CACHE_KEY, {});
   return map[id] ?? null;
+}
+
+function videoTakesStorageKey(userKey: string): string {
+  const safe = userKey.trim().toLowerCase() || 'anon';
+  return `${VIDEO_TAKES_PREFIX}${safe}`;
+}
+
+export function loadVideoTakes(userKey: string): VideoTake[] {
+  if (!userKey.trim()) return [];
+  const list = readJson<unknown[]>(videoTakesStorageKey(userKey), []);
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((item): item is VideoTake => Boolean(item && typeof item === 'object' && typeof (item as VideoTake).id === 'string'))
+    .slice(-MAX_VIDEO_TAKES)
+    .map((take) => ({
+      ...take,
+      uploads: Array.isArray(take.uploads)
+        ? take.uploads
+            .filter((u) => u && typeof u.key === 'string')
+            .map((u) => ({ ...u, previewUrl: '' }))
+        : [],
+    }));
+}
+
+export function saveVideoTakes(userKey: string, takes: VideoTake[]): void {
+  if (!userKey.trim()) return;
+  const trimmed = takes.slice(-MAX_VIDEO_TAKES).map((take) => ({
+    ...take,
+    uploads: Array.isArray(take.uploads)
+      ? take.uploads.map((u) => ({ ...u, previewUrl: '' }))
+      : [],
+  }));
+  writeJson(videoTakesStorageKey(userKey), trimmed);
+}
+
+function imageTakesStorageKey(userKey: string): string {
+  const safe = userKey.trim().toLowerCase() || 'anon';
+  return `${IMAGE_TAKES_PREFIX}${safe}`;
+}
+
+export function loadImageTakes(userKey: string): ImageTake[] {
+  if (!userKey.trim()) return [];
+  const list = readJson<unknown[]>(imageTakesStorageKey(userKey), []);
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((item): item is ImageTake => Boolean(item && typeof item === 'object' && typeof (item as ImageTake).id === 'string'))
+    .slice(-MAX_IMAGE_TAKES)
+    .map((take) => ({
+      ...take,
+      values: take.values && typeof take.values === 'object' ? take.values : {},
+      uploads: Array.isArray(take.uploads)
+        ? take.uploads
+            .filter((u) => u && typeof u.key === 'string')
+            .map((u) => ({ ...u, previewUrl: '' }))
+        : [],
+    }));
+}
+
+export function saveImageTakes(userKey: string, takes: ImageTake[]): void {
+  if (!userKey.trim()) return;
+  const trimmed = takes.slice(-MAX_IMAGE_TAKES).map((take) => ({
+    ...take,
+    uploads: Array.isArray(take.uploads)
+      ? take.uploads.map((u) => ({ ...u, previewUrl: '' }))
+      : [],
+  }));
+  writeJson(imageTakesStorageKey(userKey), trimmed);
 }

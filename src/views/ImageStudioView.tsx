@@ -1,0 +1,1674 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  Check,
+  ChevronDown,
+  Download,
+  Image as ImageIcon,
+  ImagePlus,
+  Loader2,
+  Maximize2,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import { StudioDialog } from '../components/ShellChrome';
+import { ErrorState, Skeleton } from '../components/States';
+import { GenerateButton } from '../components/studio/GenerateButton';
+import { StudioFrame } from '../components/studio/StudioFrame';
+import { TakesStrip } from '../components/studio/TakesStrip';
+import {
+  computeGenerateButtonState,
+  isActiveStatus,
+  MAX_TAKES,
+  sliceGraphemes,
+} from '../components/studio/studioUtils';
+import { useStudioPolling } from '../components/studio/useStudioPolling';
+import {
+  ApiError,
+  cancelGeneration,
+  createGeneration,
+  estimateGeneration,
+  fetchAuthedMediaBlob,
+  fetchCatalogModelDetail,
+  formatCreditNumber,
+  formatCreditsToBdt,
+  generateIdempotencyKey,
+  getGeneration,
+  uploadMediaFile,
+} from '../lib/api';
+import { useAuth } from '../lib/auth';
+import {
+  buildDefaultImageValues,
+  deriveImageFamily,
+  formatModelName,
+  getSchemaFieldType,
+  humanizeFieldName,
+  reconcileValuesForSchema,
+} from '../lib/schema';
+import {
+  cacheJobPrompt,
+  loadImageDraft,
+  loadImageTakes,
+  saveImageDraft,
+  saveImageTakes,
+  type ImageTake,
+} from '../lib/storage';
+import type {
+  CatalogImageModel,
+  EstimateResult,
+  JsonSchema,
+  JsonSchemaProperty,
+  UploadedRef,
+} from '../types/studio';
+
+const COUNT_FIELD_KEYS = new Set(['n', 'num_images', 'count', 'output_count']);
+const IMAGE_FIELD_KEYS = ['images', 'image_urls', 'reference_images', 'image'] as const;
+
+interface ClassifiedSchema {
+  aspectKey: string | null;
+  aspectProp: JsonSchemaProperty | null;
+  qualityKey: string | null;
+  qualityProp: JsonSchemaProperty | null;
+  resolutionKey: string | null;
+  resolutionProp: JsonSchemaProperty | null;
+  countKeys: string[];
+  imageKey: (typeof IMAGE_FIELD_KEYS)[number] | null;
+  imageMaxItems: number;
+  settingsFields: { key: string; prop: JsonSchemaProperty; kind: 'enum' | 'boolean' | 'number' | 'integer' | 'string' }[];
+  unrenderableRequired: string[];
+  promptRequired: boolean;
+}
+
+function classifyImageSchema(schema: JsonSchema | null): ClassifiedSchema {
+  const empty: ClassifiedSchema = {
+    aspectKey: null,
+    aspectProp: null,
+    qualityKey: null,
+    qualityProp: null,
+    resolutionKey: null,
+    resolutionProp: null,
+    countKeys: [],
+    imageKey: null,
+    imageMaxItems: 0,
+    settingsFields: [],
+    unrenderableRequired: [],
+    promptRequired: true,
+  };
+  if (!schema || !schema.properties) return empty;
+
+  const props = schema.properties;
+  const required = Array.isArray(schema.required) ? schema.required : [];
+
+  const aspectKey = props.aspect_ratio && Array.isArray(props.aspect_ratio.enum)
+    ? 'aspect_ratio'
+    : props.ratio && Array.isArray(props.ratio.enum)
+      ? 'ratio'
+      : null;
+  const aspectProp = aspectKey ? props[aspectKey] : null;
+
+  const qualityKey = props.quality && Array.isArray(props.quality.enum) ? 'quality' : null;
+  const qualityProp = qualityKey ? props[qualityKey] : null;
+
+  const resolutionKey = props.resolution && Array.isArray(props.resolution.enum)
+    ? 'resolution'
+    : !props.resolution && props.size && Array.isArray(props.size.enum)
+      ? 'size'
+      : null;
+  const resolutionProp = resolutionKey ? props[resolutionKey] : null;
+
+  const countKeys = Object.keys(props).filter((k) => COUNT_FIELD_KEYS.has(k));
+
+  let imageKey: (typeof IMAGE_FIELD_KEYS)[number] | null = null;
+  let imageMaxItems = 0;
+  for (const k of IMAGE_FIELD_KEYS) {
+    if (props[k]) {
+      imageKey = k;
+      imageMaxItems = k === 'image' ? 1 : Math.max(1, props[k].maxItems ?? 1);
+      break;
+    }
+  }
+
+  const handled = new Set<string>([
+    'model',
+    'prompt',
+    ...countKeys,
+    ...(aspectKey ? [aspectKey] : []),
+    ...(qualityKey ? [qualityKey] : []),
+    ...(resolutionKey ? [resolutionKey] : []),
+    ...(imageKey ? [imageKey] : []),
+  ]);
+
+  const settingsFields: ClassifiedSchema['settingsFields'] = [];
+  const renderable = new Set<string>(['model', 'prompt', ...countKeys]);
+  if (aspectKey) renderable.add(aspectKey);
+  if (qualityKey) renderable.add(qualityKey);
+  if (resolutionKey) renderable.add(resolutionKey);
+  if (imageKey) renderable.add(imageKey);
+
+  for (const [key, prop] of Object.entries(props)) {
+    if (handled.has(key)) continue;
+    if (Array.isArray(prop.enum) && prop.enum.length > 0) {
+      settingsFields.push({ key, prop, kind: 'enum' });
+      renderable.add(key);
+      continue;
+    }
+    const type = getSchemaFieldType(prop);
+    if (type === 'boolean') {
+      settingsFields.push({ key, prop, kind: 'boolean' });
+      renderable.add(key);
+    } else if (type === 'integer') {
+      settingsFields.push({ key, prop, kind: 'integer' });
+      renderable.add(key);
+    } else if (type === 'number') {
+      settingsFields.push({ key, prop, kind: 'number' });
+      renderable.add(key);
+    } else if (type === 'string') {
+      settingsFields.push({ key, prop, kind: 'string' });
+      renderable.add(key);
+    }
+  }
+
+  const unrenderableRequired = required.filter((k) => !renderable.has(k));
+
+  return {
+    aspectKey,
+    aspectProp,
+    qualityKey,
+    qualityProp,
+    resolutionKey,
+    resolutionProp,
+    countKeys,
+    imageKey,
+    imageMaxItems,
+    settingsFields,
+    unrenderableRequired,
+    promptRequired: required.includes('prompt'),
+  };
+}
+
+function buildStrictSchemaInput(
+  schema: JsonSchema,
+  classified: ClassifiedSchema,
+  values: Record<string, unknown>,
+  promptText: string,
+  uploads: UploadedRef[],
+): Record<string, unknown> {
+  const props = schema.properties || {};
+  const input: Record<string, unknown> = {};
+
+  for (const [key, prop] of Object.entries(props)) {
+    if (key === 'model') continue;
+    if (key === 'prompt') {
+      if (promptText || classified.promptRequired) input.prompt = promptText;
+      continue;
+    }
+    if (COUNT_FIELD_KEYS.has(key)) {
+      // Backend /api/v1/assets/:id serves only 1 authenticated image blob -> always send 1
+      input[key] = 1;
+      continue;
+    }
+    if (key === classified.imageKey) {
+      const imageKeys = uploads
+        .filter((u) => u.kind === 'image')
+        .map((u) => u.key)
+        .slice(0, classified.imageMaxItems);
+      if (imageKeys.length > 0) {
+        input[key] = key === 'image' ? imageKeys[0] : imageKeys;
+      }
+      continue;
+    }
+    const val = values[key];
+    if (val === undefined || val === null || val === '') continue;
+    const type = getSchemaFieldType(prop);
+    if (type === 'integer' || type === 'number') {
+      const n = Number(val);
+      if (!Number.isFinite(n)) continue;
+      if (type === 'integer' && !Number.isInteger(n)) continue;
+      if (prop.minimum !== undefined && n < prop.minimum) continue;
+      if (prop.maximum !== undefined && n > prop.maximum) continue;
+      input[key] = n;
+    } else if (type === 'boolean') {
+      if (typeof val === 'boolean') input[key] = val;
+    } else if (type === 'string' || Array.isArray(prop.enum)) {
+      input[key] = val;
+    }
+  }
+
+  return input;
+}
+
+interface ImageStudioViewProps {
+  imageModels: CatalogImageModel[];
+  creditsPerBdt: number | null;
+  walletBalance: number | null;
+  initialPrompt?: string;
+  initialModel?: string;
+  initialAspectRatio?: string;
+  onRequireAuth: (note?: string) => void;
+  onWalletUpdated: () => void;
+  onOpenWallet: () => void;
+}
+
+export function ImageStudioView({
+  imageModels,
+  creditsPerBdt,
+  walletBalance,
+  initialPrompt,
+  initialModel,
+  initialAspectRatio,
+  onRequireAuth,
+  onWalletUpdated,
+  onOpenWallet,
+}: ImageStudioViewProps) {
+  const { user, token } = useAuth();
+  const userKey = user?.id || user?.email || '';
+
+  const initialDraft = useMemo(() => loadImageDraft(), []);
+
+  // Draft / composer state
+  const [selectedModel, setSelectedModel] = useState<string>(initialModel || initialDraft.model);
+  const [prompt, setPrompt] = useState<string>(initialPrompt ?? initialDraft.prompt);
+  const [values, setValues] = useState<Record<string, unknown>>(initialDraft.values);
+  const [uploads, setUploads] = useState<UploadedRef[]>(initialDraft.uploads);
+
+  // Schema loading state
+  const [schema, setSchema] = useState<JsonSchema | null>(null);
+  const [schemaLoading, setSchemaLoading] = useState(false);
+  const [schemaError, setSchemaError] = useState<string | null>(null);
+  const [schemaRetryTick, setSchemaRetryTick] = useState(0);
+  const [resetNote, setResetNote] = useState<string | null>(null);
+
+  // Modals (all full-screen StudioDialog with focus trap)
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerQuery, setPickerQuery] = useState('');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [optionDialogKey, setOptionDialogKey] = useState<'aspect' | 'quality' | 'resolution' | null>(null);
+  const [zoomOpen, setZoomOpen] = useState(false);
+
+  // Upload & submit states
+  const [uploadingPct, setUploadingPct] = useState<number | null>(null);
+  const [dragActive, setDragActive] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [canceling, setCanceling] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  // Pricing estimate
+  const [estimate, setEstimate] = useState<EstimateResult | null>(null);
+  const [estimating, setEstimating] = useState(false);
+  const [estimateError, setEstimateError] = useState(false);
+  const [estimateTick, setEstimateTick] = useState(0);
+
+  // Per-user takes (separate localStorage key from video)
+  const [takes, setTakes] = useState<ImageTake[]>(() => (userKey ? loadImageTakes(userKey) : []));
+  const [selectedTakeId, setSelectedTakeId] = useState<string | null>(() => {
+    if (!userKey) return null;
+    const saved = loadImageTakes(userKey);
+    const active = [...saved].reverse().find((t) => isActiveStatus(t.status));
+    return active ? active.id : null;
+  });
+
+  // Active image blob state
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imageMime, setImageMime] = useState<string>('image/png');
+  const [mediaLoading, setMediaLoading] = useState(false);
+  const [mediaError, setMediaError] = useState<string | null>(null);
+  const [mediaRetryTick, setMediaRetryTick] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  // Magic moment
+  const [flyingPrompt, setFlyingPrompt] = useState<{ id: number; text: string } | null>(null);
+  const flyTimerRef = useRef<number | null>(null);
+
+  // Mobile soft keyboard offset
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  // Refs
+  const promptRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const imageBlobRef = useRef<{ url: string; blob?: Blob } | null>(null);
+  const idemRef = useRef<{ payload: string; key: string } | null>(null);
+  const takesRef = useRef<ImageTake[]>(takes);
+  takesRef.current = takes;
+  const userKeyRef = useRef<string>(userKey);
+  userKeyRef.current = userKey;
+  const pendingAspectRef = useRef<string | null>(initialAspectRatio || null);
+
+  // External presets
+  useEffect(() => {
+    if (initialPrompt !== undefined && initialPrompt !== '') setPrompt(initialPrompt);
+  }, [initialPrompt]);
+
+  useEffect(() => {
+    if (initialModel) setSelectedModel(initialModel);
+  }, [initialModel]);
+
+  useEffect(() => {
+    if (initialAspectRatio) pendingAspectRef.current = initialAspectRatio;
+  }, [initialAspectRatio]);
+
+  // Auto-select first enabled model when missing
+  useEffect(() => {
+    if (initialModel) return;
+    if (!imageModels.length) return;
+    if (!selectedModel) {
+      const firstEnabled = imageModels.find((m) => m.enabled);
+      if (firstEnabled) setSelectedModel(firstEnabled.id);
+    }
+  }, [imageModels, selectedModel, initialModel]);
+
+  // Reload per-user takes on auth user change
+  useEffect(() => {
+    if (!userKey) {
+      setTakes([]);
+      setSelectedTakeId(null);
+      return;
+    }
+    const loaded = loadImageTakes(userKey);
+    setTakes(loaded);
+    const active = [...loaded].reverse().find((t) => isActiveStatus(t.status));
+    setSelectedTakeId(active ? active.id : null);
+  }, [userKey]);
+
+  const currentModel = useMemo(
+    () => imageModels.find((m) => m.id === selectedModel) || null,
+    [imageModels, selectedModel],
+  );
+  const hasEnabledModel = Boolean(currentModel && currentModel.enabled);
+
+  // Fetch exact model input_schema
+  useEffect(() => {
+    if (!selectedModel) {
+      setSchema(null);
+      setSchemaLoading(false);
+      setSchemaError(null);
+      return;
+    }
+
+    const applyLoadedSchema = (nextSchema: JsonSchema | null) => {
+      if (!nextSchema) {
+        setSchema(null);
+        setSchemaError('Model schema is unavailable.');
+        return;
+      }
+      setSchema(nextSchema);
+      setSchemaError(null);
+      setValues((prev) => {
+        const reconciled = reconcileValuesForSchema(prev, nextSchema);
+        const nextValues =
+          Object.keys(reconciled.values).length > 0
+            ? reconciled.values
+            : buildDefaultImageValues(nextSchema);
+
+        const nextAspectKey = nextSchema.properties?.aspect_ratio
+          ? 'aspect_ratio'
+          : nextSchema.properties?.ratio
+            ? 'ratio'
+            : null;
+        if (pendingAspectRef.current && nextAspectKey) {
+          const allowed = nextSchema.properties?.[nextAspectKey]?.enum;
+          if (!Array.isArray(allowed) || allowed.includes(pendingAspectRef.current)) {
+            nextValues[nextAspectKey] = pendingAspectRef.current;
+          }
+          pendingAspectRef.current = null;
+        }
+
+        const filteredResets = reconciled.resetFields.filter(
+          (name) => name !== 'Count' && name !== 'Reference image' && name !== 'Reference images',
+        );
+        if (filteredResets.length > 0) {
+          setResetNote(`Reset for this model: ${filteredResets.join(', ')}`);
+        } else {
+          setResetNote(null);
+        }
+        return nextValues;
+      });
+    };
+
+    const cachedSchema = imageModels.find((m) => m.id === selectedModel)?.input_schema || null;
+    if (cachedSchema && schemaRetryTick === 0) {
+      setSchemaLoading(false);
+      applyLoadedSchema(cachedSchema);
+      return;
+    }
+
+    const ctrl = new AbortController();
+    setSchema(null);
+    setSchemaError(null);
+    setSchemaLoading(true);
+    fetchCatalogModelDetail('image', selectedModel, ctrl.signal)
+      .then((detail) => {
+        if (ctrl.signal.aborted) return;
+        applyLoadedSchema(detail?.input_schema || null);
+      })
+      .catch((err) => {
+        if (ctrl.signal.aborted) return;
+        setSchema(null);
+        setSchemaError(err instanceof ApiError ? err.message : 'Could not load model controls.');
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setSchemaLoading(false);
+      });
+
+    return () => ctrl.abort();
+  }, [selectedModel, imageModels, schemaRetryTick]);
+
+  const classified = useMemo(() => classifyImageSchema(schema), [schema]);
+
+  // Persist draft edits
+  useEffect(() => {
+    saveImageDraft({
+      model: selectedModel,
+      prompt,
+      values,
+      uploads,
+    });
+  }, [selectedModel, prompt, values, uploads]);
+
+  // Auto-grow prompt textarea up to 4 lines
+  useEffect(() => {
+    const el = promptRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const maxHeight = 112; // ~4 lines with padding
+    el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`;
+  }, [prompt]);
+
+  // Cleanup blob URL on unmount
+  useEffect(() => {
+    return () => {
+      if (imageBlobRef.current?.url) {
+        URL.revokeObjectURL(imageBlobRef.current.url);
+        imageBlobRef.current = null;
+      }
+      if (flyTimerRef.current) window.clearTimeout(flyTimerRef.current);
+    };
+  }, []);
+
+  // Track mobile virtual keyboard via visualViewport
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const onResize = () => {
+      setKeyboardOpen(window.innerHeight - vv.height > 120);
+    };
+    onResize();
+    vv.addEventListener('resize', onResize);
+    return () => vv.removeEventListener('resize', onResize);
+  }, []);
+
+  const activeAspect = useMemo(() => {
+    if (classified.aspectKey) {
+      const v = values[classified.aspectKey];
+      if (typeof v === 'string' && v) return v;
+      if (typeof classified.aspectProp?.default === 'string') return classified.aspectProp.default;
+      if (Array.isArray(classified.aspectProp?.enum) && classified.aspectProp.enum.length > 0) {
+        return String(classified.aspectProp.enum[0]);
+      }
+    }
+    return '1:1';
+  }, [classified.aspectKey, classified.aspectProp, values]);
+
+  const unrenderableBlocked = classified.unrenderableRequired.length > 0;
+  const schemaBlocked = schemaLoading || Boolean(schemaError) || !schema || unrenderableBlocked;
+
+  // Live cost estimate strictly from schema fields
+  const trimmedPrompt = prompt.trim();
+  const estimateInputJson = useMemo(() => {
+    if (!schema || !hasEnabledModel) return null;
+    const input = buildStrictSchemaInput(
+      schema,
+      classified,
+      values,
+      trimmedPrompt || 'preview',
+      uploads,
+    );
+    return JSON.stringify(input);
+  }, [schema, hasEnabledModel, classified, values, trimmedPrompt, uploads]);
+
+  useEffect(() => {
+    if (!hasEnabledModel || !selectedModel || !estimateInputJson || schemaLoading || schemaError || unrenderableBlocked) {
+      setEstimate(null);
+      setEstimating(false);
+      setEstimateError(false);
+      return;
+    }
+
+    setEstimate(null);
+    setEstimateError(false);
+    setEstimating(true);
+    const ctrl = new AbortController();
+    const parsedInput = JSON.parse(estimateInputJson) as Record<string, unknown>;
+    const timer = window.setTimeout(() => {
+      estimateGeneration(
+        { category: 'image', model: selectedModel, input: parsedInput },
+        token,
+        ctrl.signal,
+      )
+        .then((res) => {
+          if (ctrl.signal.aborted) return;
+          if (!res || res.valid === false || res.enabled === false || res.cost_credits == null) {
+            setEstimate(null);
+            setEstimateError(true);
+          } else {
+            setEstimate(res);
+            setEstimateError(false);
+          }
+        })
+        .catch(() => {
+          if (!ctrl.signal.aborted) {
+            setEstimate(null);
+            setEstimateError(true);
+          }
+        })
+        .finally(() => {
+          if (!ctrl.signal.aborted) setEstimating(false);
+        });
+    }, 280);
+
+    return () => {
+      ctrl.abort();
+      window.clearTimeout(timer);
+    };
+  }, [hasEnabledModel, selectedModel, estimateInputJson, schemaLoading, schemaError, unrenderableBlocked, token, estimateTick]);
+
+  const mutateTakes = useCallback((updater: (prev: ImageTake[]) => ImageTake[]) => {
+    setTakes((prev) => {
+      const next = updater(prev).slice(-MAX_TAKES);
+      if (userKeyRef.current) saveImageTakes(userKeyRef.current, next);
+      return next;
+    });
+  }, []);
+
+  const selectedTake = useMemo(
+    () => (selectedTakeId ? takes.find((t) => t.id === selectedTakeId) || null : null),
+    [takes, selectedTakeId],
+  );
+
+  // Elapsed timer tick for active displayed take
+  useEffect(() => {
+    if (!selectedTake || !isActiveStatus(selectedTake.status)) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [selectedTake?.id, selectedTake?.status]);
+
+  // Fetch authenticated image blob when selected take is done
+  useEffect(() => {
+    if (imageBlobRef.current?.url) {
+      URL.revokeObjectURL(imageBlobRef.current.url);
+      imageBlobRef.current = null;
+    }
+    setImageUrl(null);
+    setMediaError(null);
+
+    if (!selectedTake || selectedTake.status !== 'done' || !token) {
+      setMediaLoading(false);
+      return;
+    }
+
+    const ctrl = new AbortController();
+    setMediaLoading(true);
+    fetchAuthedMediaBlob('asset', selectedTake.id, token, ctrl.signal)
+      .then(({ url, contentType }) => {
+        if (ctrl.signal.aborted) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        imageBlobRef.current = { url };
+        setImageMime(contentType || 'image/png');
+        setImageUrl(url);
+      })
+      .catch((err) => {
+        if (ctrl.signal.aborted) return;
+        setMediaError(err instanceof ApiError ? err.message : 'Could not load image.');
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setMediaLoading(false);
+      });
+
+    return () => ctrl.abort();
+  }, [selectedTake?.id, selectedTake?.status, token, mediaRetryTick]);
+
+  // Shared polling hook using getGeneration
+  const activeTakeIdsKey = useMemo(
+    () =>
+      takes
+        .filter((t) => isActiveStatus(t.status))
+        .map((t) => t.id)
+        .join(','),
+    [takes],
+  );
+
+  const { pollErrors, registerJob, stopJob, retryJob } = useStudioPolling({
+    token,
+    activeIdsKey: activeTakeIdsKey,
+    resetKey: userKey,
+    fetchJob: (id, tok) => getGeneration(id, tok),
+    onJobData: (id, gen) => {
+      const prevTake = takesRef.current.find((t) => t.id === id);
+      const finishedNow =
+        prevTake && isActiveStatus(prevTake.status) && (gen.status === 'done' || gen.status === 'failed');
+
+      mutateTakes((prev) =>
+        prev.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                status: gen.status,
+                cost: gen.cost ?? t.cost,
+                refunded_credits: gen.refunded_credits ?? t.refunded_credits ?? null,
+                has_asset: Boolean(gen.has_asset),
+                errorMessage: gen.status === 'failed' ? 'This image could not be created.' : null,
+              }
+            : t,
+        ),
+      );
+
+      if (finishedNow) onWalletUpdated();
+    },
+  });
+
+  // Upload handlers (tap, drag-drop, paste)
+  const canUploadRef = Boolean(classified.imageKey && classified.imageMaxItems > 0);
+
+  const uploadFiles = useCallback(
+    async (files: File[]) => {
+      if (!files.length || !canUploadRef) return;
+      if (!token) {
+        onRequireAuth('Sign in to upload reference images.');
+        return;
+      }
+      const remaining = classified.imageMaxItems - uploads.length;
+      if (remaining <= 0) {
+        setActionError(
+          `This model accepts up to ${classified.imageMaxItems} reference image${classified.imageMaxItems === 1 ? '' : 's'}.`,
+        );
+        return;
+      }
+      const accepted = files.filter((f) => f.type.startsWith('image/')).slice(0, remaining);
+      if (!accepted.length) {
+        setActionError('Choose an image file (JPG, PNG, or WebP).');
+        return;
+      }
+
+      setActionError(null);
+      for (const file of accepted) {
+        setUploadingPct(1);
+        try {
+          const uploaded = await uploadMediaFile(file, token, (pct) => setUploadingPct(pct));
+          const previewUrl = URL.createObjectURL(file);
+          setUploads((prev) =>
+            [
+              ...prev,
+              {
+                key: uploaded.key,
+                name: file.name || 'reference.png',
+                kind: 'image' as const,
+                mime: uploaded.mime || file.type,
+                previewUrl,
+              },
+            ].slice(0, classified.imageMaxItems),
+          );
+        } catch (err) {
+          setActionError(err instanceof ApiError ? err.message : 'Upload failed.');
+          break;
+        } finally {
+          setUploadingPct(null);
+        }
+      }
+    },
+    [canUploadRef, token, classified.imageMaxItems, uploads.length, onRequireAuth],
+  );
+
+  const handleUseAsReference = useCallback(async () => {
+    if (!imageUrl || !token || !canUploadRef || !selectedTake) return;
+    setActionError(null);
+    setUploadingPct(1);
+    try {
+      const res = await fetch(imageUrl);
+      const blob = await res.blob();
+      const ext = imageMime.includes('jpeg') || imageMime.includes('jpg')
+        ? 'jpg'
+        : imageMime.includes('webp')
+          ? 'webp'
+          : 'png';
+      const file = new File([blob], `boooqd-${selectedTake.id.slice(0, 8)}.${ext}`, {
+        type: blob.type || imageMime || 'image/png',
+      });
+      await uploadFiles([file]);
+    } catch {
+      setActionError('Could not reuse this image as a reference.');
+      setUploadingPct(null);
+    }
+  }, [imageUrl, token, canUploadRef, selectedTake, imageMime, uploadFiles]);
+
+  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const list = e.target.files ? Array.from(e.target.files) : [];
+    e.target.value = '';
+    void uploadFiles(list);
+  };
+
+  const handleRemoveUpload = (key: string) => {
+    setUploads((prev) => {
+      const target = prev.find((u) => u.key === key);
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((u) => u.key !== key);
+    });
+  };
+
+  const handlePromptPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    if (!canUploadRef) return;
+    const files: File[] = [];
+    for (const item of Array.from(e.clipboardData.items || [])) {
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        const f = item.getAsFile();
+        if (f) files.push(f);
+      }
+    }
+    if (files.length > 0) {
+      e.preventDefault();
+      void uploadFiles(files);
+    }
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    if (!canUploadRef) return;
+    if (Array.from(e.dataTransfer.types || []).includes('Files')) {
+      e.preventDefault();
+      setDragActive(true);
+    }
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    if (e.currentTarget === e.target) setDragActive(false);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    setDragActive(false);
+    if (!canUploadRef) return;
+    const files = Array.from(e.dataTransfer.files || []);
+    if (files.length > 0) {
+      e.preventDefault();
+      void uploadFiles(files);
+    }
+  };
+
+  // Price & credit balance check
+  const priceLabel = useMemo(() => {
+    if (!estimate) return null;
+    if (estimate.estimated_bdt != null) return `৳${estimate.estimated_bdt}`;
+    return formatCreditsToBdt(estimate.cost_credits, estimate.credits_per_bdt ?? creditsPerBdt, 'cost');
+  }, [estimate, creditsPerBdt]);
+
+  const balanceLow =
+    walletBalance !== null &&
+    estimate !== null &&
+    estimate.cost_credits !== null &&
+    Number.isFinite(estimate.cost_credits) &&
+    walletBalance < estimate.cost_credits;
+
+  const isUploading = uploadingPct !== null;
+
+  const submitState = useMemo(
+    () =>
+      computeGenerateButtonState({
+        hasEnabledModel,
+        isUploading,
+        submitting,
+        hasPrompt: Boolean(trimmedPrompt),
+        isSignedIn: Boolean(token),
+        estimating,
+        estimateReady: !estimateError && Boolean(estimate),
+        balanceLow,
+        priceLabel,
+        blocked: schemaBlocked,
+      }),
+    [hasEnabledModel, isUploading, submitting, trimmedPrompt, token, estimating, estimateError, estimate, balanceLow, priceLabel, schemaBlocked],
+  );
+
+  const submitImage = useCallback(async () => {
+    if (!token || !hasEnabledModel || !schema || !trimmedPrompt || schemaBlocked) return;
+    setActionError(null);
+    setSubmitting(true);
+
+    const inputPayload = buildStrictSchemaInput(
+      schema,
+      classified,
+      values,
+      trimmedPrompt,
+      uploads,
+    );
+    const body = { category: 'image' as const, model: selectedModel, input: inputPayload };
+    const payloadKey = JSON.stringify(body);
+    let idemKey: string;
+    if (idemRef.current && idemRef.current.payload === payloadKey) {
+      idemKey = idemRef.current.key;
+    } else {
+      idemKey = generateIdempotencyKey('img');
+      idemRef.current = { payload: payloadKey, key: idemKey };
+    }
+
+    try {
+      const gen = await createGeneration(body, token, idemKey);
+      idemRef.current = null;
+
+      cacheJobPrompt(gen.id, {
+        prompt: trimmedPrompt,
+        model: selectedModel,
+        aspectRatio: activeAspect,
+        settings: values,
+      });
+
+      const createdAt = Date.now();
+      const newTake: ImageTake = {
+        id: gen.id,
+        createdAt,
+        status: gen.status || 'queued',
+        model: selectedModel,
+        prompt: trimmedPrompt,
+        aspect_ratio: activeAspect,
+        values: { ...values },
+        uploads: uploads.map((u) => ({ ...u, previewUrl: '' })),
+        cost: gen.cost ?? estimate?.cost_credits ?? null,
+        refunded_credits: gen.refunded_credits ?? null,
+        has_asset: Boolean(gen.has_asset),
+        errorMessage: null,
+      };
+
+      registerJob(gen.id);
+      mutateTakes((prev) => [...prev, newTake]);
+      setSelectedTakeId(gen.id);
+      setNowMs(createdAt);
+
+      const snippet = sliceGraphemes(trimmedPrompt, 60);
+      if (snippet) {
+        if (flyTimerRef.current) window.clearTimeout(flyTimerRef.current);
+        setFlyingPrompt({ id: createdAt, text: snippet });
+        flyTimerRef.current = window.setTimeout(() => setFlyingPrompt(null), 650);
+      }
+
+      onWalletUpdated();
+    } catch (err) {
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
+        idemRef.current = null;
+      }
+      setActionError(err instanceof ApiError ? err.message : 'Could not start image. Try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }, [
+    token,
+    hasEnabledModel,
+    schema,
+    trimmedPrompt,
+    schemaBlocked,
+    classified,
+    values,
+    uploads,
+    selectedModel,
+    activeAspect,
+    estimate?.cost_credits,
+    registerJob,
+    mutateTakes,
+    onWalletUpdated,
+  ]);
+
+  const executePrimaryAction = useCallback(() => {
+    if (submitState.disabled) return;
+    if (submitState.action === 'picker') {
+      setPickerOpen(true);
+    } else if (submitState.action === 'auth') {
+      onRequireAuth('Sign in to generate images.');
+    } else if (submitState.action === 'retry-price') {
+      setEstimateTick((n) => n + 1);
+    } else if (submitState.action === 'wallet') {
+      onOpenWallet();
+    } else if (submitState.action === 'submit') {
+      void submitImage();
+    }
+  }, [submitState, onRequireAuth, onOpenWallet, submitImage]);
+
+  const handleCancelTake = async () => {
+    if (!selectedTake || !token || !isActiveStatus(selectedTake.status)) return;
+    setCanceling(true);
+    setActionError(null);
+    try {
+      await cancelGeneration(selectedTake.id, token);
+      stopJob(selectedTake.id);
+      try {
+        const latest = await getGeneration(selectedTake.id, token);
+        mutateTakes((prev) =>
+          prev.map((t) =>
+            t.id === selectedTake.id
+              ? {
+                  ...t,
+                  status: latest.status,
+                  refunded_credits: latest.refunded_credits ?? t.refunded_credits ?? null,
+                  errorMessage: latest.status === 'failed' ? 'Image canceled.' : null,
+                }
+              : t,
+          ),
+        );
+      } catch {
+        mutateTakes((prev) =>
+          prev.map((t) =>
+            t.id === selectedTake.id ? { ...t, status: 'failed', errorMessage: 'Image canceled.' } : t,
+          ),
+        );
+      }
+      onWalletUpdated();
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : 'Could not cancel image.');
+    } finally {
+      setCanceling(false);
+    }
+  };
+
+  const handleSelectTake = (take: ImageTake) => {
+    setSelectedTakeId(take.id);
+    setActionError(null);
+    if (take.model) setSelectedModel(take.model);
+    setPrompt(take.prompt);
+    setValues(take.values || {});
+    setUploads(take.uploads.map((u) => ({ ...u, previewUrl: '' })));
+  };
+
+  // Global keyboard shortcuts: `/` focuses prompt, `Ctrl/Cmd+Enter` runs primary Generate action
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (pickerOpen || settingsOpen || optionDialogKey || zoomOpen) return;
+
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        e.preventDefault();
+        executePrimaryAction();
+        return;
+      }
+
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const target = e.target as HTMLElement | null;
+        const tag = target?.tagName?.toLowerCase();
+        const isEditable =
+          tag === 'input' ||
+          tag === 'textarea' ||
+          tag === 'select' ||
+          Boolean(target?.isContentEditable);
+        if (!isEditable) {
+          e.preventDefault();
+          promptRef.current?.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [executePrimaryAction, pickerOpen, settingsOpen, optionDialogKey, zoomOpen]);
+
+  const filteredModels = useMemo(() => {
+    const q = pickerQuery.trim().toLowerCase();
+    if (!q) return imageModels;
+    return imageModels.filter((m) => {
+      const title = formatModelName(m.id).toLowerCase();
+      const family = deriveImageFamily(m.id).toLowerCase();
+      return title.includes(q) || family.includes(q) || m.id.toLowerCase().includes(q);
+    });
+  }, [imageModels, pickerQuery]);
+
+  const activeFrameRatio = selectedTake?.aspect_ratio || activeAspect;
+  const selectedTakePollError = selectedTake ? Boolean(pollErrors[selectedTake.id]) : false;
+
+  const refundText = useMemo(() => {
+    if (!selectedTake || selectedTake.status !== 'failed') return null;
+    const refunded = selectedTake.refunded_credits;
+    if (typeof refunded !== 'number' || refunded <= 0) return null;
+    const bdt = formatCreditsToBdt(refunded, creditsPerBdt, 'balance');
+    return bdt
+      ? `Refunded ${bdt}`
+      : `Refunded ${formatCreditNumber(refunded, creditsPerBdt, 'balance')} credits`;
+  }, [selectedTake, creditsPerBdt]);
+
+  const currentOptionDialog = useMemo(() => {
+    if (optionDialogKey === 'aspect' && classified.aspectKey && classified.aspectProp?.enum) {
+      return {
+        key: classified.aspectKey,
+        title: 'Aspect ratio',
+        options: classified.aspectProp.enum,
+      };
+    }
+    if (optionDialogKey === 'quality' && classified.qualityKey && classified.qualityProp?.enum) {
+      return {
+        key: classified.qualityKey,
+        title: 'Quality',
+        options: classified.qualityProp.enum,
+      };
+    }
+    if (optionDialogKey === 'resolution' && classified.resolutionKey && classified.resolutionProp?.enum) {
+      return {
+        key: classified.resolutionKey,
+        title: humanizeFieldName(classified.resolutionKey),
+        options: classified.resolutionProp.enum,
+      };
+    }
+    return null;
+  }, [optionDialogKey, classified]);
+
+  const ignoredRefsNotice = !schemaLoading && schema && !canUploadRef && uploads.length > 0;
+  const downloadExt = imageMime.includes('jpeg') || imageMime.includes('jpg')
+    ? 'jpg'
+    : imageMime.includes('webp')
+      ? 'webp'
+      : 'png';
+
+  return (
+    <section
+      className="mx-auto flex w-full max-w-[760px] flex-col gap-4 px-4 pb-[300px] pt-5 md:pb-[220px] md:pt-7"
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      {/* Top: Model button */}
+      <div className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => setPickerOpen(true)}
+          className="studio-btn-secondary inline-flex h-11 max-w-full items-center gap-2.5 px-4 text-[14px] cursor-pointer"
+        >
+          <Sparkles className="h-[18px] w-[18px] shrink-0 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
+          <span className="truncate font-medium text-[var(--ink)]">
+            {currentModel ? formatModelName(currentModel.id) : 'Choose a model'}
+          </span>
+          <ChevronDown className="h-4 w-4 shrink-0 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
+          {currentModel && !currentModel.enabled && (
+            <span className="shrink-0 text-[12px] text-[var(--warn)]">Unavailable</span>
+          )}
+        </button>
+
+        {selectedTake && (
+          <button
+            type="button"
+            onClick={() => setSelectedTakeId(null)}
+            className="text-[13px] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+          >
+            New frame
+          </button>
+        )}
+      </div>
+
+      {/* Schema error / unsupported required field banner */}
+      {schemaError && (
+        <ErrorState
+          message={schemaError}
+          onRetry={() => setSchemaRetryTick((n) => n + 1)}
+          retryLabel="Retry"
+        />
+      )}
+
+      {unrenderableBlocked && (
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-[var(--radius-control)] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[13px] text-[var(--danger)]"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+          <span>
+            Cannot generate: required field ({classified.unrenderableRequired.map(humanizeFieldName).join(', ')}) is not supported yet.
+          </span>
+        </div>
+      )}
+
+      {(resetNote || ignoredRefsNotice) && (
+        <div className="space-y-1 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-3.5 py-2 text-[12.5px] text-[var(--muted)]">
+          {resetNote && <p>{resetNote}</p>}
+          {ignoredRefsNotice && (
+            <p className="text-[var(--warn)]">
+              This model does not accept reference images. Uploaded references will not be sent.
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Middle: Large frame in selected ratio */}
+      <StudioFrame
+        aspectRatio={activeFrameRatio}
+        maxHeightCss="56dvh"
+        selectedTake={selectedTake}
+        pollError={selectedTakePollError}
+        nowMs={nowMs}
+        canceling={canceling}
+        refundText={refundText}
+        retryDisabled={submitState.disabled}
+        flyingPrompt={flyingPrompt}
+        failedFallbackMessage="This image could not be created."
+        onCancel={() => void handleCancelTake()}
+        onRetryPoll={retryJob}
+        onTryAgain={executePrimaryAction}
+        doneContent={
+          <>
+            {mediaLoading && (
+              <div className="flex h-full w-full items-center justify-center">
+                <Loader2 className="h-6 w-6 animate-spin text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
+              </div>
+            )}
+            {!mediaLoading && mediaError && (
+              <div className="flex h-full w-full items-center justify-center p-4">
+                <ErrorState
+                  message={mediaError}
+                  onRetry={() => {
+                    setMediaError(null);
+                    setMediaRetryTick((n) => n + 1);
+                  }}
+                />
+              </div>
+            )}
+            {!mediaLoading && imageUrl && selectedTake && (
+              <div className="relative h-full w-full">
+                <button
+                  type="button"
+                  onClick={() => setZoomOpen(true)}
+                  aria-label="Open full-size image"
+                  className="block h-full w-full cursor-pointer"
+                >
+                  <img
+                    key={selectedTake.id}
+                    src={imageUrl}
+                    alt={selectedTake.prompt || 'Generated image'}
+                    className="video-frame-reveal h-full w-full object-contain"
+                  />
+                </button>
+                <div className="absolute right-3 top-3 flex items-center gap-2">
+                  {canUploadRef && (
+                    <button
+                      type="button"
+                      disabled={isUploading || uploads.length >= classified.imageMaxItems}
+                      onClick={() => void handleUseAsReference()}
+                      className="studio-btn-secondary inline-flex h-10 items-center gap-1.5 px-3 text-[12.5px] cursor-pointer disabled:opacity-50"
+                    >
+                      <ImagePlus className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                      <span className="hidden sm:inline">Use as reference</span>
+                    </button>
+                  )}
+                  <a
+                    href={imageUrl}
+                    download={`boooqd-${selectedTake.id}.${downloadExt}`}
+                    aria-label="Download image"
+                    className="studio-btn-secondary inline-flex h-10 items-center gap-1.5 px-3 text-[12.5px]"
+                  >
+                    <Download className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                    <span className="hidden sm:inline">Download</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setZoomOpen(true)}
+                    aria-label="Expand image"
+                    className="studio-btn-secondary inline-flex h-10 w-10 items-center justify-center cursor-pointer"
+                  >
+                    <Maximize2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
+        }
+      />
+
+      {/* Takes strip below frame */}
+      <TakesStrip
+        takes={takes}
+        selectedId={selectedTakeId}
+        onSelect={handleSelectTake}
+      />
+
+      {actionError && (
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-[var(--radius-control)] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[13px] text-[var(--danger)]"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+          <span>{actionError}</span>
+        </div>
+      )}
+
+      {/* Floating solid composer (no glass/blur per spec) */}
+      <div
+        className={`fixed left-1/2 z-30 w-[calc(100%-24px)] max-w-[760px] -translate-x-1/2 rounded-[var(--radius-panel)] border bg-[var(--surface-elevated)] p-3 shadow-[0_18px_48px_-16px_rgba(0,0,0,0.9)] transition-[bottom] duration-150 md:bottom-5 ${
+          dragActive ? 'border-[var(--accent)]' : 'border-[var(--line)]'
+        } ${
+          keyboardOpen
+            ? 'bottom-3'
+            : 'bottom-[calc(88px+env(safe-area-inset-bottom))]'
+        }`}
+      >
+        <div className="flex flex-col gap-2.5">
+          {/* Reference thumbnails inside composer */}
+          {uploads.length > 0 && canUploadRef && (
+            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
+              {uploads.map((ref) => (
+                <div
+                  key={ref.key}
+                  className="flex h-12 shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] pl-1.5 pr-0.5"
+                >
+                  {ref.previewUrl ? (
+                    <img
+                      src={ref.previewUrl}
+                      alt={ref.name}
+                      className="h-9 w-9 rounded-[6px] object-cover"
+                    />
+                  ) : (
+                    <ImageIcon className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveUpload(ref.key)}
+                    aria-label={`Remove ${ref.name}`}
+                    className="flex h-11 w-11 items-center justify-center rounded-[8px] text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink)] cursor-pointer"
+                  >
+                    <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Row 1: reference upload + auto-growing prompt (max 4 lines) */}
+          <div className="flex items-end gap-2">
+            {canUploadRef && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple={classified.imageMaxItems > 1}
+                  onChange={handleFileInputChange}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isUploading || uploads.length >= classified.imageMaxItems}
+                  aria-label="Upload reference image"
+                  className="studio-btn-secondary flex h-11 w-11 shrink-0 items-center justify-center text-[var(--muted)] cursor-pointer disabled:opacity-50"
+                >
+                  {isUploading ? (
+                    <span className="font-mono text-[11px] tabular-nums text-[var(--ink)]">
+                      {uploadingPct}%
+                    </span>
+                  ) : (
+                    <ImagePlus className="h-[18px] w-[18px]" strokeWidth={1.5} aria-hidden="true" />
+                  )}
+                </button>
+              </>
+            )}
+
+            <div className="min-w-0 flex-1">
+              <label htmlFor="image-prompt-input" className="sr-only">
+                Image prompt
+              </label>
+              <textarea
+                id="image-prompt-input"
+                ref={promptRef}
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                onPaste={handlePromptPaste}
+                rows={1}
+                placeholder="Describe the image you want to create…"
+                className="w-full max-h-[112px] resize-none overflow-y-auto bg-transparent px-1 py-2 text-[15px] leading-snug text-[var(--ink)] placeholder:text-[var(--text-muted)] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Row 2 + Row 3 (mobile stacked, desktop inline right) */}
+          <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
+            {/* Row 2: schema-driven chips (horizontal scroll on mobile) */}
+            <div className="no-scrollbar flex min-w-0 items-center gap-2 overflow-x-auto pb-0.5 md:pb-0">
+              {schemaLoading && (
+                <>
+                  <Skeleton className="h-10 w-16 shrink-0 rounded-full" />
+                  <Skeleton className="h-10 w-16 shrink-0 rounded-full" />
+                  <Skeleton className="h-10 w-20 shrink-0 rounded-full" />
+                </>
+              )}
+
+              {!schemaLoading && schema && (
+                <>
+                  {classified.aspectKey && classified.aspectProp?.enum && (
+                    <button
+                      type="button"
+                      onClick={() => setOptionDialogKey('aspect')}
+                      className="studio-chip shrink-0 gap-1 font-mono tabular-nums"
+                    >
+                      <span>{String(values[classified.aspectKey] ?? classified.aspectProp.default ?? activeAspect)}</span>
+                      <ChevronDown className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
+                    </button>
+                  )}
+
+                  {classified.qualityKey && classified.qualityProp?.enum && (
+                    <button
+                      type="button"
+                      onClick={() => setOptionDialogKey('quality')}
+                      className="studio-chip shrink-0 gap-1 capitalize"
+                    >
+                      <span>
+                        {String(values[classified.qualityKey] ?? classified.qualityProp.default ?? classified.qualityProp.enum[0])}
+                      </span>
+                      <ChevronDown className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
+                    </button>
+                  )}
+
+                  {classified.resolutionKey && classified.resolutionProp?.enum && (
+                    <button
+                      type="button"
+                      onClick={() => setOptionDialogKey('resolution')}
+                      className="studio-chip shrink-0 gap-1 font-mono tabular-nums"
+                    >
+                      <span>
+                        {String(
+                          values[classified.resolutionKey] ??
+                            classified.resolutionProp.default ??
+                            classified.resolutionProp.enum[0],
+                        )}
+                      </span>
+                      <ChevronDown className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
+                    </button>
+                  )}
+
+                  {classified.settingsFields.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSettingsOpen(true)}
+                      className="studio-chip shrink-0 gap-1.5"
+                    >
+                      <SlidersHorizontal className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                      <span>Settings</span>
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Row 3 (mobile) / Right (desktop): Generate button */}
+            <div className="w-full shrink-0 md:w-auto md:min-w-[190px]">
+              <GenerateButton
+                state={submitState}
+                loading={submitting || estimating || isUploading}
+                onClick={executePrimaryAction}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Model Picker Dialog */}
+      <StudioDialog
+        open={pickerOpen}
+        title="Choose an image model"
+        subtitle="Controls load directly from each model schema"
+        badge={<Sparkles className="h-[18px] w-[18px]" strokeWidth={1.5} />}
+        onClose={() => setPickerOpen(false)}
+      >
+        <div className="space-y-4">
+          {imageModels.length > 6 && (
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[var(--muted)]" strokeWidth={1.5} />
+              <input
+                type="search"
+                autoFocus
+                value={pickerQuery}
+                onChange={(e) => setPickerQuery(e.target.value)}
+                placeholder="Search image models…"
+                className="studio-input h-12 w-full pl-11 pr-4 text-[15px]"
+              />
+            </div>
+          )}
+
+          {filteredModels.length === 0 ? (
+            <p className="py-12 text-center text-[14px] text-[var(--muted)]">
+              No matching models.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredModels.map((model) => {
+                const isSelected = model.id === selectedModel;
+                return (
+                  <button
+                    key={model.id}
+                    type="button"
+                    disabled={!model.enabled}
+                    onClick={() => {
+                      setSelectedModel(model.id);
+                      setPickerOpen(false);
+                      setPickerQuery('');
+                    }}
+                    data-selected={isSelected}
+                    className={`studio-card flex min-h-[60px] items-center justify-between gap-3 p-4 text-left ${
+                      model.enabled ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-[14px] font-medium text-[var(--ink)]">
+                        {formatModelName(model.id)}
+                      </p>
+                      <p className="truncate text-[12px] text-[var(--muted)]">
+                        {model.enabled ? deriveImageFamily(model.id) : `${deriveImageFamily(model.id)} · Unavailable`}
+                      </p>
+                    </div>
+                    {isSelected && (
+                      <Check className="h-[18px] w-[18px] shrink-0 text-[var(--accent)]" strokeWidth={1.75} aria-hidden="true" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </StudioDialog>
+
+      {/* Chip Option List Dialog (ratio / quality / resolution) */}
+      <StudioDialog
+        open={Boolean(currentOptionDialog)}
+        title={currentOptionDialog?.title || ''}
+        subtitle={currentModel ? formatModelName(currentModel.id) : undefined}
+        onClose={() => setOptionDialogKey(null)}
+      >
+        {currentOptionDialog && (
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
+            {currentOptionDialog.options.map((opt) => {
+              const strVal = String(opt);
+              const isSelected = String(values[currentOptionDialog.key] ?? '') === strVal;
+              return (
+                <button
+                  key={strVal}
+                  type="button"
+                  data-selected={isSelected}
+                  onClick={() => {
+                    setValues((prev) => ({ ...prev, [currentOptionDialog.key]: opt }));
+                    setOptionDialogKey(null);
+                  }}
+                  className={`studio-card flex h-12 items-center justify-between gap-2 px-4 text-[14px] cursor-pointer ${
+                    isSelected ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--ink)]' : 'text-[var(--ink-secondary)]'
+                  }`}
+                >
+                  <span className="truncate font-mono tabular-nums capitalize">{strVal}</span>
+                  {isSelected && (
+                    <Check className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </StudioDialog>
+
+      {/* Settings Dialog (remaining schema fields) */}
+      <StudioDialog
+        open={settingsOpen}
+        title="Model settings"
+        subtitle={currentModel ? formatModelName(currentModel.id) : undefined}
+        badge={<SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={1.5} />}
+        onClose={() => setSettingsOpen(false)}
+      >
+        <div className="mx-auto max-w-xl space-y-5">
+          {classified.settingsFields.map(({ key, prop, kind }) => {
+            const label = prop.title || humanizeFieldName(key);
+            const currentVal = values[key] ?? prop.default;
+
+            if (kind === 'enum' && Array.isArray(prop.enum)) {
+              return (
+                <div key={key} className="space-y-1.5">
+                  <label htmlFor={`img-setting-${key}`} className="block text-[13px] font-medium text-[var(--ink)]">
+                    {label}
+                  </label>
+                  <select
+                    id={`img-setting-${key}`}
+                    value={currentVal === undefined || currentVal === null ? '' : String(currentVal)}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      const matched = prop.enum?.find((o) => String(o) === raw);
+                      setValues((prev) => ({
+                        ...prev,
+                        [key]: raw === '' ? undefined : matched ?? raw,
+                      }));
+                    }}
+                    className="studio-input h-11 w-full px-3.5 text-[14px]"
+                  >
+                    <option value="">Default</option>
+                    {prop.enum.map((opt) => (
+                      <option key={String(opt)} value={String(opt)}>
+                        {String(opt)}
+                      </option>
+                    ))}
+                  </select>
+                  {prop.description && (
+                    <p className="text-[12px] text-[var(--muted)]">{prop.description}</p>
+                  )}
+                </div>
+              );
+            }
+
+            if (kind === 'boolean') {
+              const checked = Boolean(currentVal);
+              return (
+                <div
+                  key={key}
+                  className="flex items-center justify-between gap-4 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-4 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-[14px] font-medium text-[var(--ink)]">{label}</p>
+                    {prop.description && (
+                      <p className="mt-0.5 text-[12px] text-[var(--muted)]">{prop.description}</p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={checked}
+                    aria-label={label}
+                    onClick={() => setValues((prev) => ({ ...prev, [key]: !checked }))}
+                    className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors cursor-pointer ${
+                      checked
+                        ? 'border-[var(--accent)] bg-[var(--accent)]'
+                        : 'border-[var(--line-strong)] bg-[var(--surface-elevated)]'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform ${
+                        checked ? 'translate-x-5' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </button>
+                </div>
+              );
+            }
+
+            if (kind === 'integer' || kind === 'number') {
+              return (
+                <div key={key} className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor={`img-setting-${key}`} className="text-[13px] font-medium text-[var(--ink)]">
+                      {label}
+                    </label>
+                    {(prop.minimum !== undefined || prop.maximum !== undefined) && (
+                      <span className="font-mono text-[12px] tabular-nums text-[var(--muted)]">
+                        {prop.minimum ?? '—'}–{prop.maximum ?? '—'}
+                      </span>
+                    )}
+                  </div>
+                  <input
+                    id={`img-setting-${key}`}
+                    type="number"
+                    min={prop.minimum}
+                    max={prop.maximum}
+                    step={kind === 'integer' ? 1 : 'any'}
+                    value={currentVal === undefined || currentVal === null ? '' : String(currentVal)}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      if (raw === '') {
+                        setValues((prev) => {
+                          const next = { ...prev };
+                          delete next[key];
+                          return next;
+                        });
+                        return;
+                      }
+                      const parsed = Number(raw);
+                      if (Number.isFinite(parsed)) {
+                        setValues((prev) => ({ ...prev, [key]: parsed }));
+                      }
+                    }}
+                    className="studio-input h-11 w-full px-3.5 font-mono text-[14px] tabular-nums"
+                  />
+                  {prop.description && (
+                    <p className="text-[12px] text-[var(--muted)]">{prop.description}</p>
+                  )}
+                </div>
+              );
+            }
+
+            return (
+              <div key={key} className="space-y-1.5">
+                <label htmlFor={`img-setting-${key}`} className="block text-[13px] font-medium text-[var(--ink)]">
+                  {label}
+                </label>
+                <input
+                  id={`img-setting-${key}`}
+                  type="text"
+                  maxLength={prop.maxLength}
+                  value={currentVal === undefined || currentVal === null ? '' : String(currentVal)}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setValues((prev) => {
+                      const next = { ...prev };
+                      if (!raw) delete next[key];
+                      else next[key] = raw;
+                      return next;
+                    });
+                  }}
+                  className="studio-input h-11 w-full px-3.5 text-[14px]"
+                />
+                {prop.description && (
+                  <p className="text-[12px] text-[var(--muted)]">{prop.description}</p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </StudioDialog>
+
+      {/* Full-screen Image Zoom Dialog */}
+      <StudioDialog
+        open={zoomOpen && Boolean(imageUrl)}
+        fullBleed
+        title={selectedTake ? formatModelName(selectedTake.model) : 'Image preview'}
+        onClose={() => setZoomOpen(false)}
+      >
+        {imageUrl && (
+          <div className="flex min-h-[calc(100dvh-64px)] items-center justify-center bg-black p-4">
+            <img
+              src={imageUrl}
+              alt={selectedTake?.prompt || 'Generated image'}
+              className="max-h-[calc(100dvh-96px)] w-auto max-w-full object-contain"
+            />
+          </div>
+        )}
+      </StudioDialog>
+    </section>
+  );
+}

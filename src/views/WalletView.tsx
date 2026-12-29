@@ -1,14 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Check,
+  CheckCircle2,
+  Clock,
   Copy,
   ExternalLink,
   Loader2,
   ShieldCheck,
-  Wallet,
+  XCircle,
 } from 'lucide-react';
-import { CalligraphicFlourish, GuillochePattern } from '../components/MotionChrome';
+import { EmptyState, ErrorState, Skeleton } from '../components/States';
 import {
   ApiError,
   createTopupCheckout,
@@ -18,10 +20,10 @@ import {
   fetchTopupMethods,
   formatCreditNumber,
   formatCreditsToBdt,
+  sanitizeUserMessage,
   verifyTopupPayment,
 } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { useCountUp } from '../lib/motion';
 import type {
   LedgerEntry,
   MfsId,
@@ -33,17 +35,73 @@ import type {
   WalletData,
 } from '../types/studio';
 
-const PACKS = [
-  { bdt: 100, label: 'Starter', note: 'Quick tests & short clips' },
-  { bdt: 500, label: 'Creator', note: 'Regular image & video runs' },
-  { bdt: 1000, label: 'Studio', note: 'Extended 1080p production' },
+const CANDIDATE_PACKS = [100, 500, 1000, 2000];
+const PENDING_ORDER_PREFIX = 'boooqd.pending_order.v1.';
+const HOSTED_RETURN_KEY = 'boooqd.hosted_checkout_pending.v1';
+
+type PaymentStep = 'amount' | 'order' | 'send' | 'verify' | 'receipt';
+
+const STEP_LIST: { id: PaymentStep; label: string }[] = [
+  { id: 'amount', label: 'Amount' },
+  { id: 'order', label: 'Order' },
+  { id: 'send', label: 'Send' },
+  { id: 'verify', label: 'Verify' },
+  { id: 'receipt', label: 'Receipt' },
 ];
 
-const DEFAULT_METHOD_LABELS: { id: MfsId; label: string }[] = [
-  { id: 'BKASH', label: 'bKash' },
-  { id: 'NAGAD', label: 'Nagad' },
-  { id: 'ROCKET', label: 'Rocket' },
-];
+interface StoredPendingOrder {
+  order: TopupOrderResponse;
+  expiresAtMs: number;
+  selectedMfs: MfsId;
+  step: 'order' | 'send' | 'verify';
+}
+
+function pendingOrderKey(userKey: string): string {
+  return `${PENDING_ORDER_PREFIX}${userKey.trim().toLowerCase()}`;
+}
+
+function loadPendingOrder(userKey: string): StoredPendingOrder | null {
+  if (!userKey.trim()) return null;
+  try {
+    const raw = window.sessionStorage.getItem(pendingOrderKey(userKey));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredPendingOrder>;
+    if (!parsed || !parsed.order || typeof parsed.order.order_id !== 'string') return null;
+    if (typeof parsed.expiresAtMs !== 'number' || !Number.isFinite(parsed.expiresAtMs)) return null;
+    const step = parsed.step === 'send' || parsed.step === 'verify' ? parsed.step : 'order';
+    return {
+      order: parsed.order,
+      expiresAtMs: parsed.expiresAtMs,
+      selectedMfs: parsed.selectedMfs || (parsed.order.methods?.[0]?.id as MfsId) || 'BKASH',
+      step,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function savePendingOrder(userKey: string, data: StoredPendingOrder | null): void {
+  if (!userKey.trim()) return;
+  try {
+    const key = pendingOrderKey(userKey);
+    if (!data) {
+      window.sessionStorage.removeItem(key);
+      return;
+    }
+    // Strictly never store TrxID or sender phone
+    window.sessionStorage.setItem(
+      key,
+      JSON.stringify({
+        order: data.order,
+        expiresAtMs: data.expiresAtMs,
+        selectedMfs: data.selectedMfs,
+        step: data.step,
+      }),
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function formatCountdown(secondsLeft: number): string {
   const s = Math.max(0, Math.floor(secondsLeft));
@@ -52,99 +110,241 @@ function formatCountdown(secondsLeft: number): string {
   return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
 }
 
+function orderStatusMeta(status: string): { icon: React.ReactNode; label: string; className: string } {
+  const s = status.toLowerCase();
+  if (s === 'paid') {
+    return {
+      icon: <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />,
+      label: 'Paid',
+      className: 'text-[var(--ok)]',
+    };
+  }
+  if (s === 'failed') {
+    return {
+      icon: <XCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />,
+      label: 'Failed',
+      className: 'text-[var(--danger)]',
+    };
+  }
+  return {
+    icon: <Clock className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />,
+    label: status ? status.charAt(0).toUpperCase() + status.slice(1) : 'Pending',
+    className: 'text-[var(--warn)]',
+  };
+}
+
 export function WalletView({
   wallet,
+  walletLoading = false,
+  walletError = null,
   creditsPerBdt,
   onRefreshWallet,
   onRequireAuth,
 }: {
   wallet: WalletData | null;
+  walletLoading?: boolean;
+  walletError?: string | null;
   creditsPerBdt: number | null;
   onRefreshWallet: () => void;
   onRequireAuth: (note?: string) => void;
 }) {
   const { user, token } = useAuth();
+  const userKey = user?.id || user?.email || '';
+
+  // Top-up methods from API (no hardcoded fallback labels)
   const [methodsInfo, setMethodsInfo] = useState<TopupMethodsResponse | null>(null);
+  const [methodsLoading, setMethodsLoading] = useState(true);
+  const [methodsError, setMethodsError] = useState<string | null>(null);
+  const [methodsRetryTick, setMethodsRetryTick] = useState(0);
+
+  // Payment flow state
+  const [step, setStep] = useState<PaymentStep>('amount');
   const [amount, setAmount] = useState<number>(500);
-  const [selectedMfs, setSelectedMfs] = useState<MfsId>('BKASH');
+  const [selectedMfs, setSelectedMfs] = useState<MfsId | null>(null);
   const [order, setOrder] = useState<TopupOrderResponse | null>(null);
+  const [expiresAtMs, setExpiresAtMs] = useState<number | null>(null);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [verifyMode, setVerifyMode] = useState<'trxid' | 'phone'>('trxid');
   const [trxInput, setTrxInput] = useState('');
   const [phoneInput, setPhoneInput] = useState('');
+  const [receipt, setReceipt] = useState<TopupVerifyResponse | null>(null);
 
   const [busy, setBusy] = useState(false);
   const [hostedBusy, setHostedBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [receipt, setReceipt] = useState<TopupVerifyResponse | null>(null);
+  const [hostedReturnNotice, setHostedReturnNotice] = useState(false);
 
-  // History state (wires previously unused Orders & Ledger APIs)
+  // History state (strictly independent loading, empty, and error for Orders & Ledger)
   const [historyTab, setHistoryTab] = useState<'orders' | 'ledger'>('orders');
   const [orders, setOrders] = useState<OrderEntry[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
-  const [historyLoading, setHistoryLoading] = useState(false);
+  const [ledgerLoading, setLedgerLoading] = useState(false);
+  const [ledgerError, setLedgerError] = useState<string | null>(null);
 
+  // Fetch payment methods strictly from API
   useEffect(() => {
     const ctrl = new AbortController();
+    setMethodsLoading(true);
+    setMethodsError(null);
     fetchTopupMethods(ctrl.signal)
       .then((res) => {
+        if (ctrl.signal.aborted) return;
         setMethodsInfo(res);
-        if (res.methods.length > 0) setSelectedMfs(res.methods[0].id);
+        setMethodsError(null);
+        setSelectedMfs((prev) =>
+          prev && res.methods.some((m) => m.id === prev)
+            ? prev
+            : res.methods[0]?.id ?? null,
+        );
+        // Clamp default amount strictly within min/max
+        setAmount((prev) => Math.min(res.max_topup_bdt, Math.max(res.min_topup_bdt, prev)));
       })
-      .catch(() => {});
-    return () => ctrl.abort();
-  }, []);
-
-  const loadHistory = (signal?: AbortSignal) => {
-    if (!token) {
-      setOrders([]);
-      setLedger([]);
-      return;
-    }
-    setHistoryLoading(true);
-    Promise.all([
-      fetchOrders(token, 20, 0, signal).catch(() => ({ data: [] })),
-      fetchLedger(token, 20, 0, signal).catch(() => ({ data: [] })),
-    ])
-      .then(([oRes, lRes]) => {
-        if (signal?.aborted) return;
-        setOrders(oRes.data);
-        setLedger(lRes.data);
+      .catch(() => {
+        if (!ctrl.signal.aborted) {
+          setMethodsInfo(null);
+          setMethodsError('Could not load payment methods. Please try again.');
+        }
       })
       .finally(() => {
-        if (!signal?.aborted) setHistoryLoading(false);
+        if (!ctrl.signal.aborted) setMethodsLoading(false);
       });
-  };
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    loadHistory(ctrl.signal);
     return () => ctrl.abort();
+  }, [methodsRetryTick]);
+
+  // Restore pending order from per-user sessionStorage on load/account change
+  useEffect(() => {
+    if (!userKey) {
+      setOrder(null);
+      setExpiresAtMs(null);
+      setSecondsLeft(null);
+      setStep('amount');
+      return;
+    }
+    const stored = loadPendingOrder(userKey);
+    if (stored) {
+      setOrder(stored.order);
+      setExpiresAtMs(stored.expiresAtMs);
+      setSelectedMfs(stored.selectedMfs);
+      setStep(stored.step);
+    }
+  }, [userKey]);
+
+  // Detect return from hosted checkout: refresh balance & show neutral notice (never fake "success")
+  useEffect(() => {
+    if (!token) return;
+    try {
+      const flag = window.sessionStorage.getItem(HOSTED_RETURN_KEY);
+      if (flag === '1') {
+        window.sessionStorage.removeItem(HOSTED_RETURN_KEY);
+        setHostedReturnNotice(true);
+        onRefreshWallet();
+      }
+    } catch {
+      // ignore storage errors
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
-  // Order expiry countdown
+  // Countdown from real expiresAtMs
   useEffect(() => {
-    if (!order || !order.expires_in_seconds) {
+    if (!order || expiresAtMs === null) {
       setSecondsLeft(null);
       return;
     }
-    setSecondsLeft(order.expires_in_seconds);
-    const id = window.setInterval(() => {
-      setSecondsLeft((prev) => (prev !== null && prev > 0 ? prev - 1 : 0));
-    }, 1000);
+    const tick = () => {
+      const remaining = Math.max(0, Math.floor((expiresAtMs - Date.now()) / 1000));
+      setSecondsLeft(remaining);
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
-  }, [order]);
+  }, [order, expiresAtMs]);
 
-  const minTopup = methodsInfo?.min_topup_bdt ?? 50;
-  const maxTopup = methodsInfo?.max_topup_bdt ?? 50000;
-  const amountError =
-    amount < minTopup
-      ? `Minimum top-up is ৳${minTopup}.`
-      : amount > maxTopup
-        ? `Maximum top-up is ৳${maxTopup.toLocaleString('en-US')}.`
-        : null;
+  // Independent Orders & Ledger loaders
+  const loadOrders = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!token) {
+        setOrders([]);
+        setOrdersError(null);
+        setOrdersLoading(false);
+        return;
+      }
+      setOrdersLoading(true);
+      setOrdersError(null);
+      try {
+        const res = await fetchOrders(token, 20, 0, signal);
+        if (!signal?.aborted) setOrders(res.data);
+      } catch (err) {
+        if (!signal?.aborted) {
+          setOrdersError(err instanceof ApiError ? err.message : 'Could not load orders.');
+        }
+      } finally {
+        if (!signal?.aborted) setOrdersLoading(false);
+      }
+    },
+    [token],
+  );
+
+  const loadLedger = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!token) {
+        setLedger([]);
+        setLedgerError(null);
+        setLedgerLoading(false);
+        return;
+      }
+      setLedgerLoading(true);
+      setLedgerError(null);
+      try {
+        const res = await fetchLedger(token, 20, 0, signal);
+        if (!signal?.aborted) setLedger(res.data);
+      } catch (err) {
+        if (!signal?.aborted) {
+          setLedgerError(err instanceof ApiError ? err.message : 'Could not load ledger.');
+        }
+      } finally {
+        if (!signal?.aborted) setLedgerLoading(false);
+      }
+    },
+    [token],
+  );
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    void loadOrders(ctrl.signal);
+    void loadLedger(ctrl.signal);
+    return () => ctrl.abort();
+  }, [loadOrders, loadLedger]);
+
+  // Persist current pending order step (never TrxID or phone)
+  useEffect(() => {
+    if (!userKey) return;
+    if (order && expiresAtMs !== null && (step === 'order' || step === 'send' || step === 'verify')) {
+      savePendingOrder(userKey, {
+        order,
+        expiresAtMs,
+        selectedMfs: selectedMfs || (order.methods?.[0]?.id as MfsId) || 'BKASH',
+        step,
+      });
+    }
+  }, [userKey, order, expiresAtMs, selectedMfs, step]);
+
+  const minTopup = methodsInfo?.min_topup_bdt ?? null;
+  const maxTopup = methodsInfo?.max_topup_bdt ?? null;
+  const packs = useMemo(() => {
+    if (minTopup === null || maxTopup === null) return [];
+    return CANDIDATE_PACKS.filter((bdt) => bdt >= minTopup && bdt <= maxTopup);
+  }, [minTopup, maxTopup]);
+
+  const amountError = useMemo(() => {
+    if (minTopup === null || maxTopup === null) return null;
+    if (!Number.isFinite(amount) || amount < minTopup) return `Minimum top-up is ৳${minTopup}.`;
+    if (amount > maxTopup) return `Maximum top-up is ৳${maxTopup.toLocaleString('en-US')}.`;
+    return null;
+  }, [amount, minTopup, maxTopup]);
 
   const methods: MfsMethodConfig[] = order?.methods?.length
     ? order.methods
@@ -154,30 +354,39 @@ export function WalletView({
 
   const activeMethod = methods.find((m) => m.id === selectedMfs) || methods[0] || null;
   const canPhoneVerify = Boolean(activeMethod?.supports_phone_verify);
+  const directVerifyAvailable = methodsInfo?.direct_verify_available === true;
+  const hostedCheckoutAvailable = methodsInfo?.hosted_checkout_available === true;
+  const isExpired = Boolean(order && secondsLeft === 0);
+
   const balanceText = wallet
     ? formatCreditsToBdt(wallet.balance, wallet.credits_per_bdt ?? creditsPerBdt, 'balance') ||
       `৳${wallet.balance_bdt}`
-    : '৳0';
-  const rawBalanceNum = (() => {
-    const cleaned = balanceText.replace(/[^0-9.]/g, '');
-    const parsed = Number(cleaned);
-    return Number.isFinite(parsed) ? parsed : 0;
-  })();
-  const isIntegerBalance = Number.isInteger(rawBalanceNum) && rawBalanceNum > 0;
-  const animatedBalance = useCountUp(isIntegerBalance ? rawBalanceNum : 0, isIntegerBalance, 680);
-  const displayBalance = isIntegerBalance
-    ? `৳${animatedBalance.toLocaleString('en-US')}`
-    : balanceText;
+    : null;
 
   const handleCopy = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
-    } catch {}
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const resetToAmount = () => {
+    setOrder(null);
+    setExpiresAtMs(null);
+    setSecondsLeft(null);
+    setTrxInput('');
+    setPhoneInput('');
+    setError(null);
+    setReceipt(null);
+    setStep('amount');
+    if (userKey) savePendingOrder(userKey, null);
   };
 
   const handleCreateOrder = async () => {
+    if (busy || !directVerifyAvailable) return;
     setError(null);
     setReceipt(null);
     if (!token) {
@@ -191,13 +400,16 @@ export function WalletView({
     setBusy(true);
     try {
       const created = await createTopupOrder(amount, token);
+      const expiry = Date.now() + Math.max(0, created.expires_in_seconds || 0) * 1000;
+      const nextMethod =
+        created.methods.find((m) => m.id === selectedMfs)?.id || created.methods[0]?.id || null;
       setOrder(created);
-      if (created.methods.length > 0 && !created.methods.some((m) => m.id === selectedMfs)) {
-        setSelectedMfs(created.methods[0].id);
-      }
-      loadHistory();
+      setExpiresAtMs(expiry);
+      setSelectedMfs(nextMethod);
+      setStep('order');
+      void loadOrders();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not create order.');
+      setError(err instanceof ApiError ? err.message : 'Could not create order. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -205,7 +417,7 @@ export function WalletView({
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!order || !token || !activeMethod) return;
+    if (busy || !order || !token || !activeMethod || isExpired) return;
     setError(null);
     setBusy(true);
     try {
@@ -220,10 +432,15 @@ export function WalletView({
       );
       setReceipt(res);
       setOrder(null);
+      setExpiresAtMs(null);
+      setSecondsLeft(null);
       setTrxInput('');
       setPhoneInput('');
+      setStep('receipt');
+      if (userKey) savePendingOrder(userKey, null);
       onRefreshWallet();
-      loadHistory();
+      void loadOrders();
+      void loadLedger();
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -236,6 +453,7 @@ export function WalletView({
   };
 
   const handleHosted = async () => {
+    if (hostedBusy || !hostedCheckoutAvailable) return;
     if (!token) {
       onRequireAuth('Sign in to continue to checkout.');
       return;
@@ -248,6 +466,11 @@ export function WalletView({
     setHostedBusy(true);
     try {
       const url = await createTopupCheckout(amount, token);
+      try {
+        window.sessionStorage.setItem(HOSTED_RETURN_KEY, '1');
+      } catch {
+        // ignore storage errors
+      }
       window.location.assign(url);
     } catch (err) {
       setError(
@@ -258,259 +481,407 @@ export function WalletView({
     }
   };
 
+  const currentStepIndex = STEP_LIST.findIndex((s) => s.id === step);
+
   return (
-    <div className="bg-[var(--bg)] pb-24 md:pb-12 pt-5 text-[var(--ink)]">
-      <div className="mx-auto max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
-        <div>
-          <h1 className="animate-calligraphy-rise text-[22px] sm:text-[26px] font-bold tracking-[-0.025em] text-[var(--ink)]">
-            Wallet &amp;{' '}
-            <span className="font-calligraphy italic font-medium text-[1.16em] text-white/95">
-              top-up
-            </span>
-          </h1>
-          <CalligraphicFlourish className="mt-1 h-2.5 w-28" />
-          <p className="mt-1 text-[13px] text-[var(--muted)]">
-            Prepaid credits in BDT — pay only when you generate, no subscription lock-in.
-          </p>
-        </div>
+    <section className="mx-auto flex w-full max-w-[640px] flex-col gap-6 px-4 pb-28 pt-6 md:pb-14 md:pt-8">
+      {/* 1. Large Balance (Skeleton on load, ErrorState on fail, never fake ৳0) */}
+      <div className="rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-6">
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] font-medium text-[var(--muted)]">Balance</span>
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-          {/* Left: Top-up Checkout */}
-          <div className="studio-panel anim-rail-glide space-y-5 p-5 sm:p-6 lg:col-span-7">
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 className="text-[16px] font-semibold text-[var(--ink)]">Add credits</h2>
-              <span className="text-[12px] text-[var(--muted)]">bKash · Nagad · Rocket</span>
+          {!token ? (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-[15px] text-[var(--ink-secondary)]">
+                Sign in to view your wallet balance.
+              </p>
+              <button
+                type="button"
+                onClick={() => onRequireAuth('Sign in to manage your wallet.')}
+                className="studio-btn-primary h-11 shrink-0 px-5 text-[14px] cursor-pointer"
+              >
+                Sign in
+              </button>
             </div>
+          ) : walletLoading && !wallet ? (
+            <Skeleton className="h-12 w-40" />
+          ) : walletError ? (
+            <ErrorState message={walletError} onRetry={onRefreshWallet} retryLabel="Retry" />
+          ) : balanceText !== null ? (
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="font-mono text-[40px] font-semibold leading-none tracking-[-0.03em] text-[var(--ink)] tabular-nums sm:text-[48px]">
+                {balanceText}
+              </span>
+              {user?.email && (
+                <span className="truncate text-[13px] text-[var(--muted)]">{user.email}</span>
+              )}
+            </div>
+          ) : (
+            <Skeleton className="h-12 w-40" />
+          )}
+        </div>
+      </div>
 
-            {receipt && (
-              <div className="anim-seal-stamp flex items-start gap-3 rounded-[12px] border border-[var(--ok)]/30 bg-[var(--ok-bg)] p-3.5 text-[13px]">
-                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[var(--ok)]/40 bg-[var(--ok)]/15 text-[var(--ok)]">
-                  <svg
-                    viewBox="0 0 20 20"
-                    fill="none"
-                    className="anim-check-draw h-3.5 w-3.5"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M4.5 10.5L8.2 14.2L15.5 6.5"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
+      {hostedReturnNotice && (
+        <div className="flex items-start gap-2.5 rounded-[var(--radius-control)] border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-3 text-[13px] text-[var(--ink-secondary)]">
+          <Clock className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
+          <span>
+            Returned from checkout. Balance has been refreshed — check Orders below for payment status.
+          </span>
+        </div>
+      )}
+
+      {/* 2 & 3. Amount & Payment Flow */}
+      <div className="rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-6 space-y-5">
+        {/* Step indicator */}
+        <ol className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1" aria-label="Payment steps">
+          {STEP_LIST.map((item, idx) => {
+            const active = idx === currentStepIndex;
+            const done = idx < currentStepIndex;
+            return (
+              <li
+                key={item.id}
+                aria-current={active ? 'step' : undefined}
+                className={`flex shrink-0 items-center gap-1.5 text-[12px] ${
+                  active
+                    ? 'font-semibold text-[var(--accent)]'
+                    : done
+                      ? 'text-[var(--ink-secondary)]'
+                      : 'text-[var(--text-muted)]'
+                }`}
+              >
+                <span
+                  className={`flex h-5 w-5 items-center justify-center rounded-full border font-mono text-[11px] tabular-nums ${
+                    active
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : done
+                        ? 'border-[var(--line-strong)] bg-[var(--surface-elevated)] text-[var(--ink)]'
+                        : 'border-[var(--line)] text-[var(--text-muted)]'
+                  }`}
+                >
+                  {idx + 1}
                 </span>
-                <div>
-                  <p className="font-semibold text-[var(--ink)]">
-                    Payment verified · ৳{receipt.amount_bdt}
-                  </p>
-                  <p className="mt-0.5 font-mono text-[12px] text-[var(--ok)] tabular-nums">
-                    TrxID: {receipt.trx_id}
-                  </p>
-                </div>
+                <span>{item.label}</span>
+                {idx < STEP_LIST.length - 1 && (
+                  <span className="mx-1 h-px w-3 bg-[var(--line)]" aria-hidden="true" />
+                )}
+              </li>
+            );
+          })}
+        </ol>
+
+        {methodsLoading && (
+          <div className="space-y-3">
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-11 w-full" />
+          </div>
+        )}
+
+        {!methodsLoading && methodsError && (
+          <ErrorState
+            message={methodsError}
+            onRetry={() => setMethodsRetryTick((n) => n + 1)}
+            retryLabel="Retry"
+          />
+        )}
+
+        {/* Step 1: Amount */}
+        {!methodsLoading && !methodsError && step === 'amount' && (
+          <div className="space-y-5">
+            {packs.length > 0 && (
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                {packs.map((bdt) => {
+                  const active = amount === bdt;
+                  return (
+                    <button
+                      key={bdt}
+                      type="button"
+                      onClick={() => {
+                        setAmount(bdt);
+                        setError(null);
+                      }}
+                      className={`flex h-12 items-center justify-center rounded-[var(--radius-control)] border font-mono text-[16px] font-semibold tabular-nums transition-colors cursor-pointer ${
+                        active
+                          ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--ink)]'
+                          : 'border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)]'
+                      }`}
+                    >
+                      ৳{bdt.toLocaleString('en-US')}
+                    </button>
+                  );
+                })}
               </div>
             )}
 
-            {!order ? (
-              <>
-                {/* Step 1: Pack or custom amount */}
-                <div className="space-y-2.5">
-                  <span className="block text-[12px] font-medium text-[var(--muted)]">
-                    1. Choose amount
-                  </span>
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                    {PACKS.map((pack, idx) => {
-                      const active = amount === pack.bdt;
-                      const packAnims = ['anim-reveal-left', 'anim-reveal-up', 'anim-reveal-right'];
-                      return (
-                        <button
-                          key={pack.bdt}
-                          type="button"
-                          style={{ animationDelay: `${idx * 65}ms` }}
-                          onClick={() => {
-                            setAmount(pack.bdt);
-                            setError(null);
-                          }}
-                          className={`chroma-sweep ${packAnims[idx % packAnims.length]} rounded-[12px] border p-3.5 text-left transition-colors cursor-pointer ${
-                            active
-                              ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-                              : 'border-[var(--line)] bg-[var(--surface-subtle)] hover:border-[var(--line-strong)]'
-                          }`}
-                        >
-                          <p className="font-calligraphy italic text-[14.5px] text-white/70">
-                            {pack.label}
-                          </p>
-                          <p className="mt-0.5 font-mono text-[22px] font-bold text-[var(--ink)] tabular-nums">
-                            ৳{pack.bdt}
-                          </p>
-                          <p className="mt-1 text-[11.5px] text-[var(--muted)]">{pack.note}</p>
-                        </button>
-                      );
-                    })}
-                  </div>
+            <div className="space-y-1.5">
+              <label htmlFor="wallet-amount" className="block text-[13px] font-medium text-[var(--ink-secondary)]">
+                Custom amount {minTopup !== null && maxTopup !== null ? `(৳${minTopup}–৳${maxTopup.toLocaleString('en-US')})` : ''}
+              </label>
+              <input
+                id="wallet-amount"
+                type="number"
+                min={minTopup ?? undefined}
+                max={maxTopup ?? undefined}
+                value={amount || ''}
+                onChange={(e) => {
+                  setAmount(Number(e.target.value) || 0);
+                  setError(null);
+                }}
+                className="studio-input h-12 w-full px-4 font-mono text-[16px] tabular-nums"
+              />
+              {amountError && (
+                <p className="text-[12.5px] text-[var(--danger)]">{amountError}</p>
+              )}
+            </div>
 
-                  <div className="pt-1">
-                    <label
-                      htmlFor="wallet-amount"
-                      className="mb-1.5 block text-[12px] font-medium text-[var(--muted)]"
-                    >
-                      Custom amount (৳{minTopup}–৳{maxTopup.toLocaleString('en-US')})
-                    </label>
-                    <input
-                      id="wallet-amount"
-                      type="number"
-                      min={minTopup}
-                      max={maxTopup}
-                      value={amount || ''}
-                      onChange={(e) => setAmount(Number(e.target.value) || 0)}
-                      className="studio-input h-11 w-full px-4 font-mono text-[14.5px] font-medium tabular-nums"
-                    />
-                    {amountError && (
-                      <p className="mt-1.5 text-[12px] text-[var(--danger)]">{amountError}</p>
-                    )}
-                  </div>
+            {directVerifyAvailable && (
+              <button
+                type="button"
+                disabled={busy || Boolean(amountError)}
+                onClick={() => void handleCreateOrder()}
+                className="studio-btn-primary flex h-12 w-full items-center justify-center gap-2 px-5 text-[15px] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {busy && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />}
+                <span>Create order · ৳{amount.toLocaleString('en-US')}</span>
+              </button>
+            )}
+
+            {hostedCheckoutAvailable && (
+              <button
+                type="button"
+                disabled={hostedBusy || Boolean(amountError)}
+                onClick={() => void handleHosted()}
+                className="studio-btn-secondary flex h-12 w-full items-center justify-center gap-2 px-5 text-[14px] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {hostedBusy && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />}
+                <span>Pay with hosted checkout</span>
+                <ExternalLink className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            )}
+
+            {!directVerifyAvailable && !hostedCheckoutAvailable && (
+              <p className="rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface-subtle)] px-4 py-3 text-[13px] text-[var(--muted)]">
+                Top-up payments are currently unavailable.
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Step 2: Order summary & method selection (strictly from API) */}
+        {step === 'order' && order && (
+          <div className="space-y-5">
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] pb-4">
+              <div>
+                <p className="text-[12px] text-[var(--muted)]">Order amount</p>
+                <p className="font-mono text-[28px] font-semibold tabular-nums text-[var(--ink)]">
+                  ৳{order.amount_bdt.toLocaleString('en-US')}
+                </p>
+              </div>
+              {secondsLeft !== null && (
+                <div className="text-right">
+                  <p className="text-[12px] text-[var(--muted)]">Expires in</p>
+                  <p
+                    className={`font-mono text-[16px] font-semibold tabular-nums ${
+                      isExpired ? 'text-[var(--danger)]' : secondsLeft <= 60 ? 'text-[var(--warn)]' : 'text-[var(--ink)]'
+                    }`}
+                  >
+                    {formatCountdown(secondsLeft)}
+                  </p>
                 </div>
+              )}
+            </div>
 
-                {/* Step 2: Select payment method BEFORE creating order */}
-                <div className="space-y-2">
-                  <span className="block text-[12px] font-medium text-[var(--muted)]">
-                    2. Select payment method
-                  </span>
-                  <div className="grid grid-cols-3 gap-2.5">
-                    {(methods.length > 0
-                      ? methods.map((m) => ({ id: m.id, label: m.label }))
-                      : DEFAULT_METHOD_LABELS
-                    ).map((m) => {
-                      const active = selectedMfs === m.id;
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() => setSelectedMfs(m.id)}
-                          className={`h-11 rounded-[11px] border px-4 text-[13.5px] font-medium transition-colors cursor-pointer ${
-                            active
-                              ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)] font-semibold'
-                              : 'border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)]'
-                          }`}
-                        >
-                          {m.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
+            {isExpired ? (
+              <div className="space-y-3">
+                <p className="rounded-[var(--radius-control)] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-4 py-3 text-[13px] text-[var(--danger)]">
+                  This order has expired. Start a new order to continue.
+                </p>
                 <button
                   type="button"
-                  disabled={busy || Boolean(amountError)}
-                  onClick={() => void handleCreateOrder()}
-                  className="studio-btn-primary chroma-sweep flex h-12 w-full items-center justify-center gap-2 px-6 text-[14px] disabled:opacity-50 cursor-pointer"
+                  onClick={resetToAmount}
+                  className="studio-btn-primary h-12 w-full px-5 text-[15px] cursor-pointer"
                 >
-                  {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-                  <span>
-                    Continue with {selectedMfs === 'BKASH' ? 'bKash' : selectedMfs === 'NAGAD' ? 'Nagad' : 'Rocket'} · ৳{amount}
-                  </span>
+                  Start new order
                 </button>
-              </>
+              </div>
             ) : (
-              <form onSubmit={handleVerify} className="space-y-4">
-                <div className="flex items-center justify-between border-b border-[var(--line-subtle)] pb-3">
-                  <div>
-                    <p className="text-[12px] text-[var(--muted)]">Amount to send</p>
-                    <p className="font-mono text-[22px] font-bold text-[var(--ink)] tabular-nums">
-                      ৳{order.amount_bdt}
-                    </p>
-                  </div>
-                  {secondsLeft !== null && (() => {
-                    const total = Math.max(order.expires_in_seconds || 1, 1);
-                    const pct = Math.max(0, Math.min(1, secondsLeft / total));
-                    const circumference = 2 * Math.PI * 14;
-                    const urgent = secondsLeft <= 60;
-                    return (
-                      <div className="flex items-center gap-2.5 text-right">
-                        <div>
-                          <p className="text-[11.5px] text-[var(--muted)]">Expires in</p>
-                          <p
-                            className={`font-mono text-[14px] font-semibold tabular-nums ${
-                              urgent ? 'text-[var(--danger)]' : 'text-[var(--ink)]'
+              <>
+                {methods.length > 0 && (
+                  <div className="space-y-2">
+                    <span className="block text-[13px] font-medium text-[var(--ink-secondary)]">
+                      Payment method
+                    </span>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {methods.map((m) => {
+                        const active = m.id === activeMethod?.id;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedMfs(m.id);
+                              if (!m.supports_phone_verify) setVerifyMode('trxid');
+                            }}
+                            className={`h-11 rounded-[var(--radius-control)] border px-4 text-[14px] font-medium transition-colors cursor-pointer ${
+                              active
+                                ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--ink)]'
+                                : 'border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)]'
                             }`}
                           >
-                            {formatCountdown(secondsLeft)}
-                          </p>
-                        </div>
-                        <svg width="34" height="34" viewBox="0 0 34 34" className="-rotate-90" aria-hidden="true">
-                          <circle
-                            cx="17"
-                            cy="17"
-                            r="14"
-                            fill="none"
-                            stroke="rgba(255,255,255,0.12)"
-                            strokeWidth="2.5"
-                          />
-                          <circle
-                            cx="17"
-                            cy="17"
-                            r="14"
-                            fill="none"
-                            stroke={urgent ? 'var(--danger)' : 'rgba(218,236,255,0.9)'}
-                            strokeWidth="2.5"
-                            strokeLinecap="round"
-                            strokeDasharray={circumference}
-                            strokeDashoffset={circumference * (1 - pct)}
-                            style={{ transition: 'stroke-dashoffset 900ms linear' }}
-                          />
-                        </svg>
-                      </div>
-                    );
-                  })()}
+                            {m.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex gap-2.5">
+                  <button
+                    type="button"
+                    onClick={resetToAmount}
+                    className="studio-btn-secondary h-12 px-5 text-[14px] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!activeMethod}
+                    onClick={() => setStep('send')}
+                    className="studio-btn-primary h-12 flex-1 px-5 text-[15px] cursor-pointer disabled:opacity-50"
+                  >
+                    Next: send money
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Step 3: Send money (large number, amount, and copy button) */}
+        {step === 'send' && order && activeMethod && (
+          <div className="space-y-5">
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] pb-4">
+              <div>
+                <p className="text-[12px] text-[var(--muted)]">
+                  {activeMethod.action} · {activeMethod.account_type} ({activeMethod.label})
+                </p>
+                <p className="font-mono text-[28px] font-semibold tabular-nums text-[var(--ink)]">
+                  ৳{order.amount_bdt.toLocaleString('en-US')}
+                </p>
+              </div>
+              {secondsLeft !== null && (
+                <div className="text-right">
+                  <p className="text-[12px] text-[var(--muted)]">Expires in</p>
+                  <p
+                    className={`font-mono text-[16px] font-semibold tabular-nums ${
+                      isExpired ? 'text-[var(--danger)]' : secondsLeft <= 60 ? 'text-[var(--warn)]' : 'text-[var(--ink)]'
+                    }`}
+                  >
+                    {formatCountdown(secondsLeft)}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {isExpired ? (
+              <div className="space-y-3">
+                <p className="rounded-[var(--radius-control)] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-4 py-3 text-[13px] text-[var(--danger)]">
+                  This order has expired. Start a new order to continue.
+                </p>
+                <button
+                  type="button"
+                  onClick={resetToAmount}
+                  className="studio-btn-primary h-12 w-full px-5 text-[15px] cursor-pointer"
+                >
+                  Start new order
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-col gap-3 rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface-elevated)] p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-[12px] text-[var(--muted)]">Send to this number</p>
+                    <p className="mt-1 font-mono text-[24px] font-semibold tracking-wide text-[var(--ink)] tabular-nums">
+                      {activeMethod.number}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopy(activeMethod.number)}
+                    className="studio-btn-secondary inline-flex h-12 shrink-0 items-center justify-center gap-2 px-5 text-[14px] cursor-pointer"
+                  >
+                    {copied ? (
+                      <Check className="h-[18px] w-[18px] text-[var(--ok)]" strokeWidth={1.75} aria-hidden="true" />
+                    ) : (
+                      <Copy className="h-[18px] w-[18px]" strokeWidth={1.5} aria-hidden="true" />
+                    )}
+                    <span>{copied ? 'Copied' : 'Copy'}</span>
+                  </button>
                 </div>
 
-                {methods.length > 0 && (
-                  <div className="grid grid-cols-3 gap-2.5">
-                    {methods.map((m) => {
-                      const active = m.id === (activeMethod?.id || selectedMfs);
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedMfs(m.id);
-                            if (!m.supports_phone_verify) setVerifyMode('trxid');
-                          }}
-                          className={`h-11 rounded-[11px] border px-4 text-[13.5px] font-medium transition-colors cursor-pointer ${
-                            active
-                              ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)] font-semibold'
-                              : 'border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--muted)] hover:text-[var(--ink)]'
-                          }`}
-                        >
-                          {m.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                <div className="flex items-center gap-2 text-[13px] text-[var(--muted)]">
+                  <ShieldCheck className="h-[18px] w-[18px] shrink-0 text-[var(--ok)]" strokeWidth={1.5} aria-hidden="true" />
+                  <span>Never share your PIN or OTP.</span>
+                </div>
 
-                {activeMethod && (
-                  <div className="flex items-center justify-between gap-3 rounded-[11px] border border-[var(--line)] bg-[var(--surface-subtle)] px-4 py-3.5">
-                    <div className="min-w-0">
-                      <p className="text-[12px] text-[var(--muted)]">
-                        {activeMethod.action} · {activeMethod.account_type}
-                      </p>
-                      <p className="mt-0.5 font-mono text-[18px] font-semibold text-[var(--ink)] tabular-nums">
-                        {activeMethod.number}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void handleCopy(activeMethod.number)}
-                      className="studio-btn-secondary inline-flex h-10 shrink-0 items-center gap-1.5 px-4 text-[13px] cursor-pointer"
-                    >
-                      {copied ? <Check className="h-4 w-4 text-[var(--ok)]" /> : <Copy className="h-4 w-4" />}
-                      <span>{copied ? 'Copied' : 'Copy'}</span>
-                    </button>
-                  </div>
-                )}
+                <div className="flex gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setStep('order')}
+                    className="studio-btn-secondary h-12 px-5 text-[14px] cursor-pointer"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStep('verify')}
+                    className="studio-btn-primary h-12 flex-1 px-5 text-[15px] cursor-pointer"
+                  >
+                    I sent the money
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
 
+        {/* Step 4: Verify (manual submit only, disabled while busy, no auto-retry) */}
+        {step === 'verify' && order && activeMethod && (
+          <form onSubmit={handleVerify} className="space-y-4">
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] pb-3">
+              <div>
+                <p className="text-[12px] text-[var(--muted)]">{activeMethod.label}</p>
+                <p className="font-mono text-[20px] font-semibold tabular-nums text-[var(--ink)]">
+                  ৳{order.amount_bdt.toLocaleString('en-US')}
+                </p>
+              </div>
+              {secondsLeft !== null && (
+                <p
+                  className={`font-mono text-[15px] font-semibold tabular-nums ${
+                    isExpired ? 'text-[var(--danger)]' : secondsLeft <= 60 ? 'text-[var(--warn)]' : 'text-[var(--muted)]'
+                  }`}
+                >
+                  {formatCountdown(secondsLeft)}
+                </p>
+              )}
+            </div>
+
+            {isExpired ? (
+              <div className="space-y-3">
+                <p className="rounded-[var(--radius-control)] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-4 py-3 text-[13px] text-[var(--danger)]">
+                  This order has expired. Verification is closed.
+                </p>
+                <button
+                  type="button"
+                  onClick={resetToAmount}
+                  className="studio-btn-primary h-12 w-full px-5 text-[15px] cursor-pointer"
+                >
+                  Start new order
+                </button>
+              </div>
+            ) : (
+              <>
                 {canPhoneVerify && (
                   <div className="studio-segmented w-full">
                     {(['trxid', 'phone'] as const).map((mode) => (
@@ -520,7 +891,7 @@ export function WalletView({
                         onClick={() => setVerifyMode(mode)}
                         className={`studio-seg-btn flex-1 ${
                           verifyMode === mode
-                            ? 'bg-[var(--surface-elevated)] text-[var(--ink)] shadow-sm'
+                            ? 'bg-[var(--surface-elevated)] text-[var(--ink)]'
                             : 'text-[var(--muted)]'
                         }`}
                       >
@@ -531,223 +902,225 @@ export function WalletView({
                 )}
 
                 {verifyMode === 'phone' && canPhoneVerify ? (
-                  <input
-                    required
-                    type="tel"
-                    value={phoneInput}
-                    onChange={(e) => setPhoneInput(e.target.value)}
-                    placeholder="Sender number (01XXXXXXXXX)"
-                    className="studio-input h-11 w-full px-4 font-mono text-[14px] tabular-nums"
-                  />
+                  <div className="space-y-1.5">
+                    <label htmlFor="verify-phone" className="block text-[13px] font-medium text-[var(--ink-secondary)]">
+                      Sender phone number
+                    </label>
+                    <input
+                      id="verify-phone"
+                      required
+                      type="tel"
+                      value={phoneInput}
+                      onChange={(e) => setPhoneInput(e.target.value)}
+                      placeholder="01XXXXXXXXX"
+                      className="studio-input h-12 w-full px-4 font-mono text-[15px] tabular-nums"
+                    />
+                  </div>
                 ) : (
-                  <input
-                    required
-                    type="text"
-                    value={trxInput}
-                    onChange={(e) => setTrxInput(e.target.value.toUpperCase())}
-                    placeholder="Enter Transaction ID (TrxID)"
-                    className="studio-input h-11 w-full px-4 font-mono text-[14px] uppercase tracking-wider placeholder:font-sans placeholder:normal-case placeholder:tracking-normal"
-                  />
+                  <div className="space-y-1.5">
+                    <label htmlFor="verify-trxid" className="block text-[13px] font-medium text-[var(--ink-secondary)]">
+                      Transaction ID (TrxID)
+                    </label>
+                    <input
+                      id="verify-trxid"
+                      required
+                      type="text"
+                      value={trxInput}
+                      onChange={(e) => setTrxInput(e.target.value.toUpperCase())}
+                      placeholder="Enter TrxID"
+                      className="studio-input h-12 w-full px-4 font-mono text-[15px] uppercase tracking-wider"
+                    />
+                  </div>
                 )}
-
-                <div className="flex items-center gap-2 text-[12px] text-[var(--muted)]">
-                  <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--ok)]" />
-                  <span>We never ask for your PIN or OTP.</span>
-                </div>
 
                 <div className="flex gap-2.5">
                   <button
                     type="button"
-                    onClick={() => {
-                      setOrder(null);
-                      setError(null);
-                    }}
-                    className="studio-btn-secondary h-11 px-5 text-[13.5px] cursor-pointer"
+                    disabled={busy}
+                    onClick={() => setStep('send')}
+                    className="studio-btn-secondary h-12 px-5 text-[14px] cursor-pointer disabled:opacity-50"
                   >
-                    Cancel
+                    Back
                   </button>
                   <button
                     type="submit"
-                    disabled={busy || secondsLeft === 0}
-                    className="studio-btn-primary chroma-sweep flex h-11 flex-1 items-center justify-center gap-2 px-5 text-[13.5px] disabled:opacity-50 cursor-pointer"
+                    disabled={busy || isExpired}
+                    className="studio-btn-primary flex h-12 flex-1 items-center justify-center gap-2 px-5 text-[15px] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-                    <span>{secondsLeft === 0 ? 'Order expired' : 'Verify payment'}</span>
+                    {busy && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />}
+                    <span>{busy ? 'Verifying…' : 'Verify payment'}</span>
                   </button>
                 </div>
-              </form>
+              </>
             )}
+          </form>
+        )}
 
-            {error && (
-              <div className="flex items-start gap-2 rounded-[10px] border border-[var(--danger)]/25 bg-[var(--danger-bg)] px-3 py-2.5 text-[12.5px] text-[var(--danger)]">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            {methodsInfo?.hosted_checkout_available !== false && (
-              <div className="border-t border-[var(--line-subtle)] pt-4">
-                <button
-                  type="button"
-                  disabled={hostedBusy || Boolean(amountError)}
-                  onClick={() => void handleHosted()}
-                  className="studio-btn-secondary flex h-11 w-full items-center justify-center gap-2 px-5 text-[13.5px] disabled:opacity-50 cursor-pointer"
-                >
-                  {hostedBusy && <Loader2 className="h-4 w-4 animate-spin" />}
-                  <span>Pay via Hosted Checkout / Card</span>
-                  <ExternalLink className="h-4 w-4 opacity-75" />
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Right: Cryptographic Obsidian Balance Card + Orders & Credit Ledger */}
-          <div className="anim-stage-aperture space-y-5 lg:col-span-5">
-            <div className="obsidian-crypto-card chroma-sweep p-5 sm:p-6 space-y-5">
-              <GuillochePattern />
-              <div className="relative z-10 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.06] text-white/90">
-                    <Wallet className="h-4.5 w-4.5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-[14px] font-semibold text-white">
-                      {user?.email || 'Guest account'}
-                    </p>
-                    <p className="font-calligraphy italic text-[14px] text-white/60">
-                      {user ? 'Prepaid studio vault' : 'Sign in to track balance'}
-                    </p>
-                  </div>
-                </div>
-                {!user && (
-                  <button
-                    type="button"
-                    onClick={() => onRequireAuth('Sign in to manage credits.')}
-                    className="studio-btn-primary h-10 min-w-[84px] shrink-0 px-4 text-[13px] cursor-pointer"
-                  >
-                    Sign in
-                  </button>
-                )}
-              </div>
-
-              <div className="relative z-10 border-t border-white/[0.1] pt-4 flex items-baseline justify-between gap-3">
-                <div>
-                  <span className="block text-[11.5px] uppercase tracking-[0.08em] text-zinc-400">
-                    Balance
-                  </span>
-                  <span className="font-mono text-[11px] tracking-[0.14em] text-white/35">
-                    BDT · INSTANT SETTLE
-                  </span>
-                </div>
-                <span className="font-mono text-[32px] font-bold tracking-[-0.03em] text-white tabular-nums">
-                  {displayBalance}
-                </span>
-              </div>
-            </div>
-
-            {/* Transaction History Panel */}
-            <div className="studio-panel overflow-hidden">
-              <div className="flex items-center justify-between border-b border-[var(--line-subtle)] px-4 py-3">
-                <h2 className="text-[14px] font-semibold text-[var(--ink)]">Activity</h2>
-                <div className="studio-segmented">
-                  {(['orders', 'ledger'] as const).map((tab) => (
-                    <button
-                      key={tab}
-                      type="button"
-                      onClick={() => setHistoryTab(tab)}
-                      className={`studio-seg-btn capitalize ${
-                        historyTab === tab
-                          ? 'bg-[var(--surface-elevated)] text-[var(--ink)] shadow-sm'
-                          : 'text-[var(--muted)]'
-                      }`}
-                    >
-                      {tab === 'orders' ? 'Orders' : 'Ledger'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {!token ? (
-                <p className="px-4 py-8 text-center text-[13px] text-[var(--muted)]">
-                  Sign in to view top-up orders and credit ledger.
+        {/* Step 5: Receipt */}
+        {step === 'receipt' && receipt && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 rounded-[var(--radius-control)] border border-[var(--ok)]/30 bg-[var(--ok-bg)] p-4">
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--ok)]" strokeWidth={1.5} aria-hidden="true" />
+              <div className="space-y-1">
+                <p className="text-[15px] font-semibold text-[var(--ink)]">
+                  {receipt.already_paid
+                    ? 'Already added'
+                    : `Payment verified · ৳${receipt.amount_bdt.toLocaleString('en-US')}`}
                 </p>
-              ) : historyLoading ? (
-                <div className="space-y-2 p-4 animate-pulse">
-                  {Array.from({ length: 4 }).map((_, i) => (
-                    <div key={i} className="h-9 rounded-lg bg-[var(--surface-subtle)]" />
-                  ))}
-                </div>
-              ) : historyTab === 'orders' ? (
-                orders.length === 0 ? (
-                  <p className="px-4 py-8 text-center text-[13px] text-[var(--muted)]">
-                    No top-up orders yet.
+                {receipt.already_paid && (
+                  <p className="text-[13px] text-[var(--ink-secondary)]">
+                    This payment was already added to your balance.
                   </p>
-                ) : (
-                  <div className="divide-y divide-[var(--line-subtle)] max-h-80 overflow-y-auto">
-                    {orders.map((ord) => (
-                      <div key={ord.id} className="flex items-center justify-between gap-3 px-4 py-3 text-[12.5px]">
-                        <div className="min-w-0">
-                          <p className="font-mono font-medium text-[var(--ink)] tabular-nums">
-                            ৳{ord.amount_bdt}
-                          </p>
-                          <p className="truncate text-[11.5px] text-[var(--muted)]">
-                            {ord.trx_id || new Date(ord.created_at).toLocaleDateString()}
-                          </p>
-                        </div>
-                        <span
-                          className={`capitalize font-medium ${
-                            ord.status === 'paid'
-                              ? 'text-[var(--ok)]'
-                              : ord.status === 'failed'
-                                ? 'text-[var(--danger)]'
-                                : 'text-[var(--warn)]'
-                          }`}
-                        >
-                          {ord.status}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )
-              ) : ledger.length === 0 ? (
-                <p className="px-4 py-8 text-center text-[13px] text-[var(--muted)]">
-                  No credit transactions yet.
+                )}
+                <p className="font-mono text-[13px] tabular-nums text-[var(--ok)]">
+                  TrxID: {receipt.trx_id}
                 </p>
-              ) : (
-                <div className="divide-y divide-[var(--line-subtle)] max-h-80 overflow-y-auto">
-                  {ledger.map((entry) => {
-                    const isCredit = entry.delta >= 0;
-                    const formatted = formatCreditNumber(
-                      Math.abs(entry.delta),
-                      wallet?.credits_per_bdt ?? creditsPerBdt,
-                      'cost',
-                    );
-                    return (
-                      <div key={entry.id} className="flex items-center justify-between gap-3 px-4 py-3 text-[12.5px]">
-                        <div className="min-w-0">
-                          <p className="truncate font-medium capitalize text-[var(--ink)]">
-                            {entry.reason.replace(/_/g, ' ')}
-                          </p>
-                          <p className="text-[11.5px] text-[var(--muted)]">
-                            {new Date(entry.created_at).toLocaleDateString()}
-                          </p>
-                        </div>
-                        <span
-                          className={`font-mono font-medium tabular-nums ${
-                            isCredit ? 'text-[var(--ok)]' : 'text-[var(--ink-secondary)]'
-                          }`}
-                        >
-                          {isCredit ? '+' : '-'}৳{formatted}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              </div>
             </div>
+
+            <button
+              type="button"
+              onClick={resetToAmount}
+              className="studio-btn-secondary h-12 w-full px-5 text-[14px] cursor-pointer"
+            >
+              Add more credits
+            </button>
+          </div>
+        )}
+
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-[var(--radius-control)] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[13px] text-[var(--danger)]"
+          >
+            <AlertCircle className="mt-0.5 h-[18px] w-[18px] shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )}
+      </div>
+
+      {/* 4. History (Orders & Ledger — independent loading, empty, error) */}
+      <div className="rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] overflow-hidden">
+        <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-3">
+          <h2 className="text-[15px] font-semibold text-[var(--ink)]">History</h2>
+          <div className="studio-segmented" role="tablist" aria-label="Wallet history">
+            {(['orders', 'ledger'] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={historyTab === tab}
+                onClick={() => setHistoryTab(tab)}
+                className={`studio-seg-btn ${
+                  historyTab === tab
+                    ? 'bg-[var(--surface-elevated)] text-[var(--ink)]'
+                    : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                }`}
+              >
+                {tab === 'orders' ? 'Orders' : 'Ledger'}
+              </button>
+            ))}
           </div>
         </div>
+
+        {!token ? (
+          <div className="p-4">
+            <EmptyState
+              title="Sign in to view history"
+              description="Your top-up orders and credit ledger appear here."
+              action={{ label: 'Sign in', onClick: () => onRequireAuth('Sign in to view your wallet history.') }}
+            />
+          </div>
+        ) : historyTab === 'orders' ? (
+          ordersLoading ? (
+            <div className="space-y-2 p-4">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-12 w-full" />
+              ))}
+            </div>
+          ) : ordersError ? (
+            <div className="p-4">
+              <ErrorState message={ordersError} onRetry={() => void loadOrders()} />
+            </div>
+          ) : orders.length === 0 ? (
+            <div className="p-4">
+              <EmptyState title="No orders yet" description="Top-up orders will appear here." />
+            </div>
+          ) : (
+            <div className="divide-y divide-[var(--line-subtle)]">
+              {orders.map((ord) => {
+                const status = orderStatusMeta(ord.status);
+                const reason = ord.failure_reason
+                  ? sanitizeUserMessage(ord.failure_reason, 'Payment could not be completed.')
+                  : null;
+                return (
+                  <div key={ord.id} className="flex items-start justify-between gap-3 px-4 py-3.5 text-[13px]">
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="font-mono font-medium text-[var(--ink)] tabular-nums">
+                        ৳{ord.amount_bdt.toLocaleString('en-US')}
+                      </p>
+                      <p className="truncate text-[12px] text-[var(--muted)]">
+                        {ord.trx_id || new Date(ord.created_at).toLocaleDateString()}
+                      </p>
+                      {reason && (
+                        <p className="text-[12px] text-[var(--danger)]">{reason}</p>
+                      )}
+                    </div>
+                    <span className={`inline-flex shrink-0 items-center gap-1.5 font-medium ${status.className}`}>
+                      {status.icon}
+                      <span>{status.label}</span>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )
+        ) : ledgerLoading ? (
+          <div className="space-y-2 p-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-12 w-full" />
+            ))}
+          </div>
+        ) : ledgerError ? (
+          <div className="p-4">
+            <ErrorState message={ledgerError} onRetry={() => void loadLedger()} />
+          </div>
+        ) : ledger.length === 0 ? (
+          <div className="p-4">
+            <EmptyState title="No credit activity yet" description="Credit additions and deductions appear here." />
+          </div>
+        ) : (
+          <div className="divide-y divide-[var(--line-subtle)]">
+            {ledger.map((entry) => {
+              const isCredit = entry.delta >= 0;
+              const formatted = formatCreditNumber(
+                Math.abs(entry.delta),
+                wallet?.credits_per_bdt ?? creditsPerBdt,
+                'cost',
+              );
+              return (
+                <div key={entry.id} className="flex items-center justify-between gap-3 px-4 py-3.5 text-[13px]">
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="truncate font-medium capitalize text-[var(--ink)]">
+                      {entry.reason.replace(/_/g, ' ')}
+                    </p>
+                    <p className="text-[12px] text-[var(--muted)]">
+                      {new Date(entry.created_at).toLocaleDateString()}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 font-mono font-medium tabular-nums ${
+                      isCredit ? 'text-[var(--ok)]' : 'text-[var(--ink-secondary)]'
+                    }`}
+                  >
+                    {isCredit ? '+' : '-'}৳{formatted}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
-    </div>
+    </section>
   );
 }

@@ -82,7 +82,7 @@ export const ALL_NAV_ITEMS: NavItemDef[] = [
     id: 'settings',
     label: 'Settings',
     shortLabel: 'Settings',
-    description: 'Configure shortcuts, theme & account',
+    description: 'Configure shortcuts & account',
     group: 'system',
     kind: 'action',
     icon: SlidersHorizontal,
@@ -103,7 +103,7 @@ export const NAV_GROUPS: { id: NavGroupId; label: string }[] = [
   { id: 'system', label: 'system' },
 ];
 
-export const DEFAULT_BOTTOM_NAV: NavItemId[] = ['home', 'image', 'video', 'library'];
+export const DEFAULT_BOTTOM_NAV: NavItemId[] = ['home', 'video', 'image', 'library', 'wallet'];
 export const MIN_BOTTOM_NAV_ITEMS = 2;
 export const MAX_BOTTOM_NAV_ITEMS = 5;
 

@@ -15,6 +15,7 @@ import {
 } from '../lib/navConfig';
 import { BrandLogo } from './BrandLogo';
 import { ScrollProgressRail } from './MotionChrome';
+import { useFocusTrap } from '../lib/useFocusTrap';
 
 export type { AppRoute };
 
@@ -109,7 +110,6 @@ export function SiteHeader({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({
-    studio: false,
     account: false,
   });
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -132,8 +132,16 @@ export function SiteHeader({
     };
   }, [menuOpen]);
 
-  const remainingItems = ALL_NAV_ITEMS.filter((item) => !bottomNavItems.includes(item.id));
-  const studioItems = ALL_NAV_ITEMS.filter((item) => item.group === 'workspace');
+  const desktopAlwaysItems = new Set<NavItemId>(['wallet', 'search', 'settings']);
+  const desktopNavItems: { id: AppRoute; label: string }[] = [
+    { id: 'home', label: 'Explore' },
+    { id: 'video', label: 'Video' },
+    { id: 'image', label: 'Image' },
+    { id: 'library', label: 'Library' },
+  ];
+  const menuItems = ALL_NAV_ITEMS.filter(
+    (item) => !bottomNavItems.includes(item.id) || desktopAlwaysItems.has(item.id),
+  );
   const toggleSection = (key: string) =>
     setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
 
@@ -143,19 +151,48 @@ export function SiteHeader({
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-black/90 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--bg)]">
       <LiquidGlassRefractionFilter />
       <div className="mx-auto flex h-14 md:h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <button
-          type="button"
-          onClick={onNavigateHome}
-          className="animate-brand-in group flex shrink-0 items-center gap-2.5 whitespace-nowrap cursor-pointer"
-        >
-          <BrandLogo className="h-6 w-6 transition-transform duration-300 ease-[cubic-bezier(0.22,1.32,0.36,1)] group-hover:rotate-[-10deg] group-hover:scale-105" />
-          <span className="text-[17px] font-bold tracking-[-0.025em] text-white transition-all duration-300 group-hover:tracking-[-0.01em]">
-            boooqd
-          </span>
-        </button>
+        <div className="flex min-w-0 items-center gap-6 lg:gap-8">
+          <button
+            type="button"
+            onClick={onNavigateHome}
+            className="animate-brand-in group flex shrink-0 items-center gap-2.5 whitespace-nowrap cursor-pointer"
+          >
+            <BrandLogo className="h-6 w-6 transition-transform duration-300 ease-[cubic-bezier(0.22,1.32,0.36,1)] group-hover:rotate-[-10deg] group-hover:scale-105" />
+            <span className="text-[17px] font-bold tracking-[-0.025em] text-white transition-all duration-300 group-hover:tracking-[-0.01em]">
+              boooqd
+            </span>
+          </button>
+
+          <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-1">
+            {desktopNavItems.map((nav) => {
+              const isActive = active === nav.id;
+              return (
+                <button
+                  key={nav.id}
+                  type="button"
+                  onClick={() => onSelectNavItem(nav.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`relative flex h-10 items-center px-3 text-[14px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                    isActive
+                      ? 'text-[var(--ink)]'
+                      : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  <span>{nav.label}</span>
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-[var(--accent)]"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
 
         <div className="animate-header-cta-in flex items-center gap-2.5 shrink-0">
           <button
@@ -177,7 +214,7 @@ export function SiteHeader({
               onClick={() => setMenuOpen((v) => !v)}
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen}
-              className={`flex h-10 w-10 items-center justify-center rounded-[11px] border transition-all duration-200 cursor-pointer ${
+              className={`flex h-11 w-11 md:h-10 md:w-10 items-center justify-center rounded-[11px] border transition-all duration-200 cursor-pointer ${
                 menuOpen
                   ? 'border-white/35 bg-white/10 text-white rotate-90'
                   : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)] hover:text-white'
@@ -192,12 +229,13 @@ export function SiteHeader({
                 aria-label="Navigation menu"
                 className="animate-popover-in liquid-menu-panel absolute right-0 top-[calc(100%+10px)] z-50 w-72 max-h-[80vh] overflow-y-auto p-3 space-y-2"
               >
-                {/* Unpinned menu items immediately accessible with staggered cascade */}
-                {remainingItems.length > 0 && (
+                {/* Menu items: unpinned everywhere, plus Wallet/Search/Settings always on desktop */}
+                {menuItems.length > 0 && (
                   <div className="space-y-1">
-                    {remainingItems.map((item, idx) => {
+                    {menuItems.map((item, idx) => {
                       const Icon = item.icon;
                       const isActive = item.kind === 'route' && active === item.id;
+                      const pinnedOnMobile = bottomNavItems.includes(item.id);
                       return (
                         <button
                           key={item.id}
@@ -205,7 +243,9 @@ export function SiteHeader({
                           role="menuitem"
                           onClick={() => runNavItem(item.id)}
                           style={{ animationDelay: `${idx * 45}ms` }}
-                          className={`animate-menu-item flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                          className={`animate-menu-item ${
+                            pinnedOnMobile ? 'hidden md:flex' : 'flex'
+                          } w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors cursor-pointer ${
                             isActive
                               ? 'bg-white/12 text-white'
                               : 'text-white hover:bg-white/8'
@@ -227,54 +267,6 @@ export function SiteHeader({
                     })}
                   </div>
                 )}
-
-                {/* Collapsible All pages section */}
-                <div className="border-t border-white/10 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => toggleSection('studio')}
-                    aria-expanded={Boolean(expanded.studio)}
-                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-[12.5px] font-semibold text-[var(--ink-secondary)] hover:bg-white/6 hover:text-white cursor-pointer"
-                  >
-                    <span>All pages</span>
-                    <ChevronDown
-                      className={`h-4 w-4 text-[var(--muted)] transition-transform duration-150 ${
-                        expanded.studio ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
-
-                  {expanded.studio && (
-                    <div className="mt-1 space-y-0.5 pl-2">
-                      {studioItems.map((item) => {
-                        const Icon = item.icon;
-                        const isActive = item.kind === 'route' && active === item.id;
-                        const isPinned = bottomNavItems.includes(item.id);
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            role="menuitem"
-                            onClick={() => runNavItem(item.id)}
-                            className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-[12.5px] transition-colors cursor-pointer ${
-                              isActive
-                                ? 'bg-white/12 font-medium text-white'
-                                : 'text-[var(--ink-secondary)] hover:bg-white/6 hover:text-white'
-                            }`}
-                          >
-                            <span className="flex items-center gap-2.5">
-                              <Icon className="h-3.5 w-3.5 opacity-80" strokeWidth={1.85} />
-                              <span>{item.label}</span>
-                            </span>
-                            {isPinned && (
-                              <span className="text-[11px] text-[var(--text-muted)]">Dock</span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
 
                 {/* Collapsible Account section (no theme controls) */}
                 <div className="border-t border-white/10 pt-1.5">
@@ -642,7 +634,7 @@ export function LiquidGlassBottomBar({
     : 'translate3d(0, 0, 0) scale(0.92, 0.92)';
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(14px,env(safe-area-inset-bottom))]">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(14px,env(safe-area-inset-bottom))] md:hidden">
       <nav
         ref={navRef}
         aria-label="Bottom navigation dock"
@@ -713,8 +705,8 @@ export function LiquidGlassBottomBar({
                   : isLensTarget
                     ? 'text-white [filter:drop-shadow(0_1px_4px_rgba(0,0,0,0.88))_drop-shadow(0_0_8px_rgba(218,234,255,0.20))]'
                     : isFloating
-                      ? 'text-slate-200/42 drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]'
-                      : 'text-slate-200/54 hover:text-white/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]'
+                      ? 'text-[var(--ink-secondary)] drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]'
+                      : 'text-[var(--ink-secondary)] hover:text-white/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]'
               }`}
             >
               <Icon
@@ -760,32 +752,22 @@ export function StudioDialog({
   size?: 'sm' | 'md' | 'lg' | 'xl';
   children: React.ReactNode;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [open, onClose]);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(dialogRef, open, onClose);
 
   if (!open) return null;
 
   return (
     <div
-      className="anim-screen-enter fixed inset-0 z-50 flex h-[100dvh] w-full flex-col bg-black text-white overflow-hidden"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="anim-screen-enter fixed inset-0 z-50 flex h-[100dvh] w-full flex-col bg-black text-white overflow-hidden outline-none"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
       {!hideHeader && (
-        <header className="sticky top-0 z-20 shrink-0 border-b border-white/[0.08] bg-black/95 backdrop-blur-md">
+        <header className="sticky top-0 z-20 shrink-0 border-b border-white/[0.08] bg-[var(--bg)]">
           <div className="mx-auto flex h-14 md:h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3.5">
               <button

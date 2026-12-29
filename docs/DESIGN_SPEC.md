@@ -1,3 +1,15 @@
+## Owner decisions (override below)
+
+- Background `#000000`, accent ember
+- Font Inter + Hind Siliguri, সংখ্যায় JetBrains Mono
+- Glass শুধু bottom dock-এ
+- Desktop-এ top bar, mobile-এ dock
+- Modal full-screen, focus trap-সহ
+- Image Studio-তে floating composer
+- Video Studio-তে left rail-এর বদলে এক column One Frame layout (composer max-width `760px`)
+
+---
+
 # AI Studio UI — Agent Instruction
 
 ## 1. Role, goal, hard rules

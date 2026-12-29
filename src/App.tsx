@@ -19,11 +19,23 @@ import {
 import { deriveImageFamily, formatModelName } from './lib/schema';
 import type { CatalogImageModel, ShowcaseItem, VideoModelSummary, WalletData } from './types/studio';
 import { HomeView } from './views/HomeView';
+import { ImageStudioView } from './views/ImageStudioView';
 import { LibraryView } from './views/LibraryView';
-import { StudioView } from './views/StudioView';
+import { VideoStudioView } from './views/VideoStudioView';
 import { WalletView } from './views/WalletView';
 
 const VALID_ROUTES: AppRoute[] = ['home', 'image', 'video', 'library', 'wallet'];
+export const AUTH_RETURN_ROUTE_KEY = 'boooqd.auth.return_route.v1';
+
+function readInitialRoute(): AppRoute {
+  const rawHash = window.location.hash.replace(/^#\/?/, '').split('?')[0].trim().toLowerCase();
+  if (rawHash === 'explore' || rawHash === 'home') return 'home';
+  if (VALID_ROUTES.includes(rawHash as AppRoute)) return rawHash as AppRoute;
+  // Hosted checkout redirects to `${SITE_URL}/wallet` (pathname, not hash)
+  const rawPath = window.location.pathname.replace(/^\/+/, '').split('/')[0].trim().toLowerCase();
+  if (VALID_ROUTES.includes(rawPath as AppRoute)) return rawPath as AppRoute;
+  return 'home';
+}
 
 function readRouteFromHash(): AppRoute {
   const raw = window.location.hash.replace(/^#\/?/, '').split('?')[0].trim().toLowerCase();
@@ -40,8 +52,8 @@ function writeRouteToHash(route: AppRoute) {
 }
 
 export function App() {
-  const { user, token, signOut } = useAuth();
-  const [route, setRoute] = useState<AppRoute>(() => readRouteFromHash());
+  const { user, token, loading: authLoading, signOut } = useAuth();
+  const [route, setRoute] = useState<AppRoute>(() => readInitialRoute());
   const [bottomNavItems, setBottomNavItems] = useState<NavItemId[]>(() => loadBottomNavItems());
 
   // Live backend state
@@ -51,6 +63,8 @@ export function App() {
   const [showcase, setShowcase] = useState<ShowcaseItem[]>([]);
   const [creditsPerBdt, setCreditsPerBdt] = useState<number | null>(null);
   const [wallet, setWallet] = useState<WalletData | null>(null);
+  const [walletLoading, setWalletLoading] = useState(false);
+  const [walletError, setWalletError] = useState<string | null>(null);
 
   // Launch presets
   const [videoPreset, setVideoPreset] = useState<{ prompt?: string; model?: string; aspectRatio?: string }>({});
@@ -93,19 +107,45 @@ export function App() {
   const refreshWallet = useCallback(() => {
     if (!token) {
       setWallet(null);
+      setWalletLoading(false);
+      setWalletError(null);
       return;
     }
+    setWalletLoading(true);
+    setWalletError(null);
     fetchWallet(token)
       .then((w) => {
         setWallet(w);
+        setWalletError(null);
         if (w.credits_per_bdt) setCreditsPerBdt(w.credits_per_bdt);
       })
-      .catch(() => {});
+      .catch(() => {
+        setWalletError('Could not load your wallet balance. Please try again.');
+      })
+      .finally(() => {
+        setWalletLoading(false);
+      });
   }, [token]);
 
   useEffect(() => {
     refreshWallet();
   }, [refreshWallet]);
+
+  // Restore route saved before Google OAuth redirect (after Supabase finishes reading hash)
+  useEffect(() => {
+    if (authLoading || !user) return;
+    try {
+      const saved = window.sessionStorage.getItem(AUTH_RETURN_ROUTE_KEY);
+      if (saved && VALID_ROUTES.includes(saved as AppRoute)) {
+        window.sessionStorage.removeItem(AUTH_RETURN_ROUTE_KEY);
+        const next = saved as AppRoute;
+        writeRouteToHash(next);
+        setRoute(next);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [authLoading, user]);
 
   const navigate = useCallback((next: AppRoute) => {
     writeRouteToHash(next);
@@ -215,34 +255,30 @@ export function App() {
         )}
 
         {route === 'video' && (
-          <StudioView
-            key="video"
-            mode="video"
+          <VideoStudioView
             videoModels={videoModels}
-            imageModels={imageModels}
             creditsPerBdt={creditsPerBdt}
+            walletBalance={wallet?.balance ?? null}
             initialPrompt={videoPreset.prompt}
             initialModel={videoPreset.model}
             initialAspectRatio={videoPreset.aspectRatio}
             onRequireAuth={handleRequireAuth}
             onWalletUpdated={refreshWallet}
-            onOpenLibrary={() => navigate('library')}
+            onOpenWallet={() => navigate('wallet')}
           />
         )}
 
         {route === 'image' && (
-          <StudioView
-            key="image"
-            mode="image"
-            videoModels={videoModels}
+          <ImageStudioView
             imageModels={imageModels}
             creditsPerBdt={creditsPerBdt}
+            walletBalance={wallet?.balance ?? null}
             initialPrompt={imagePreset.prompt}
             initialModel={imagePreset.model}
             initialAspectRatio={imagePreset.aspectRatio}
             onRequireAuth={handleRequireAuth}
             onWalletUpdated={refreshWallet}
-            onOpenLibrary={() => navigate('library')}
+            onOpenWallet={() => navigate('wallet')}
           />
         )}
 
@@ -258,6 +294,8 @@ export function App() {
         {route === 'wallet' && (
           <WalletView
             wallet={wallet}
+            walletLoading={walletLoading}
+            walletError={walletError}
             creditsPerBdt={creditsPerBdt}
             onRefreshWallet={refreshWallet}
             onRequireAuth={handleRequireAuth}
@@ -296,7 +334,7 @@ export function App() {
         onSignOut={() => void signOut()}
       />
 
-      <AuthSheet open={authOpen} note={authNote} onClose={() => setAuthOpen(false)} />
+      <AuthSheet open={authOpen} note={authNote} returnRoute={route} onClose={() => setAuthOpen(false)} />
 
       {/* Full-Screen Model Search */}
       <StudioDialog
