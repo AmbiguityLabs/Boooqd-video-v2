@@ -163,7 +163,7 @@ export function ModelList({
       {loading ? (
         <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2" aria-busy="true">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-[68px] w-full rounded-[var(--radius-control)]" />
+            <Skeleton key={i} className="h-[68px] w-full rounded-[22px]" />
           ))}
         </div>
       ) : error ? (

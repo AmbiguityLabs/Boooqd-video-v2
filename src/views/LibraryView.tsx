@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { StudioDialog } from '../components/ShellChrome';
 import { ErrorState, Skeleton } from '../components/States';
+import { STUDIO_BACKDROPS } from '../lib/studioAssets';
 import {
   ApiError,
   cancelGeneration,
@@ -1064,18 +1065,29 @@ export function LibraryView({
   if (!token) {
     return (
       <div className="flex min-h-[68vh] flex-col items-center justify-center bg-[var(--bg)] px-4 pb-24 pt-10 text-center">
-        <div className="w-full max-w-sm space-y-4 rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] p-7">
-          <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-[var(--ink)]">Library</h1>
-          <p className="text-[14px] text-[var(--muted)]">
-            Sign in to view your generated videos and images.
-          </p>
-          <button
-            type="button"
-            onClick={() => onRequireAuth('Sign in to access your library.')}
-            className="studio-btn-primary h-11 w-full px-5 text-[14px] cursor-pointer"
-          >
-            Sign in
-          </button>
+        <div className="studio-panel w-full max-w-sm overflow-hidden rounded-[32px]">
+          <div className="relative h-40 w-full overflow-hidden bg-[var(--surface-elevated)]">
+            <img
+              src={STUDIO_BACKDROPS.librarySignedOut}
+              alt="Rounded terracotta and cream ceramic vases in soft sunlight"
+              referrerPolicy="no-referrer"
+              className="h-full w-full object-cover"
+            />
+            <div className="cinema-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
+          </div>
+          <div className="space-y-4 p-7">
+            <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--ink)]">Library</h1>
+            <p className="text-[14px] text-[var(--muted)]">
+              Sign in to view your generated videos and images.
+            </p>
+            <button
+              type="button"
+              onClick={() => onRequireAuth('Sign in to access your library.')}
+              className="studio-btn-primary h-12 w-full px-5 text-[14px] cursor-pointer"
+            >
+              Sign in
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -1155,23 +1167,37 @@ export function LibraryView({
             ))}
           </div>
         ) : totalLoadedCount === 0 && !error ? (
-          <div className="flex flex-col items-center justify-center gap-4 rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] px-6 py-16 text-center">
-            <p className="text-[14px] text-[var(--muted)]">Nothing created yet.</p>
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => onOpenStudio('video')}
-                className="studio-btn-primary h-[44px] px-5 text-[14px] cursor-pointer"
-              >
-                Create video
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenStudio('image')}
-                className="studio-btn-secondary h-[44px] px-5 text-[14px] cursor-pointer"
-              >
-                Create image
-              </button>
+          <div className="studio-panel mx-auto flex max-w-md flex-col items-center justify-center overflow-hidden rounded-[32px] text-center">
+            <div className="relative h-44 w-full overflow-hidden bg-[var(--surface-elevated)]">
+              <img
+                src={STUDIO_BACKDROPS.libraryEmpty}
+                alt="Soft magnolia petals behind curved smoked glass in warm sunlight"
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover"
+              />
+              <div className="cinema-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
+            </div>
+            <div className="flex flex-col items-center gap-4 px-6 py-7">
+              <p className="text-[15px] font-medium text-[var(--ink)]">Nothing created yet.</p>
+              <p className="text-[13px] text-[var(--muted)]">
+                Your finished videos and images will gather here neatly.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => onOpenStudio('video')}
+                  className="studio-btn-primary h-[44px] px-5 text-[14px] cursor-pointer"
+                >
+                  Create video
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenStudio('image')}
+                  className="studio-btn-secondary h-[44px] px-5 text-[14px] cursor-pointer"
+                >
+                  Create image
+                </button>
+              </div>
             </div>
           </div>
         ) : visibleStacks.length === 0 ? (
@@ -1220,7 +1246,7 @@ export function LibraryView({
                     return (
                       <article
                         key={stack.key}
-                        className="group overflow-hidden rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] transition-colors hover:border-[var(--line-strong)]"
+                        className="studio-card group overflow-hidden rounded-[24px]"
                       >
                         <button
                           type="button"

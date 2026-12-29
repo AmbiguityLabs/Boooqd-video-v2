@@ -134,7 +134,7 @@ export function SiteHeader({
               onClick={() => setMenuOpen((v) => !v)}
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen}
-              className={`flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border transition-colors cursor-pointer sm:h-10 sm:w-10 ${
+              className={`flex h-11 w-11 items-center justify-center rounded-full border transition-colors cursor-pointer sm:h-10 sm:w-10 ${
                 menuOpen
                   ? 'border-[var(--line-strong)] bg-[var(--surface-hover)] text-[var(--ink)]'
                   : 'border-[var(--line)] bg-[var(--surface-elevated)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]'

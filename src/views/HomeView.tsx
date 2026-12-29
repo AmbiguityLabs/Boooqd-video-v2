@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
+  ArrowUpRight,
   Loader2,
   Pause,
   Play,
@@ -9,6 +10,7 @@ import {
 import { ErrorState, Skeleton } from '../components/States';
 import { aspectRatioToCss } from '../lib/aspect';
 import { prefersReducedMotion } from '../lib/motion';
+import { CREATIVE_MOODS, STUDIO_BACKDROPS } from '../lib/studioAssets';
 import type { ShowcaseItem } from '../types/studio';
 
 const MAX_AUTOPLAY_VIDEOS = 2;
@@ -117,7 +119,7 @@ function ShowcaseVideoTile({
   const realPrompt = typeof item.prompt === 'string' && item.prompt.trim() ? item.prompt.trim() : null;
 
   return (
-    <article className="overflow-hidden rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)]">
+    <article className="studio-card group overflow-hidden rounded-[26px]">
       <div
         ref={containerRef}
         className="relative w-full overflow-hidden bg-[var(--bg)]"
@@ -141,7 +143,7 @@ function ShowcaseVideoTile({
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}
                 onError={() => setFailed(true)}
-                className="h-full w-full object-cover"
+                className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
               />
             ) : (
               <div className="flex h-full w-full items-center justify-center bg-[var(--surface-subtle)] text-[var(--muted)]">
@@ -165,7 +167,7 @@ function ShowcaseVideoTile({
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-3 px-4 py-3">
+      <div className="flex items-center justify-between gap-3 px-4 py-3.5">
         <div className="min-w-0">
           <p className="truncate text-[14px] font-medium text-[var(--ink)]">{item.title}</p>
           {item.aspect_ratio && (
@@ -179,7 +181,7 @@ function ShowcaseVideoTile({
           <button
             type="button"
             onClick={() => onUsePrompt(realPrompt)}
-            className="studio-btn-secondary inline-flex min-h-[44px] shrink-0 items-center gap-1.5 px-3 text-[12px] cursor-pointer sm:min-h-[40px]"
+            className="studio-btn-secondary inline-flex min-h-[44px] shrink-0 items-center gap-1.5 px-3.5 text-[12px] cursor-pointer sm:min-h-[40px]"
           >
             <RotateCcw className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
             <span>Use this prompt</span>
@@ -205,6 +207,7 @@ export function HomeView({
   const [prompt, setPrompt] = useState('');
   const [heroVideoFailed, setHeroVideoFailed] = useState(false);
   const [heroPlaying, setHeroPlaying] = useState(false);
+  const [heroImageFailed, setHeroImageFailed] = useState(false);
   const heroVideoRef = useRef<HTMLVideoElement | null>(null);
   const [autoplayAllowed] = useState(() => !shouldDisableAutoplay());
 
@@ -240,6 +243,10 @@ export function HomeView({
   }, [heroItem?.id]);
 
   useEffect(() => {
+    setHeroImageFailed(false);
+  }, [composerMode]);
+
+  useEffect(() => {
     const el = heroVideoRef.current;
     if (!heroItem || !el || heroVideoFailed) return;
     if (autoplayAllowed && requestPlay(`hero:${heroItem.id}`, el)) {
@@ -270,24 +277,29 @@ export function HomeView({
   const showShowcaseSection =
     showcaseLoading || Boolean(showcaseError) || showcase.length > 0;
 
+  const heroFallbackSrc =
+    composerMode === 'image'
+      ? STUDIO_BACKDROPS.homeHeroImage
+      : STUDIO_BACKDROPS.homeHeroVideo;
+
   const heroRatio =
     composerMode === 'image'
-      ? { w: 3, h: 4 }
+      ? { w: 4, h: 5 }
       : { w: 16, h: 9 };
 
   return (
-    <div className="bg-[var(--bg)] pb-14 text-[var(--ink)]">
-      <div className="mx-auto max-w-[1200px] space-y-12 px-4 sm:px-6 lg:px-8">
-        {/* Top section: C1-C5, A1 */}
-        <section
-          className={`mx-auto flex w-full max-w-[760px] flex-col items-center gap-6 ${
-            hasLiveHero
-              ? 'pt-6 md:pt-10'
-              : 'min-h-[calc(100dvh-var(--header-h)-140px)] justify-center py-8'
-          }`}
-        >
-          <header className="space-y-2 text-center">
-            <h1 className="text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-[var(--ink)] sm:text-[40px]">
+    <div className="bg-[var(--bg)] pb-16 text-[var(--ink)]">
+      <div className="mx-auto max-w-[1200px] space-y-14 px-4 sm:px-6 lg:px-8">
+        {/* Top cinematic hero + unified rounded composer */}
+        <section className="relative mx-auto flex w-full max-w-[820px] flex-col items-center gap-6 pt-6 md:pt-10">
+          {/* Soft warm ember glow behind the hero stage */}
+          <div
+            aria-hidden="true"
+            className="studio-ambient-glow pointer-events-none absolute -inset-x-10 -top-6 h-[420px] rounded-full blur-2xl"
+          />
+
+          <header className="relative z-10 space-y-2.5 text-center">
+            <h1 className="text-[30px] font-semibold leading-[1.12] tracking-[-0.025em] text-[var(--ink)] sm:text-[42px]">
               Make video and images from a prompt
             </h1>
             <p className="text-[14px] text-[var(--muted)] sm:text-[16px]">
@@ -295,59 +307,93 @@ export function HomeView({
             </p>
           </header>
 
-          {/* Render hero frame ONLY when live /showcase media exists (C1). Fixed height avoids jump on toggle (C5). */}
-          {hasLiveHero && heroItem && (
-            <div className="studio-frame-stage h-[40dvh] flex-none">
-              <div
-                className="studio-frame-box relative flex max-h-full max-w-full items-center justify-center overflow-hidden rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)]"
-                style={{
-                  aspectRatio: `${heroRatio.w} / ${heroRatio.h}`,
-                  width: `min(100cqw, calc(100cqh * ${heroRatio.w} / ${heroRatio.h}))`,
-                }}
-              >
-                <video
-                  ref={heroVideoRef}
-                  key={heroItem.id}
-                  src={heroItem.video_url}
-                  muted
-                  loop
-                  playsInline
-                  preload={autoplayAllowed ? 'metadata' : 'none'}
-                  onPlay={() => setHeroPlaying(true)}
-                  onPause={() => setHeroPlaying(false)}
-                  onError={() => setHeroVideoFailed(true)}
-                  className="h-full w-full object-cover"
-                />
-                {!autoplayAllowed && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const el = heroVideoRef.current;
-                      if (!el) return;
-                      if (heroPlaying) {
-                        el.pause();
-                      } else {
-                        el.play().catch(() => {});
-                      }
-                    }}
-                    aria-label={heroPlaying ? 'Pause preview' : 'Play preview'}
-                    className="absolute bottom-3 right-3 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--overlay-scrim)] text-[var(--ink)] cursor-pointer"
-                  >
-                    {heroPlaying ? (
-                      <Pause className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    ) : (
-                      <Play className="h-4 w-4 translate-x-[1px]" strokeWidth={1.75} aria-hidden="true" />
-                    )}
-                  </button>
-                )}
-              </div>
+          {/* Rounded cinematic hero stage: live /showcase video when ready, curated editorial art otherwise */}
+          <div className="studio-frame-stage relative z-10 h-[36dvh] min-h-[220px] max-h-[380px] flex-none sm:h-[42dvh]">
+            <div
+              className="studio-frame-box relative flex max-h-full max-w-full items-center justify-center overflow-hidden rounded-[32px] border border-[var(--line-strong)] bg-[var(--surface)] shadow-[0_28px_64px_-28px_rgba(0,0,0,0.95)]"
+              style={{
+                aspectRatio: `${heroRatio.w} / ${heroRatio.h}`,
+                width: `min(100cqw, calc(100cqh * ${heroRatio.w} / ${heroRatio.h}))`,
+              }}
+            >
+              {hasLiveHero && heroItem ? (
+                <>
+                  <video
+                    ref={heroVideoRef}
+                    key={heroItem.id}
+                    src={heroItem.video_url}
+                    muted
+                    loop
+                    playsInline
+                    preload={autoplayAllowed ? 'metadata' : 'none'}
+                    onPlay={() => setHeroPlaying(true)}
+                    onPause={() => setHeroPlaying(false)}
+                    onError={() => setHeroVideoFailed(true)}
+                    className="h-full w-full object-cover"
+                  />
+                  {!autoplayAllowed && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const el = heroVideoRef.current;
+                        if (!el) return;
+                        if (heroPlaying) {
+                          el.pause();
+                        } else {
+                          el.play().catch(() => {});
+                        }
+                      }}
+                      aria-label={heroPlaying ? 'Pause preview' : 'Play preview'}
+                      className="absolute bottom-4 right-4 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--overlay-scrim)] text-[var(--ink)] cursor-pointer"
+                    >
+                      {heroPlaying ? (
+                        <Pause className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                      ) : (
+                        <Play className="h-4 w-4 translate-x-[1px]" strokeWidth={1.75} aria-hidden="true" />
+                      )}
+                    </button>
+                  )}
+                </>
+              ) : heroImageFailed ? (
+                <div className="flex h-full w-full items-center justify-center bg-[var(--surface-elevated)] px-6 text-center text-[14px] text-[var(--muted)]">
+                  {composerMode === 'image' ? 'Image studio frame' : 'Video studio frame'}
+                </div>
+              ) : (
+                <>
+                  <img
+                    key={composerMode}
+                    src={heroFallbackSrc}
+                    alt={
+                      composerMode === 'image'
+                        ? 'Warm apricot silk drifting in soft studio light'
+                        : 'Traveler standing on a misty dusk rooftop overlooking warm glowing city lights'
+                    }
+                    referrerPolicy="no-referrer"
+                    onError={() => setHeroImageFailed(true)}
+                    className="video-frame-reveal h-full w-full object-cover"
+                  />
+                  <div className="cinema-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 px-5 pb-4 sm:px-6 sm:pb-5">
+                    <div className="space-y-0.5 text-left">
+                      <p className="text-[12px] text-[var(--ink-secondary)]">
+                        {composerMode === 'image' ? 'Image studio · 4:5 portrait' : 'Video studio · 16:9 cinema'}
+                      </p>
+                      <p className="text-[15px] font-medium text-[var(--ink)] sm:text-[16px]">
+                        {composerMode === 'image'
+                          ? 'Sculpted light & tactile textures'
+                          : 'Mood, motion & gentle grain'}
+                      </p>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
-          )}
+          </div>
 
-          {/* Unified composer panel (C3, A1) */}
+          {/* Soft, rounded unified composer panel */}
           <form
             onSubmit={handleSubmit}
-            className="w-full rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] p-3"
+            className="studio-panel relative z-10 w-full rounded-[30px] p-3.5 sm:p-4"
           >
             <label htmlFor="home-prompt-input" className="sr-only">
               Prompt
@@ -369,10 +415,10 @@ export function HomeView({
                   ? 'Describe your video…'
                   : 'Describe your image…'
               }
-              className="min-h-[56px] w-full shrink-0 resize-none bg-transparent px-2 py-1.5 text-[14px] leading-relaxed text-[var(--ink)] placeholder:text-[var(--text-muted)] focus:outline-none sm:text-[16px]"
+              className="min-h-[58px] w-full shrink-0 resize-none bg-transparent px-3 py-2 text-[14px] leading-relaxed text-[var(--ink)] placeholder:text-[var(--text-muted)] focus:outline-none sm:text-[16px]"
             />
 
-            <div className="mt-2 flex items-center justify-between gap-3 pt-2 border-t border-[var(--line-subtle)]">
+            <div className="mt-2 flex items-center justify-between gap-3 border-t border-[var(--line-subtle)] pt-3">
               <div className="studio-segmented" role="tablist" aria-label="Studio mode">
                 {(['video', 'image'] as const).map((m) => (
                   <button
@@ -382,7 +428,7 @@ export function HomeView({
                     aria-selected={composerMode === m}
                     data-active={composerMode === m}
                     onClick={() => setComposerMode(m)}
-                    className="studio-seg-btn min-w-[76px] capitalize cursor-pointer"
+                    className="studio-seg-btn min-w-[78px] capitalize cursor-pointer"
                   >
                     {m}
                   </button>
@@ -391,7 +437,7 @@ export function HomeView({
 
               <button
                 type="submit"
-                className="studio-btn-primary inline-flex h-[44px] shrink-0 items-center justify-center gap-2 px-5 text-[14px] cursor-pointer sm:h-[52px] sm:px-6"
+                className="studio-btn-primary inline-flex h-[46px] shrink-0 items-center justify-center gap-2 px-6 text-[14px] cursor-pointer sm:h-[52px] sm:px-7"
               >
                 <span>Create</span>
                 <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -400,10 +446,66 @@ export function HomeView({
           </form>
         </section>
 
+        {/* Curated cinematic inspiration Bento gallery (starter prompts, no fake metrics) */}
+        <section className="space-y-5" aria-label="Creative moods">
+          <div className="flex items-end justify-between gap-4">
+            <div className="space-y-1">
+              <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
+                Creative moods
+              </h2>
+              <p className="text-[14px] text-[var(--muted)]">
+                Tap any frame to start with its prompt in the studio.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-12">
+            {CREATIVE_MOODS.map((mood) => (
+              <button
+                key={mood.id}
+                type="button"
+                onClick={() => {
+                  if (mood.kind === 'video') {
+                    onOpenVideo({ prompt: mood.prompt });
+                  } else {
+                    onOpenImage({ prompt: mood.prompt });
+                  }
+                }}
+                className={`studio-card group relative overflow-hidden rounded-[28px] bg-[var(--surface)] text-left cursor-pointer ${mood.spanClass} ${mood.aspectClass}`}
+              >
+                <img
+                  src={mood.image}
+                  alt={mood.alt}
+                  referrerPolicy="no-referrer"
+                  loading="lazy"
+                  className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                />
+                <div className="cinema-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
+                <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-5">
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-[12px] text-[var(--ink-secondary)]">
+                      {mood.subtitle}
+                    </p>
+                    <p className="truncate text-[18px] font-semibold tracking-[-0.015em] text-[var(--ink)]">
+                      {mood.title}
+                    </p>
+                  </div>
+                  <span
+                    aria-hidden="true"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/20 bg-black/45 text-[var(--ink)] transition-transform duration-200 ease-out group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:border-[var(--accent-border)] group-hover:bg-[var(--accent-soft)]"
+                  >
+                    <ArrowUpRight className="h-4 w-4" strokeWidth={1.75} />
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+
         {/* Bottom section: strictly live /showcase media */}
         {showShowcaseSection && (
           <section className="space-y-4" aria-label="Showcase">
-            <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
+            <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
               Showcase
             </h2>
 
@@ -420,11 +522,11 @@ export function HomeView({
                 {Array.from({ length: 6 }).map((_, idx) => (
                   <div
                     key={idx}
-                    className="overflow-hidden rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)]"
+                    className="overflow-hidden rounded-[26px] border border-[var(--line)] bg-[var(--surface)]"
                   >
                     <Skeleton className="aspect-video w-full rounded-none" />
                     <div className="p-4">
-                      <Skeleton className="h-4 w-1/2" />
+                      <Skeleton className="h-4 w-1/2 rounded-full" />
                     </div>
                   </div>
                 ))}
@@ -432,7 +534,7 @@ export function HomeView({
             ) : (
               showcase.length > 0 && (
                 <>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
                     {showcase.map((item) => (
                       <ShowcaseVideoTile
                         key={item.id}

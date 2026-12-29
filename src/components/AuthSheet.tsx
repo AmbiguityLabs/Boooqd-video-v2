@@ -10,7 +10,9 @@ import {
   Mail,
 } from 'lucide-react';
 import type { AppRoute } from './ShellChrome';
+import { BrandLogo } from './BrandLogo';
 import { useAuth } from '../lib/auth';
+import { STUDIO_BACKDROPS } from '../lib/studioAssets';
 import { useFocusTrap } from '../lib/useFocusTrap';
 
 type AuthMode = 'signin' | 'signup' | 'magic';
@@ -90,6 +92,7 @@ export function AuthSheet({
   const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [artFailed, setArtFailed] = useState(false);
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useFocusTrap(dialogRef, open, onClose);
@@ -183,188 +186,241 @@ export function AuthSheet({
       aria-label="Account sign-in"
       className="screen-enter fixed inset-0 z-50 h-[100dvh] w-full overflow-y-auto bg-[var(--bg)] text-[var(--ink)] outline-none"
     >
-      <div className="mx-auto flex min-h-[100dvh] w-full max-w-[400px] flex-col px-5 pt-6 pb-[max(24px,env(safe-area-inset-bottom))]">
-        <div className="mb-6 flex items-center">
+      <div className="mx-auto flex min-h-[100dvh] w-full max-w-[980px] flex-col px-4 py-6 pb-[max(28px,env(safe-area-inset-bottom))] sm:px-6 lg:justify-center">
+        <div className="mb-5 flex items-center">
           <button
             type="button"
             onClick={onClose}
             aria-label="Go back"
-            className="studio-btn-secondary inline-flex h-11 items-center gap-2 px-3.5 text-[14px] cursor-pointer"
+            className="studio-btn-secondary inline-flex h-11 items-center gap-2 px-4 text-[14px] cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
             <span>Back</span>
           </button>
         </div>
 
-        <div className="flex flex-col gap-6">
-          <header className="space-y-2">
-            <h1 className="text-[28px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
-              {heading}
-            </h1>
-            <p className="text-[14px] leading-relaxed text-[var(--muted)]">
-              {note || 'Sign in to generate media, save your library, and manage your balance.'}
-            </p>
-          </header>
-
-          {!configured && (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-[var(--radius-control)] border border-[var(--warn)]/30 bg-[var(--warn-bg)] px-4 py-3 text-[14px] text-[var(--warn)]"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
-              <span>Sign-in is not configured in this environment.</span>
-            </div>
-          )}
-
-          {/* 1. Continue with Google */}
-          <button
-            type="button"
-            disabled={formDisabled}
-            onClick={() => void handleGoogle()}
-            className="studio-btn-secondary flex h-[52px] w-full items-center justify-center gap-3 px-5 text-[14px] font-medium cursor-pointer"
-          >
-            {googleBusy ? (
-              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.6} aria-hidden="true" />
-            ) : (
-              <GoogleMark />
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.06fr_1fr] lg:items-stretch">
+          {/* Desktop cinematic editorial visual */}
+          <div className="relative hidden min-h-[540px] overflow-hidden rounded-[32px] border border-[var(--line-strong)] bg-[var(--surface)] lg:flex lg:flex-col lg:justify-between">
+            {!artFailed && (
+              <img
+                src={STUDIO_BACKDROPS.authVisual}
+                alt="Warm apricot silk floating in soft studio lighting"
+                referrerPolicy="no-referrer"
+                onError={() => setArtFailed(true)}
+                className="absolute inset-0 h-full w-full object-cover"
+              />
             )}
-            <span>Continue with Google</span>
-          </button>
+            <div className="cinema-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
 
-          {/* 2. Divider */}
-          <div className="flex items-center gap-3" aria-hidden="true">
-            <span className="h-px flex-1 bg-[var(--line)]" />
-            <span className="text-[12px] text-[var(--text-muted)]">or</span>
-            <span className="h-px flex-1 bg-[var(--line)]" />
+            <div className="relative z-10 flex items-center gap-2.5 p-7">
+              <BrandLogo className="h-6 w-6" />
+              <span className="text-[16px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
+                boooqd
+              </span>
+            </div>
+
+            <div className="relative z-10 space-y-2 p-7">
+              <p className="text-[26px] font-semibold leading-[1.2] tracking-[-0.02em] text-[var(--ink)]">
+                Turn quiet ideas into moving cinema.
+              </p>
+              <p className="text-[14px] text-[var(--ink-secondary)]">
+                Your prompts, saved takes, and taka balance stay ready across sessions.
+              </p>
+            </div>
           </div>
 
-          {/* 3. Direct form — no 3-tab bar, no duplicate heading/tab/button */}
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <label htmlFor="auth-email" className="block text-[12px] font-medium text-[var(--ink-secondary)]">
-                Email address
-              </label>
-              <div className="relative">
-                <Mail
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
-                  strokeWidth={1.6}
-                  aria-hidden="true"
+          {/* Rounded soft form card */}
+          <div className="studio-panel flex flex-col gap-5 rounded-[32px] p-5 sm:p-8">
+            {/* Compact rounded banner on mobile/tablet */}
+            {!artFailed && (
+              <div className="relative h-28 w-full overflow-hidden rounded-[22px] border border-[var(--line)] bg-[var(--surface-elevated)] lg:hidden">
+                <img
+                  src={STUDIO_BACKDROPS.authMobileBanner}
+                  alt="Soft twilight dunes bathed in warm copper sunset light"
+                  referrerPolicy="no-referrer"
+                  onError={() => setArtFailed(true)}
+                  className="h-full w-full object-cover"
                 />
-                <input
-                  id="auth-email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  disabled={formDisabled}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="studio-input h-[48px] w-full pl-10 pr-4 text-[14px]"
-                />
-              </div>
-            </div>
-
-            {mode !== 'magic' && (
-              <div className="space-y-1.5">
-                <label htmlFor="auth-password" className="block text-[12px] font-medium text-[var(--ink-secondary)]">
-                  Password
-                </label>
-                <div className="relative">
-                  <Lock
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
-                    strokeWidth={1.6}
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="auth-password"
-                    name="password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                    required
-                    minLength={6}
-                    disabled={formDisabled}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={mode === 'signup' ? 'At least 6 characters' : 'Enter your password'}
-                    className="studio-input h-[48px] w-full pl-10 pr-12 text-[14px]"
-                  />
-                  <button
-                    type="button"
-                    disabled={!configured}
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-[8px] text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink)] cursor-pointer disabled:text-[var(--text-muted)] disabled:cursor-not-allowed"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
-                    ) : (
-                      <Eye className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
-                    )}
-                  </button>
+                <div className="cinema-scrim pointer-events-none absolute inset-0" aria-hidden="true" />
+                <div className="absolute bottom-3 left-4 flex items-center gap-2">
+                  <BrandLogo className="h-5 w-5" />
+                  <span className="text-[14px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
+                    boooqd
+                  </span>
                 </div>
               </div>
             )}
 
-            {error && (
+            <header className="space-y-1.5">
+              <h1 className="text-[28px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
+                {heading}
+              </h1>
+              <p className="text-[14px] leading-relaxed text-[var(--muted)]">
+                {note || 'Sign in to generate media, save your library, and manage your balance.'}
+              </p>
+            </header>
+
+            {!configured && (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 rounded-[var(--radius-control)] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[14px] text-[var(--danger)]"
+                className="flex items-start gap-2.5 rounded-[20px] border border-[var(--warn)]/30 bg-[var(--warn-bg)] px-4 py-3 text-[14px] text-[var(--warn)]"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
-                <span>{error}</span>
+                <span>Sign-in is not configured in this environment.</span>
               </div>
             )}
 
-            {message && (
-              <div className="flex items-start gap-2.5 rounded-[var(--radius-control)] border border-[var(--ok)]/30 bg-[var(--ok-bg)] px-3.5 py-3 text-[14px] text-[var(--ok)]">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
-                <span>{message}</span>
-              </div>
-            )}
-
+            {/* 1. Continue with Google */}
             <button
-              type="submit"
+              type="button"
               disabled={formDisabled}
-              className="studio-btn-primary flex h-[52px] w-full items-center justify-center gap-2 px-6 text-[14px] cursor-pointer"
+              onClick={() => void handleGoogle()}
+              className="studio-btn-secondary flex h-[52px] w-full items-center justify-center gap-3 px-5 text-[14px] font-medium cursor-pointer"
             >
-              {busy && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />}
-              <span>{submitLabel}</span>
+              {googleBusy ? (
+                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.6} aria-hidden="true" />
+              ) : (
+                <GoogleMark />
+              )}
+              <span>Continue with Google</span>
             </button>
-          </form>
 
-          {/* Text mode links */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[14px]">
-            {mode !== 'signin' && (
+            {/* 2. Divider */}
+            <div className="flex items-center gap-3" aria-hidden="true">
+              <span className="h-px flex-1 bg-[var(--line)]" />
+              <span className="text-[12px] text-[var(--text-muted)]">or</span>
+              <span className="h-px flex-1 bg-[var(--line)]" />
+            </div>
+
+            {/* 3. Direct form */}
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <label htmlFor="auth-email" className="block text-[12px] font-medium text-[var(--ink-secondary)]">
+                  Email address
+                </label>
+                <div className="relative">
+                  <Mail
+                    className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
+                    strokeWidth={1.6}
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="auth-email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    disabled={formDisabled}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="studio-input h-[48px] w-full pl-11 pr-4 text-[14px]"
+                  />
+                </div>
+              </div>
+
+              {mode !== 'magic' && (
+                <div className="space-y-1.5">
+                  <label htmlFor="auth-password" className="block text-[12px] font-medium text-[var(--ink-secondary)]">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <Lock
+                      className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
+                      strokeWidth={1.6}
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="auth-password"
+                      name="password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                      required
+                      minLength={6}
+                      disabled={formDisabled}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={mode === 'signup' ? 'At least 6 characters' : 'Enter your password'}
+                      className="studio-input h-[48px] w-full pl-11 pr-12 text-[14px]"
+                    />
+                    <button
+                      type="button"
+                      disabled={!configured}
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink)] cursor-pointer disabled:text-[var(--text-muted)] disabled:cursor-not-allowed"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {error && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-[20px] border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-4 py-3 text-[14px] text-[var(--danger)]"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              {message && (
+                <div className="flex items-start gap-2.5 rounded-[20px] border border-[var(--ok)]/30 bg-[var(--ok-bg)] px-4 py-3 text-[14px] text-[var(--ok)]">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                  <span>{message}</span>
+                </div>
+              )}
+
               <button
-                type="button"
-                disabled={!configured}
-                onClick={() => switchMode('signin')}
-                className="min-h-[44px] text-[var(--ink-secondary)] hover:text-[var(--ink)] underline-offset-4 hover:underline cursor-pointer disabled:text-[var(--text-muted)]"
+                type="submit"
+                disabled={formDisabled}
+                className="studio-btn-primary flex h-[52px] w-full items-center justify-center gap-2 px-6 text-[14px] cursor-pointer"
               >
-                Sign in with password
+                {busy && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />}
+                <span>{submitLabel}</span>
               </button>
-            )}
-            {mode !== 'signup' && (
-              <button
-                type="button"
-                disabled={!configured}
-                onClick={() => switchMode('signup')}
-                className="min-h-[44px] text-[var(--ink-secondary)] hover:text-[var(--ink)] underline-offset-4 hover:underline cursor-pointer disabled:text-[var(--text-muted)]"
-              >
-                Create account
-              </button>
-            )}
-            {mode !== 'magic' && (
-              <button
-                type="button"
-                disabled={!configured}
-                onClick={() => switchMode('magic')}
-                className="min-h-[44px] text-[var(--ink-secondary)] hover:text-[var(--ink)] underline-offset-4 hover:underline cursor-pointer disabled:text-[var(--text-muted)]"
-              >
-                Email me a link
-              </button>
-            )}
+            </form>
+
+            {/* Text mode links */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[14px]">
+              {mode !== 'signin' && (
+                <button
+                  type="button"
+                  disabled={!configured}
+                  onClick={() => switchMode('signin')}
+                  className="min-h-[44px] text-[var(--ink-secondary)] hover:text-[var(--ink)] underline-offset-4 hover:underline cursor-pointer disabled:text-[var(--text-muted)]"
+                >
+                  Sign in with password
+                </button>
+              )}
+              {mode !== 'signup' && (
+                <button
+                  type="button"
+                  disabled={!configured}
+                  onClick={() => switchMode('signup')}
+                  className="min-h-[44px] text-[var(--ink-secondary)] hover:text-[var(--ink)] underline-offset-4 hover:underline cursor-pointer disabled:text-[var(--text-muted)]"
+                >
+                  Create account
+                </button>
+              )}
+              {mode !== 'magic' && (
+                <button
+                  type="button"
+                  disabled={!configured}
+                  onClick={() => switchMode('magic')}
+                  className="min-h-[44px] text-[var(--ink-secondary)] hover:text-[var(--ink)] underline-offset-4 hover:underline cursor-pointer disabled:text-[var(--text-muted)]"
+                >
+                  Email me a link
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>

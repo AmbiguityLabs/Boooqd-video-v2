@@ -23,6 +23,7 @@ import {
   sanitizeUserMessage,
   verifyTopupPayment,
 } from '../lib/api';
+import { STUDIO_BACKDROPS } from '../lib/studioAssets';
 import { useAuth } from '../lib/auth';
 import type {
   LedgerEntry,
@@ -494,10 +495,21 @@ export function WalletView({
     <section className="mx-auto flex w-full max-w-[640px] flex-col gap-6 px-4 pb-28 pt-6 md:pb-14 md:pt-8">
       <h1 className="sr-only">Wallet</h1>
 
-      {/* 1. Large Balance (no email beside Balance — H4) */}
-      <div className="rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-6">
-        <div className="flex flex-col gap-2">
-          <span className="text-[12px] font-medium text-[var(--muted)]">Balance</span>
+      {/* 1. Large Balance with subtle cinematic backdrop (no email beside Balance — H4) */}
+      <div className="relative overflow-hidden rounded-[30px] border border-[var(--line-strong)] bg-[var(--surface)] p-6 shadow-[0_22px_48px_-26px_rgba(0,0,0,0.9)] sm:p-7">
+        <img
+          src={STUDIO_BACKDROPS.walletBanner}
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(0,0,0,0.82)_0%,rgba(0,0,0,0.55)_55%,rgba(0,0,0,0.84)_100%)]"
+        />
+        <div className="relative z-10 flex flex-col gap-2">
+          <span className="text-[12px] font-medium text-[var(--ink-secondary)]">Balance</span>
 
           {!token ? (
             <p className="text-[14px] text-[var(--ink-secondary)]">
@@ -508,7 +520,7 @@ export function WalletView({
           ) : walletError ? (
             <ErrorState message={walletError} onRetry={onRefreshWallet} retryLabel="Retry" />
           ) : balanceText !== null ? (
-            <span className="font-mono text-[40px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-[var(--ink)]">
+            <span className="font-mono text-[42px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-[var(--ink)]">
               {balanceText}
             </span>
           ) : (
@@ -518,7 +530,7 @@ export function WalletView({
       </div>
 
       {hostedReturnNotice && (
-        <div className="flex items-start gap-2.5 rounded-[var(--radius-control)] border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-3 text-[13px] text-[var(--ink-secondary)]">
+        <div className="flex items-start gap-2.5 rounded-[20px] border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-3 text-[13px] text-[var(--ink-secondary)]">
           <Clock className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
           <span>
             Returned from checkout. Balance has been refreshed — check Orders below for payment status.
@@ -527,7 +539,7 @@ export function WalletView({
       )}
 
       {/* 2 & 3. Amount & Payment Flow */}
-      <div className="space-y-5 rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-6">
+      <div className="studio-panel space-y-5 rounded-[30px] p-5 sm:p-6">
         {/* 4-step indicator excluding Receipt (A3) */}
         {token && step !== 'receipt' && (
           <div className="space-y-2.5">
@@ -617,7 +629,7 @@ export function WalletView({
                         setAmount(bdt);
                         setError(null);
                       }}
-                      className={`flex h-12 items-center justify-center rounded-[var(--radius-control)] border font-mono text-[16px] font-semibold tabular-nums transition-colors cursor-pointer ${
+                      className={`flex h-12 items-center justify-center rounded-[20px] border font-mono text-[16px] font-semibold tabular-nums transition-all cursor-pointer ${
                         active
                           ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--ink)]'
                           : 'border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:border-[var(--line-strong)]'

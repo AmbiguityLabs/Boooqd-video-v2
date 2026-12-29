@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AlertCircle, Loader2, RefreshCw, X } from 'lucide-react';
 import { formatElapsed, type StudioTakeBase } from './studioUtils';
+import { STUDIO_BACKDROPS } from '../../lib/studioAssets';
 
 function parseAspectRatio(value: string): { w: number; h: number } {
   const parts = value.split(':').map((n) => Number(n));
@@ -47,23 +48,38 @@ export function StudioFrame({
 
   const ratio = parseAspectRatio(aspectRatio);
   const idleCopy = kind === 'image' ? 'Your image appears here' : 'Your video appears here';
+  const idleBackdrop =
+    kind === 'image' ? STUDIO_BACKDROPS.imageIdle : STUDIO_BACKDROPS.videoIdle;
 
   return (
     <div className="studio-frame-stage" style={maxHeightCss ? { maxHeight: maxHeightCss } : undefined}>
       <div
-        className="studio-frame-box short-h-compact-frame relative flex max-h-full max-w-full items-center justify-center overflow-hidden rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)]"
+        className="studio-frame-box short-h-compact-frame relative flex max-h-full max-w-full items-center justify-center overflow-hidden rounded-[30px] border border-[var(--line-strong)] bg-[var(--surface)] shadow-[0_24px_56px_-28px_rgba(0,0,0,0.92)]"
         style={{
           aspectRatio: `${ratio.w} / ${ratio.h}`,
           width: `min(100cqw, calc(100cqh * ${ratio.w} / ${ratio.h}))`,
         }}
       >
         {!selectedTake && (
-          <div className="flex flex-col items-center justify-center gap-1.5 px-6 text-center">
-            <span className="font-mono text-[14px] tabular-nums text-[var(--ink-secondary)]">
-              {aspectRatio}
-            </span>
-            <span className="text-[14px] text-[var(--muted)]">{idleCopy}</span>
-          </div>
+          <>
+            <img
+              src={idleBackdrop}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-40"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(0,0,0,0.38)_0%,rgba(0,0,0,0.78)_100%)]"
+            />
+            <div className="relative z-10 flex flex-col items-center justify-center gap-1.5 px-6 text-center">
+              <span className="font-mono text-[14px] font-medium tabular-nums text-[var(--ink)]">
+                {aspectRatio}
+              </span>
+              <span className="text-[14px] text-[var(--ink-secondary)]">{idleCopy}</span>
+            </div>
+          </>
         )}
 
         {selectedTake && (selectedTake.status === 'queued' || selectedTake.status === 'sending') && (
