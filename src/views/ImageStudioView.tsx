@@ -21,9 +21,9 @@ import { ModelLogo } from '../components/ModelLogo';
 import { buildImageModelListItems, ModelList } from '../components/ModelList';
 import { StudioDialog } from '../components/ShellChrome';
 import { ErrorState, Skeleton } from '../components/States';
+import { AspectGlyph } from '../components/studio/AspectGlyph';
 import { FullScreenPromptEditor } from '../components/studio/FullScreenPromptEditor';
 import { GenerateButton } from '../components/studio/GenerateButton';
-import { ModelSlideRail } from '../components/studio/ModelSlideRail';
 import { StudioFrame } from '../components/studio/StudioFrame';
 import { TakesStrip } from '../components/studio/TakesStrip';
 import { aspectRatioToCss } from '../lib/aspect';
@@ -64,7 +64,7 @@ import {
   type ImageTake,
 } from '../lib/storage';
 import { resolveModelLogo } from '../lib/modelLogos';
-import { CREATIVE_MOODS, SCREEN_ART } from '../lib/studioAssets';
+import { SCREEN_ART } from '../lib/studioAssets';
 import type {
   CatalogImageModel,
   EstimateResult,
@@ -1148,35 +1148,23 @@ export function ImageStudioView({
     };
   }, [desktopPopoverOpen]);
 
-  const imagePromptStarters = useMemo(
-    () => CREATIVE_MOODS.filter((m) => m.kind === 'image').slice(0, 3),
-    [],
-  );
+  const imageModelDisplayName = currentModel ? formatModelName(currentModel.id) : '';
+  const imagePromptPlaceholder = imageModelDisplayName
+    ? `Generate an image with ${imageModelDisplayName}`
+    : 'Generate an image';
   const ratioCss = aspectRatioToCss(activeFrameRatio, '1 / 1');
-  const isVerticalPreview =
-    activeFrameRatio === '9:16' ||
-    activeFrameRatio === '3:4' ||
-    activeFrameRatio === '2:3' ||
-    activeFrameRatio === '4:5';
-  const imageRailItems = useMemo(
-    () =>
-      imageModels
-        .filter((m) => m.enabled)
-        .map((m) => {
-          const name = formatModelName(m.id);
-          return {
-            id: m.id,
-            name,
-            company: resolveModelLogo(m.id, name)?.company,
-          };
-        }),
-    [imageModels],
-  );
-  const activeLogoInfo = resolveModelLogo(selectedModel, currentModel ? formatModelName(currentModel.id) : undefined);
+  const activeLogoInfo = resolveModelLogo(selectedModel, imageModelDisplayName || undefined);
+  const currentQualityLabel = classified.qualityKey
+    ? String(values[classified.qualityKey] ?? classified.qualityProp?.default ?? classified.qualityProp?.enum?.[0] ?? '')
+    : '';
+  const currentResolutionLabel = classified.resolutionKey
+    ? String(values[classified.resolutionKey] ?? classified.resolutionProp?.default ?? classified.resolutionProp?.enum?.[0] ?? '')
+    : '';
+  const formatSummary = [activeFrameRatio, currentQualityLabel, currentResolutionLabel].filter(Boolean).join(' · ');
 
   return (
     <section
-      className={`relative flex w-full flex-col overflow-hidden bg-transparent md:h-[calc(100dvh-var(--header-h))] ${
+      className={`relative flex w-full flex-col overflow-hidden bg-transparent lg:h-[calc(100dvh-var(--header-h))] lg:flex-row ${
         keyboardOpen
           ? 'h-[calc(100dvh-var(--header-h))]'
           : 'h-[calc(100dvh-var(--header-h)-70px-env(safe-area-inset-bottom))]'
@@ -1187,427 +1175,201 @@ export function ImageStudioView({
     >
       <h1 className="sr-only">Image studio</h1>
 
-      {/* Top borderless Studio header bar */}
-      <div className="relative z-20 flex shrink-0 items-center justify-between gap-2 bg-black/30 px-3 py-1.5 sm:px-5">
-        <div className="inline-flex items-center gap-1">
-          {onOpenVideo && (
-            <button
-              type="button"
-              onClick={onOpenVideo}
-              aria-label="Video studio"
-              title="Video studio"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-transparent text-[var(--muted)] transition-colors hover:text-[var(--ink)] cursor-pointer"
-            >
-              <Clapperboard className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          )}
-          <button
-            type="button"
-            aria-current="page"
-            aria-label="Image studio"
-            title="Image studio"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-transparent text-[var(--accent)] cursor-default"
-          >
-            <ImageIcon className="h-[18px] w-[18px]" strokeWidth={2.15} aria-hidden="true" />
-          </button>
-        </div>
+      {canUploadRef && (
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          multiple={classified.imageMaxItems > 1}
+          onChange={handleFileInputChange}
+          className="hidden"
+        />
+      )}
 
-        <div className="flex min-w-0 items-center gap-1.5">
-          {selectedTake && (
-            <button
-              type="button"
-              onClick={() => setSelectedTakeId(null)}
-              aria-label="New frame"
-              title="New frame"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-transparent text-[var(--ink-secondary)] transition-colors hover:text-[var(--accent)] cursor-pointer"
-            >
-              <Plus className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
-            </button>
-          )}
-
+      {/* DESKTOP LEFT RAIL: Precision Brushed-Metal Darkroom Console */}
+      <aside className="slab-brushed-console relative z-30 hidden w-[348px] shrink-0 flex-col border-r border-dotted border-white/14 lg:flex xl:w-[376px]">
+        {/* Quiet top mode switch */}
+        <div className="flex h-[50px] shrink-0 items-center justify-between border-b border-dotted border-white/12 px-5">
+          <div className="flex items-center gap-5">
+            <span className="relative inline-flex h-[50px] items-center gap-1.5 text-[13px] font-semibold text-[var(--ink)]">
+              <ImageIcon className="h-3.5 w-3.5 text-[var(--accent)]" strokeWidth={2} aria-hidden="true" />
+              <span>Image</span>
+              <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--accent)]" />
+            </span>
+            {onOpenVideo && (
+              <button
+                type="button"
+                onClick={onOpenVideo}
+                className="inline-flex h-[50px] items-center gap-1.5 text-[13px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--ink)] cursor-pointer"
+              >
+                <Clapperboard className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+                <span>Video</span>
+              </button>
+            )}
+          </div>
           {onOpenLibrary && (
             <button
               type="button"
               onClick={onOpenLibrary}
               aria-label="History"
               title="History"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-transparent text-[var(--muted)] transition-colors hover:text-[var(--ink)] cursor-pointer"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--muted)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer"
             >
-              <History className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
+              <History className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
           )}
         </div>
-      </div>
 
-      {/* Sliding Image Model Rail — selected model stays pinned in primary spot */}
-      <ModelSlideRail
-        kind="image"
-        items={imageRailItems}
-        selectedId={selectedModel}
-        onSelect={(id) => setSelectedModel(id)}
-        onOpenPicker={() => {
-          if (typeof window !== 'undefined' && window.innerWidth >= 768) {
-            setDesktopPopoverOpen((v) => !v);
-          } else {
-            setPickerOpen(true);
-          }
-        }}
-      />
-
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-6 sm:py-5">
-        <div
-          className={`mx-auto flex w-full max-w-[1040px] flex-col gap-4 ${
-            selectedTake ? 'h-full min-h-[260px]' : 'min-h-full justify-center'
-          }`}
-        >
-        {/* Schema error / unsupported required field banner */}
-        {schemaError && (
-          <ErrorState
-            message={schemaError}
-            onRetry={() => setSchemaRetryTick((n) => n + 1)}
-            retryLabel="Retry"
-          />
-        )}
-
-        {unrenderableBlocked && (
-          <div
-            role="alert"
-            className="flex items-center gap-2 rounded-[10px] border border-dotted border-[var(--danger)]/40 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[13px] text-[var(--danger)]"
-          >
-            <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-            <span>
-              Cannot generate: required field ({classified.unrenderableRequired.map(humanizeFieldName).join(', ')}) is not supported yet.
-            </span>
-          </div>
-        )}
-
-        {(resetNote || ignoredRefsNotice) && (
-          <div className="space-y-1 rounded-[10px] border border-dotted border-white/14 bg-white/[0.05] px-3.5 py-2 text-[12.5px] text-[var(--muted)]">
-            {resetNote && <p>{resetNote}</p>}
-            {ignoredRefsNotice && (
-              <p className="text-[var(--warn)]">
-                This model does not accept reference images. Uploaded references will not be sent.
-              </p>
-            )}
-          </div>
-        )}
-
-        {!selectedTake ? (
-          /* HeyGen-style centered aspect-ratio-morphing preview canvas + quick starter chips */
-          <div className="flex flex-1 flex-col items-center justify-center gap-4 py-1 sm:gap-5 sm:py-3">
-            <div
-              className={`relative flex w-full flex-col items-center justify-center overflow-hidden rounded-[18px] border-0 bg-transparent transition-all duration-300 ${
-                isVerticalPreview
-                  ? 'min-h-[240px] max-w-[270px] sm:max-w-[300px]'
-                  : 'min-h-[190px] max-w-[660px]'
-              }`}
-              style={{ aspectRatio: ratioCss }}
+        {/* Scrollable parameter deck */}
+        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+          {/* 1. Engine Selector */}
+          <div ref={popoverWrapRef} className="relative space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-[var(--muted)]">
+                Engine
+              </span>
+              <span className="font-mono text-[10.5px] text-[var(--text-muted)]">
+                {imageModels.filter((m) => m.enabled).length} live
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDesktopPopoverOpen((v) => !v)}
+              aria-expanded={desktopPopoverOpen}
+              className="flex w-full items-center justify-between gap-3 rounded-[10px] border border-dotted border-white/16 bg-black/45 px-3.5 py-2.5 text-left transition-colors hover:border-white/30 hover:bg-black/60 cursor-pointer"
             >
-              <img
-                src={SCREEN_ART.imageStudio.src}
-                alt={SCREEN_ART.imageStudio.alt}
-                style={{ objectPosition: SCREEN_ART.imageStudio.position }}
-                referrerPolicy="no-referrer"
-                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-28 [mask-image:radial-gradient(ellipse_78%_76%_at_50%_50%,black_45%,transparent_100%)]"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_62%_62%_at_50%_46%,rgba(215,255,0,0.09)_0%,rgba(10,10,11,0.5)_65%,transparent_100%)]"
-              />
-
-              <div className="relative z-10 flex w-full flex-col items-center gap-2.5 px-4 py-5 text-center sm:gap-3 sm:px-6 sm:py-6">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (typeof window !== 'undefined' && window.innerWidth >= 768) {
-                      setDesktopPopoverOpen((v) => !v);
-                    } else {
-                      setPickerOpen(true);
-                    }
-                  }}
-                  aria-label="Choose image model"
-                  title={currentModel ? formatModelName(currentModel.id) : 'Choose model'}
-                  className="flex shrink-0 items-center justify-center border-0 bg-transparent transition-transform duration-150 hover:scale-105 cursor-pointer"
-                >
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-white/[0.06]">
                   <ModelLogo
                     modelId={selectedModel}
                     modelName={currentModel ? formatModelName(currentModel.id) : undefined}
                     kind="image"
-                    size={38}
+                    size={20}
                   />
-                </button>
-                <div className="max-w-full space-y-1">
-                  <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
-                    {activeLogoInfo?.company || 'Image Studio'} · {activeFrameRatio}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-[13.5px] font-semibold leading-tight text-[var(--ink)]">
+                    {currentModel ? formatModelName(currentModel.id) : 'Select engine'}
                   </p>
-                  <h2 className="break-words text-[18px] font-bold leading-tight tracking-[-0.02em] text-[var(--ink)] sm:text-[24px]">
-                    {currentModel ? formatModelName(currentModel.id) : 'Create an image'}
-                  </h2>
-                  <p className="mx-auto max-w-[320px] text-[12px] text-[var(--ink-secondary)] sm:text-[12.5px]">
-                    Describe your scene below{canUploadRef ? ' or attach a reference' : ''}.
+                  <p className="truncate font-mono text-[10.5px] text-[var(--muted)]">
+                    {activeLogoInfo?.company || 'Image Studio'}
                   </p>
                 </div>
               </div>
-            </div>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-[var(--muted)] transition-transform duration-150 ${
+                  desktopPopoverOpen ? 'rotate-180 text-[var(--ink)]' : ''
+                }`}
+                strokeWidth={1.8}
+                aria-hidden="true"
+              />
+            </button>
 
-            {imagePromptStarters.length > 0 && (
-              <div className="no-scrollbar flex w-full max-w-[720px] items-center gap-4 overflow-x-auto pb-0.5 sm:flex-wrap sm:justify-center sm:overflow-visible">
-                {imagePromptStarters.map((mood) => (
-                  <button
-                    key={mood.id}
-                    type="button"
-                    onClick={() => {
-                      setPrompt(mood.prompt);
-                      promptRef.current?.focus();
-                    }}
-                    className="inline-flex h-8 shrink-0 items-center gap-1.5 border-0 bg-transparent text-[12px] text-[var(--muted)] transition-colors hover:text-[var(--ink)] cursor-pointer"
-                  >
-                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
-                    <span>{mood.title}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {takes.length > 0 && (
-              <div className="w-full max-w-[760px] pt-1">
-                <TakesStrip
-                  takes={takes}
-                  selectedId={selectedTakeId}
-                  onSelect={handleSelectTake}
-                />
-              </div>
-            )}
-          </div>
-        ) : (
-          /* Active / done image frame */
-          <div className="flex h-full min-h-[240px] flex-1 flex-col gap-3">
-
-            <StudioFrame
-              kind="image"
-              aspectRatio={activeFrameRatio}
-              selectedTake={selectedTake}
-              pollError={selectedTakePollError}
-              nowMs={nowMs}
-              canceling={canceling}
-              refundText={refundText}
-              retryDisabled={submitState.disabled}
-              flyingPrompt={flyingPrompt}
-              failedFallbackMessage="This image could not be created."
-              onCancel={() => void handleCancelTake()}
-              onRetryPoll={retryJob}
-              onTryAgain={executePrimaryAction}
-              doneContent={
-                <>
-                  {mediaLoading && (
-                    <div className="flex h-full w-full items-center justify-center">
-                      <Loader2 className="h-6 w-6 animate-spin text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
-                    </div>
-                  )}
-                  {!mediaLoading && mediaError && (
-                    <div className="flex h-full w-full items-center justify-center p-4">
-                      <ErrorState
-                        message={mediaError}
-                        onRetry={() => {
-                          setMediaError(null);
-                          setMediaRetryTick((n) => n + 1);
-                        }}
-                      />
-                    </div>
-                  )}
-                  {!mediaLoading && imageUrl && selectedTake && (
-                    <div className="relative h-full w-full">
-                      <button
-                        type="button"
-                        onClick={() => setZoomOpen(true)}
-                        aria-label="Open full-size image"
-                        className="block h-full w-full cursor-pointer"
-                      >
-                        <img
-                          key={selectedTake.id}
-                          src={imageUrl}
-                          alt={selectedTake.prompt || 'Generated image'}
-                          className="video-frame-reveal h-full w-full object-contain"
-                        />
-                      </button>
-                      <div className="absolute right-3 top-3 z-20 flex flex-wrap justify-end gap-1.5">
-                        {canUploadRef && (
-                          <button
-                            type="button"
-                            disabled={isUploading || uploads.length >= classified.imageMaxItems}
-                            onClick={() => void handleUseAsReference()}
-                            aria-label="Use as reference"
-                            title="Use as reference"
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-black/68 text-[var(--ink)] transition-colors hover:text-[var(--accent)] cursor-pointer disabled:text-[var(--text-muted)]"
-                          >
-                            <ImagePlus className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
-                          </button>
-                        )}
-                        <a
-                          href={imageUrl}
-                          download={`boooqd-${selectedTake.id}.${downloadExt}`}
-                          aria-label="Download image"
-                          title="Download image"
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-black/68 text-[var(--ink)] transition-colors hover:text-[var(--accent)]"
-                        >
-                          <Download className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => setZoomOpen(true)}
-                          aria-label="Expand image"
-                          title="Expand image"
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border-0 bg-black/68 text-[var(--ink)] transition-colors hover:text-[var(--accent)] cursor-pointer"
-                        >
-                          <Maximize2 className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </>
-              }
-            />
-
-            <TakesStrip
-              takes={takes}
-              selectedId={selectedTakeId}
-              onSelect={handleSelectTake}
-            />
-          </div>
-        )}
-
-        {actionError && (
-          <div
-            role="alert"
-            className="mx-auto flex w-full max-w-[790px] items-center gap-2 rounded-[10px] border border-dotted border-[var(--danger)]/40 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[13px] text-[var(--danger)]"
-          >
-            <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-            <span>{actionError}</span>
-          </div>
-        )}
-        </div>
-      </div>
-
-      {/* Borderless Bottom Prompt Composer Dock */}
-      <div
-        ref={popoverWrapRef}
-        className={`heygen-composer-borderless relative mx-auto mb-2.5 mt-1 w-[calc(100%-20px)] max-w-[820px] shrink-0 p-3 md:mb-4 md:p-3.5 ${
-          desktopPopoverOpen ? 'z-40' : 'z-30'
-        } ${dragActive ? 'bg-[var(--accent-soft)]' : ''}`}
-      >
-        {/* Faithful Higgsfield 11 Desktop Anchored Floating Model Picker Popover */}
-        {desktopPopoverOpen && (
-          <div
-            role="dialog"
-            aria-label="Choose image model"
-            className="popover-in absolute bottom-[calc(100%+10px)] left-0 z-50 hidden w-[360px] max-w-[calc(100vw-32px)] overflow-hidden rounded-[12px] border border-dotted border-white/16 bg-[#121216] shadow-[0_28px_68px_-20px_rgba(0,0,0,0.95)] md:flex md:flex-col"
-          >
-            <div className="border-b border-dotted border-white/14 p-2.5">
-              <div className="relative">
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--muted)]"
-                  strokeWidth={1.8}
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  autoFocus
-                  value={pickerQuery}
-                  onChange={(e) => setPickerQuery(e.target.value)}
-                  placeholder="Search models…"
-                  aria-label="Search image models"
-                  className="h-9 w-full rounded-[8px] border border-dotted border-transparent bg-white/[0.06] pl-9 pr-3 text-[13px] text-[var(--ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-border)] focus:bg-white/[0.09] focus:outline-none"
-                />
-              </div>
-            </div>
-            <div className="max-h-[min(340px,calc(100dvh-260px))] overflow-y-auto p-1.5">
-              {modelListItems.length === 0 ? (
-                <p className="px-3 py-8 text-center text-[12.5px] text-[var(--muted)]">
-                  No models match &ldquo;{pickerQuery}&rdquo;.
-                </p>
-              ) : (
-                modelListItems.map((item) => {
-                  const isSel = item.id === selectedModel;
-                  const info = resolveModelLogo(item.id, item.name);
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      disabled={!item.enabled}
-                      onClick={() => {
-                        if (!item.enabled) return;
-                        setSelectedModel(item.id);
-                        setDesktopPopoverOpen(false);
-                        setPickerQuery('');
-                      }}
-                      className={`flex w-full items-center justify-between gap-2.5 rounded-[8px] px-2.5 py-2 text-left transition-colors ${
-                        !item.enabled
-                          ? 'cursor-not-allowed opacity-45'
-                          : isSel
-                            ? 'bg-[var(--accent-soft)] cursor-pointer'
-                            : 'hover:bg-[var(--surface-hover)] cursor-pointer'
-                      }`}
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <ModelLogo modelId={item.id} modelName={item.name} kind="image" size={20} />
-                        <div className="min-w-0">
-                          <p className="truncate text-[13px] font-semibold text-[var(--ink)]">
-                            {item.name}
-                          </p>
-                          <p className="truncate text-[11px] text-[var(--muted)]">
-                            {[info?.company || 'Studio', item.priceRange].filter(Boolean).join(' · ')}
-                          </p>
-                        </div>
-                      </div>
-                      {isSel && (
-                        <Check className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={2.2} aria-hidden="true" />
-                      )}
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        )}
-
-        <div className="flex flex-col gap-2.5 md:flex-row md:items-stretch md:gap-3">
-          {/* Left area: reference previews + prompt + inline toolbar */}
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            {uploads.length > 0 && canUploadRef && (
-              <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                {uploads.map((ref) => (
-                  <div
-                    key={ref.key}
-                    className="flex h-10 shrink-0 items-center gap-1 rounded-[7px] border-0 bg-white/[0.06] pl-1 pr-0.5"
-                  >
-                    {ref.previewUrl ? (
-                      <img
-                        src={ref.previewUrl}
-                        alt={ref.name}
-                        className="h-8 w-8 rounded-none object-cover"
-                      />
-                    ) : (
-                      <ImageIcon className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveUpload(ref.key)}
-                      aria-label={`Remove ${ref.name}`}
-                      className="flex h-8 w-8 items-center justify-center rounded-[5px] text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink)] cursor-pointer"
-                    >
-                      <X className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
-                    </button>
+            {desktopPopoverOpen && (
+              <div
+                role="dialog"
+                aria-label="Choose image model"
+                className="popover-in slab-opaque-metal absolute left-0 right-0 top-[calc(100%+6px)] z-50 flex flex-col overflow-hidden rounded-[12px] border border-dotted border-white/18"
+              >
+                <div className="border-b border-dotted border-white/12 p-2.5">
+                  <div className="relative">
+                    <Search
+                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--muted)]"
+                      strokeWidth={1.8}
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="search"
+                      autoFocus
+                      value={pickerQuery}
+                      onChange={(e) => setPickerQuery(e.target.value)}
+                      placeholder="Filter engines…"
+                      aria-label="Search image models"
+                      className="h-9 w-full rounded-[8px] border border-dotted border-white/12 bg-black/50 pl-9 pr-3 text-[13px] text-[var(--ink)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-border)] focus:outline-none"
+                    />
                   </div>
-                ))}
+                </div>
+                <div className="max-h-[300px] overflow-y-auto p-1.5">
+                  {modelListItems.length === 0 ? (
+                    <p className="px-3 py-8 text-center text-[12.5px] text-[var(--muted)]">
+                      No models match &ldquo;{pickerQuery}&rdquo;.
+                    </p>
+                  ) : (
+                    modelListItems.map((item) => {
+                      const isSel = item.id === selectedModel;
+                      const info = resolveModelLogo(item.id, item.name);
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          disabled={!item.enabled}
+                          onClick={() => {
+                            if (!item.enabled) return;
+                            setSelectedModel(item.id);
+                            setDesktopPopoverOpen(false);
+                            setPickerQuery('');
+                          }}
+                          className={`flex w-full items-center justify-between gap-2.5 rounded-[8px] px-2.5 py-2 text-left transition-colors ${
+                            !item.enabled
+                              ? 'cursor-not-allowed opacity-45'
+                              : isSel
+                                ? 'bg-[var(--accent-soft)] cursor-pointer'
+                                : 'hover:bg-white/[0.06] cursor-pointer'
+                          }`}
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <ModelLogo modelId={item.id} modelName={item.name} kind="image" size={19} />
+                            <div className="min-w-0">
+                              <p className="truncate text-[13px] font-semibold text-[var(--ink)]">
+                                {item.name}
+                              </p>
+                              <p className="truncate font-mono text-[10.5px] text-[var(--muted)]">
+                                {[info?.company || 'Studio', item.priceRange].filter(Boolean).join(' · ')}
+                              </p>
+                            </div>
+                          </div>
+                          {isSel && (
+                            <Check className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={2.2} aria-hidden="true" />
+                          )}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
               </div>
             )}
+          </div>
 
-            <div className="relative flex items-start gap-2">
-              <label htmlFor="image-prompt-input" className="sr-only">
+          {/* 2. Prompt Well (opens FullScreenPromptEditor) */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-[var(--muted)]">
+                Prompt
+              </span>
+              <span className="font-mono text-[10.5px] tabular-nums text-[var(--text-muted)]">
+                {prompt.length > 0 ? `${prompt.length} chars` : 'Tap to expand'}
+              </span>
+            </div>
+            <div className="group relative rounded-[10px] border border-dotted border-white/16 bg-black/48 p-3 transition-colors hover:border-white/30">
+              <label htmlFor="image-prompt-desktop" className="sr-only">
                 Image prompt
               </label>
+              {prompt.length === 0 && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 right-11 top-3 flex items-center gap-2.5 text-[13.5px] text-[var(--text-muted)]"
+                >
+                  <ModelLogo
+                    modelId={selectedModel}
+                    modelName={imageModelDisplayName || undefined}
+                    kind="image"
+                    size={19}
+                  />
+                  <span className="truncate">{imagePromptPlaceholder}</span>
+                </div>
+              )}
               <textarea
-                id="image-prompt-input"
+                id="image-prompt-desktop"
                 ref={promptRef}
                 dir="auto"
                 readOnly
@@ -1620,183 +1382,672 @@ export function ImageStudioView({
                   }
                 }}
                 onPaste={handlePromptPaste}
-                rows={2}
-                placeholder="Describe the scene you imagine"
-                className="min-h-[44px] max-h-[96px] w-full flex-1 resize-none overflow-y-auto bg-transparent px-1 py-1 text-[14px] leading-snug text-[var(--ink)] placeholder:text-[var(--text-muted)] focus:outline-none cursor-pointer"
+                rows={4}
+                placeholder=""
+                className="min-h-[96px] w-full resize-none bg-transparent pr-7 text-[13.5px] leading-relaxed text-[var(--ink)] focus:outline-none cursor-pointer"
               />
               <button
                 type="button"
                 onClick={() => setPromptEditorOpen(true)}
                 aria-label="Open full-screen prompt editor"
-                title="Expand prompt"
-                className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border-0 bg-white/[0.05] text-[var(--muted)] transition-colors hover:bg-white/[0.11] hover:text-[var(--ink)] cursor-pointer"
+                title="Expand prompt editor"
+                className="absolute right-2.5 top-2.5 inline-flex h-7 w-7 items-center justify-center rounded-[6px] bg-white/[0.06] text-[var(--muted)] transition-colors group-hover:text-[var(--ink)] hover:bg-white/[0.12] cursor-pointer"
               >
                 <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
               </button>
             </div>
+          </div>
 
-            <div className="no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto pb-0.5 md:pb-0">
-              {canUploadRef && (
-                <>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    multiple={classified.imageMaxItems > 1}
-                    onChange={handleFileInputChange}
-                    className="hidden"
-                  />
+          {/* 3. Reference Images */}
+          {canUploadRef && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-[var(--muted)]">
+                  Reference
+                </span>
+                <span className="font-mono text-[10.5px] tabular-nums text-[var(--text-muted)]">
+                  {uploads.length}/{classified.imageMaxItems}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {uploads.map((ref) => (
+                  <div
+                    key={ref.key}
+                    className="group relative h-14 w-14 overflow-hidden rounded-[6px] border border-dotted border-white/18 bg-black/50"
+                  >
+                    {ref.previewUrl ? (
+                      <img src={ref.previewUrl} alt={ref.name} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center">
+                        <ImageIcon className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveUpload(ref.key)}
+                      aria-label={`Remove ${ref.name}`}
+                      className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-[4px] bg-black/80 text-[var(--ink)] hover:text-[var(--danger)] cursor-pointer"
+                    >
+                      <X className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+                {uploads.length < classified.imageMaxItems && (
                   <button
                     type="button"
+                    disabled={isUploading}
                     onClick={() => fileInputRef.current?.click()}
-                    disabled={isUploading || uploads.length >= classified.imageMaxItems}
-                    aria-label="Upload reference image"
-                    title="Upload reference image"
-                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-[var(--ink-secondary)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer disabled:text-[var(--text-muted)]"
+                    className="flex h-14 min-w-[76px] flex-1 items-center justify-center gap-1.5 rounded-[6px] border border-dotted border-white/18 bg-black/35 px-3 text-[12px] font-medium text-[var(--muted)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--ink)] cursor-pointer disabled:opacity-50"
                   >
                     {isUploading ? (
-                      <span className="font-mono text-[10.5px] tabular-nums text-[var(--accent)]">
+                      <span className="font-mono text-[11px] tabular-nums text-[var(--accent)]">
                         {uploadingPct}%
                       </span>
                     ) : (
-                      <Plus className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
+                      <>
+                        <Plus className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                        <span>Add image</span>
+                      </>
                     )}
                   </button>
-                </>
-              )}
+                )}
+              </div>
+            </div>
+          )}
 
-              {/* Borderless Aspect/Quality/Resolution triggers */}
-              {schemaLoading && (
-                <>
-                  <Skeleton className="h-8 w-12 shrink-0 rounded-[8px]" />
-                  <Skeleton className="h-8 w-12 shrink-0 rounded-[8px]" />
-                </>
-              )}
-
-              {!schemaLoading && schema && (
-                <>
-                  {classified.aspectKey && classified.aspectProp?.enum && (
-                    <button
-                      type="button"
-                      onClick={() => setOptionDialogKey('aspect')}
-                      className="inline-flex h-9 shrink-0 items-center gap-1 rounded-[8px] border-0 bg-transparent px-2 font-mono text-[12px] tabular-nums text-[var(--ink-secondary)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer"
-                    >
-                      <span>{String(values[classified.aspectKey] ?? classified.aspectProp.default ?? activeAspect)}</span>
-                      <ChevronDown className="h-3 w-3 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
-                    </button>
-                  )}
-
-                  {classified.qualityKey && classified.qualityProp?.enum && (
-                    <button
-                      type="button"
-                      onClick={() => setOptionDialogKey('quality')}
-                      className="inline-flex h-9 shrink-0 items-center gap-1 rounded-[8px] border-0 bg-transparent px-2 text-[12px] capitalize text-[var(--ink-secondary)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer"
-                    >
-                      <span>
-                        {String(values[classified.qualityKey] ?? classified.qualityProp.default ?? classified.qualityProp.enum[0])}
+          {/* 4. Format (Aspect Ratio Visual Grid) */}
+          {schemaLoading ? (
+            <div className="space-y-3 pt-1">
+              <Skeleton className="h-4 w-20 rounded" />
+              <div className="grid grid-cols-4 gap-1.5">
+                <Skeleton className="h-12 rounded-[6px]" />
+                <Skeleton className="h-12 rounded-[6px]" />
+                <Skeleton className="h-12 rounded-[6px]" />
+                <Skeleton className="h-12 rounded-[6px]" />
+              </div>
+            </div>
+          ) : (
+            schema && (
+              <>
+                {classified.aspectKey && classified.aspectProp?.enum && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-[var(--muted)]">
+                        Format
                       </span>
-                      <ChevronDown className="h-3 w-3 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
-                    </button>
-                  )}
+                      <span className="font-mono text-[10.5px] tabular-nums text-[var(--accent)]">
+                        {activeAspect}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {classified.aspectProp.enum.map((opt) => {
+                        const strVal = String(opt);
+                        const isSel = String(values[classified.aspectKey!] ?? classified.aspectProp?.default ?? activeAspect) === strVal;
+                        return (
+                          <button
+                            key={strVal}
+                            type="button"
+                            onClick={() => setValues((prev) => ({ ...prev, [classified.aspectKey!]: opt }))}
+                            className={`flex flex-col items-center justify-center gap-1 rounded-[6px] py-2 font-mono text-[10.5px] tabular-nums transition-all cursor-pointer ${
+                              isSel
+                                ? 'border border-dotted border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                                : 'border border-dotted border-white/10 bg-black/38 text-[var(--muted)] hover:border-white/25 hover:text-[var(--ink)]'
+                            }`}
+                          >
+                            <AspectGlyph ratio={strVal} active={isSel} />
+                            <span>{strVal}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
-                  {classified.resolutionKey && classified.resolutionProp?.enum && (
+                {classified.qualityKey && classified.qualityProp?.enum && (
+                  <div className="space-y-2">
+                    <span className="block font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-[var(--muted)]">
+                      Quality
+                    </span>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {classified.qualityProp.enum.map((opt) => {
+                        const strVal = String(opt);
+                        const isSel = String(values[classified.qualityKey!] ?? classified.qualityProp?.default ?? '') === strVal;
+                        return (
+                          <button
+                            key={strVal}
+                            type="button"
+                            onClick={() => setValues((prev) => ({ ...prev, [classified.qualityKey!]: opt }))}
+                            className={`min-h-[34px] truncate rounded-[6px] px-2 text-[12px] font-medium capitalize transition-colors cursor-pointer ${
+                              isSel
+                                ? 'border border-dotted border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                                : 'border border-dotted border-white/10 bg-black/38 text-[var(--ink-secondary)] hover:border-white/25 hover:text-[var(--ink)]'
+                            }`}
+                          >
+                            {strVal}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {classified.resolutionKey && classified.resolutionProp?.enum && (
+                  <div className="space-y-2">
+                    <span className="block font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-[var(--muted)]">
+                      {humanizeFieldName(classified.resolutionKey)}
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {classified.resolutionProp.enum.map((opt) => {
+                        const strVal = String(opt);
+                        const isSel = String(values[classified.resolutionKey!] ?? classified.resolutionProp?.default ?? '') === strVal;
+                        return (
+                          <button
+                            key={strVal}
+                            type="button"
+                            onClick={() => setValues((prev) => ({ ...prev, [classified.resolutionKey!]: opt }))}
+                            className={`min-h-[34px] rounded-[6px] px-3 font-mono text-[11.5px] tabular-nums transition-colors cursor-pointer ${
+                              isSel
+                                ? 'border border-dotted border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                                : 'border border-dotted border-white/10 bg-black/38 text-[var(--ink-secondary)] hover:border-white/25 hover:text-[var(--ink)]'
+                            }`}
+                          >
+                            {strVal}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {singleExtraField &&
+                  (singleExtraField.kind === 'boolean' ? (
                     <button
                       type="button"
-                      onClick={() => setOptionDialogKey('resolution')}
-                      className="inline-flex h-9 shrink-0 items-center gap-1 rounded-[8px] border-0 bg-transparent px-2 font-mono text-[12px] tabular-nums text-[var(--ink-secondary)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer"
+                      role="switch"
+                      aria-checked={Boolean(values[singleExtraField.key] ?? singleExtraField.prop.default)}
+                      onClick={() =>
+                        setValues((prev) => ({
+                          ...prev,
+                          [singleExtraField.key]: !Boolean(prev[singleExtraField.key] ?? singleExtraField.prop.default),
+                        }))
+                      }
+                      className="flex w-full items-center justify-between rounded-[8px] border border-dotted border-white/14 bg-black/38 px-3 py-2.5 text-left cursor-pointer hover:border-white/28"
                     >
-                      <span>
-                        {String(
-                          values[classified.resolutionKey] ??
-                            classified.resolutionProp.default ??
-                            classified.resolutionProp.enum[0],
-                        )}
+                      <span className="text-[12.5px] font-medium text-[var(--ink-secondary)]">
+                        {singleExtraField.prop.title || humanizeFieldName(singleExtraField.key)}
                       </span>
-                      <ChevronDown className="h-3 w-3 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
-                    </button>
-                  )}
-
-                  {singleExtraField &&
-                    (singleExtraField.kind === 'enum' && Array.isArray(singleExtraField.prop.enum) ? (
-                      <button
-                        type="button"
-                        onClick={() => setOptionDialogKey('extra')}
-                        className="inline-flex h-9 shrink-0 items-center gap-1 rounded-[8px] border-0 bg-transparent px-2 text-[12px] uppercase text-[var(--ink-secondary)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer"
-                      >
-                        <span>
-                          {String(
-                            values[singleExtraField.key] ??
-                              singleExtraField.prop.default ??
-                              singleExtraField.prop.enum[0],
-                          )}
-                        </span>
-                        <ChevronDown className="h-3 w-3 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
-                      </button>
-                    ) : singleExtraField.kind === 'boolean' ? (
-                      <button
-                        type="button"
-                        aria-pressed={Boolean(values[singleExtraField.key] ?? singleExtraField.prop.default)}
-                        onClick={() =>
-                          setValues((prev) => ({
-                            ...prev,
-                            [singleExtraField.key]: !Boolean(
-                              prev[singleExtraField.key] ?? singleExtraField.prop.default,
-                            ),
-                          }))
-                        }
-                        className={`inline-flex h-9 shrink-0 items-center rounded-[8px] border-0 bg-transparent px-2 text-[12px] transition-colors hover:bg-white/[0.06] cursor-pointer ${
+                      <span
+                        className={`font-mono text-[10.5px] font-semibold uppercase ${
                           Boolean(values[singleExtraField.key] ?? singleExtraField.prop.default)
                             ? 'text-[var(--accent)]'
-                            : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                            : 'text-[var(--muted)]'
                         }`}
                       >
-                        <span>{singleExtraField.prop.title || humanizeFieldName(singleExtraField.key)}</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setSettingsOpen(true)}
-                        aria-label={singleExtraField.prop.title || humanizeFieldName(singleExtraField.key)}
-                        title={singleExtraField.prop.title || humanizeFieldName(singleExtraField.key)}
-                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-[var(--muted)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer"
-                      >
-                        <SlidersHorizontal className="h-[17px] w-[17px]" strokeWidth={1.75} aria-hidden="true" />
-                      </button>
-                    ))}
-
-                  {classified.settingsFields.length >= 2 && (
+                        {Boolean(values[singleExtraField.key] ?? singleExtraField.prop.default) ? 'On' : 'Off'}
+                      </span>
+                    </button>
+                  ) : (
                     <button
                       type="button"
                       onClick={() => setSettingsOpen(true)}
-                      aria-label="Settings"
-                      title="Settings"
-                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-[var(--muted)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer"
+                      className="flex w-full items-center justify-between rounded-[8px] border border-dotted border-white/14 bg-black/38 px-3 py-2.5 text-[12.5px] font-medium text-[var(--ink-secondary)] hover:border-white/28 hover:text-[var(--ink)] cursor-pointer"
                     >
-                      <SlidersHorizontal className="h-[17px] w-[17px]" strokeWidth={1.75} aria-hidden="true" />
+                      <span>{singleExtraField.prop.title || humanizeFieldName(singleExtraField.key)}</span>
+                      <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.75} aria-hidden="true" />
                     </button>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
+                  ))}
 
-          {/* Tall stacked Electric Acid-Lime Generate CTA on far right (desktop), full-width below (mobile) */}
-          <div className="w-full shrink-0 md:w-[146px]">
-            <GenerateButton
-              state={submitState}
-              loading={submitting || estimating || isUploading}
-              stacked
-              className="md:h-full"
-              onClick={executePrimaryAction}
-            />
+                {classified.settingsFields.length >= 2 && (
+                  <button
+                    type="button"
+                    onClick={() => setSettingsOpen(true)}
+                    className="flex w-full items-center justify-between rounded-[8px] border border-dotted border-white/14 bg-black/38 px-3 py-2.5 text-[12.5px] font-medium text-[var(--ink-secondary)] hover:border-white/28 hover:text-[var(--ink)] cursor-pointer"
+                  >
+                    <span>Advanced controls ({classified.settingsFields.length})</span>
+                    <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                )}
+              </>
+            )
+          )}
+        </div>
+
+        {/* Pinned bottom ignition dock */}
+        <div className="shrink-0 space-y-2.5 border-t border-dotted border-white/12 px-5 py-4">
+          <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
+            <span className="text-[var(--muted)]">Estimated</span>
+            <span className="text-[var(--ink)]">
+              {estimating ? 'Calculating…' : priceLabel || '—'}
+            </span>
           </div>
+          <GenerateButton
+            state={submitState}
+            loading={submitting || estimating || isUploading}
+            stacked
+            onClick={executePrimaryAction}
+          />
+        </div>
+      </aside>
+
+      {/* MOBILE TOP BAR */}
+      <div className="slab-brushed-console relative z-20 flex h-[46px] shrink-0 items-center justify-between border-b border-dotted border-white/12 px-3 lg:hidden">
+        <div className="flex items-center gap-4">
+          <span className="relative inline-flex h-[46px] items-center gap-1.5 text-[13px] font-semibold text-[var(--ink)]">
+            <ImageIcon className="h-3.5 w-3.5 text-[var(--accent)]" strokeWidth={2} aria-hidden="true" />
+            <span>Image</span>
+            <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--accent)]" />
+          </span>
+          {onOpenVideo && (
+            <button
+              type="button"
+              onClick={onOpenVideo}
+              className="inline-flex h-[46px] items-center gap-1.5 text-[13px] font-medium text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              <Clapperboard className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+              <span>Video</span>
+            </button>
+          )}
+        </div>
+        <div className="flex items-center gap-1">
+          {selectedTake && (
+            <button
+              type="button"
+              onClick={() => setSelectedTakeId(null)}
+              aria-label="New frame"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--ink-secondary)] hover:text-[var(--accent)] cursor-pointer"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            </button>
+          )}
+          {onOpenLibrary && (
+            <button
+              type="button"
+              onClick={onOpenLibrary}
+              aria-label="History"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              <History className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* HeyGen-style Mobile Bottom Sheet: Model Picker */}
+      {/* MAIN DARKROOM GALLERY STAGE (Desktop right pane + Mobile canvas) */}
+      <div className="slab-slate-stage relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        {/* Desktop quiet stage header */}
+        <div className="hidden h-[50px] shrink-0 items-center justify-between border-b border-dotted border-white/10 px-6 lg:flex">
+          <div className="flex min-w-0 items-center gap-2 font-mono text-[11px] tabular-nums text-[var(--muted)]">
+            <span className="text-[var(--ink-secondary)]">
+              {currentModel ? formatModelName(currentModel.id) : 'Image Studio'}
+            </span>
+            {formatSummary && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{formatSummary}</span>
+              </>
+            )}
+          </div>
+          {selectedTake && (
+            <button
+              type="button"
+              onClick={() => setSelectedTakeId(null)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-dotted border-white/16 bg-black/40 px-3 text-[12px] font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+              <span>New frame</span>
+            </button>
+          )}
+        </div>
+
+        {/* Stage viewport */}
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-6">
+          {schemaError && (
+            <ErrorState
+              message={schemaError}
+              onRetry={() => setSchemaRetryTick((n) => n + 1)}
+              retryLabel="Retry"
+            />
+          )}
+
+          {unrenderableBlocked && (
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-[10px] border border-dotted border-[var(--danger)]/40 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[13px] text-[var(--danger)]"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+              <span>
+                Cannot generate: required field ({classified.unrenderableRequired.map(humanizeFieldName).join(', ')}) is not supported yet.
+              </span>
+            </div>
+          )}
+
+          {(resetNote || ignoredRefsNotice) && (
+            <div className="space-y-1 rounded-[10px] border border-dotted border-white/14 bg-black/45 px-3.5 py-2 text-[12px] text-[var(--muted)]">
+              {resetNote && <p>{resetNote}</p>}
+              {ignoredRefsNotice && (
+                <p className="text-[var(--warn)]">
+                  This model does not accept reference images. Uploaded references will not be sent.
+                </p>
+              )}
+            </div>
+          )}
+
+          {!selectedTake ? (
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5">
+              {/* Dominant Medium-Format Gallery Plate */}
+              <div className="studio-frame-stage w-full max-w-[920px]">
+                <div
+                  className="studio-frame-box relative flex max-h-full max-w-full flex-col justify-between overflow-hidden rounded-[6px] border border-dotted border-white/16 bg-[#08080A] p-5 sm:p-7"
+                  style={{
+                    aspectRatio: ratioCss,
+                    width: `min(100cqw, calc(100cqh * ${activeFrameRatio.split(':').map(Number)[0] || 1} / ${activeFrameRatio.split(':').map(Number)[1] || 1}))`,
+                  }}
+                >
+                  <img
+                    src={SCREEN_ART.imageStudio.src}
+                    alt={SCREEN_ART.imageStudio.alt}
+                    style={{ objectPosition: SCREEN_ART.imageStudio.position }}
+                    referrerPolicy="no-referrer"
+                    className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-52"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(8,8,10,0.48)_0%,rgba(8,8,10,0.22)_44%,rgba(8,8,10,0.88)_100%)]"
+                  />
+
+                  {/* Machined L-ticks */}
+                  <span aria-hidden="true" className="pointer-events-none absolute left-2.5 top-2.5 z-10 h-3 w-3 border-l border-t border-white/45" />
+                  <span aria-hidden="true" className="pointer-events-none absolute right-2.5 top-2.5 z-10 h-3 w-3 border-r border-t border-white/45" />
+                  <span aria-hidden="true" className="pointer-events-none absolute bottom-2.5 left-2.5 z-10 h-3 w-3 border-b border-l border-white/45" />
+                  <span aria-hidden="true" className="pointer-events-none absolute bottom-2.5 right-2.5 z-10 h-3 w-3 border-b border-r border-white/45" />
+
+                  <div className="relative z-10 flex items-center justify-between gap-2 font-mono text-[10.5px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+                    <span className="truncate">{activeLogoInfo?.company || 'Darkroom'}</span>
+                    <span className="shrink-0 tabular-nums text-[var(--accent)]">{activeFrameRatio}</span>
+                  </div>
+
+                  <div className="relative z-10 flex items-center gap-3">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[11px] bg-black/62 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                      <ModelLogo
+                        modelId={selectedModel}
+                        modelName={imageModelDisplayName || undefined}
+                        kind="image"
+                        size={26}
+                      />
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className="truncate text-[17px] font-bold leading-tight tracking-[-0.02em] text-[var(--ink)] sm:text-[22px]">
+                        {imagePromptPlaceholder}
+                      </h2>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="flex min-h-[260px] flex-1 flex-col">
+              <StudioFrame
+                kind="image"
+                aspectRatio={activeFrameRatio}
+                selectedTake={selectedTake}
+                pollError={selectedTakePollError}
+                nowMs={nowMs}
+                canceling={canceling}
+                refundText={refundText}
+                retryDisabled={submitState.disabled}
+                flyingPrompt={flyingPrompt}
+                failedFallbackMessage="This image could not be created."
+                onCancel={() => void handleCancelTake()}
+                onRetryPoll={retryJob}
+                onTryAgain={executePrimaryAction}
+                doneContent={
+                  <>
+                    {mediaLoading && (
+                      <div className="flex h-full w-full items-center justify-center">
+                        <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" strokeWidth={1.6} aria-hidden="true" />
+                      </div>
+                    )}
+                    {!mediaLoading && mediaError && (
+                      <div className="flex h-full w-full items-center justify-center p-4">
+                        <ErrorState
+                          message={mediaError}
+                          onRetry={() => {
+                            setMediaError(null);
+                            setMediaRetryTick((n) => n + 1);
+                          }}
+                        />
+                      </div>
+                    )}
+                    {!mediaLoading && imageUrl && selectedTake && (
+                      <div className="relative h-full w-full">
+                        <button
+                          type="button"
+                          onClick={() => setZoomOpen(true)}
+                          aria-label="Open full-size image"
+                          className="block h-full w-full cursor-pointer"
+                        >
+                          <img
+                            key={selectedTake.id}
+                            src={imageUrl}
+                            alt={selectedTake.prompt || 'Generated image'}
+                            className="video-frame-reveal h-full w-full object-contain"
+                          />
+                        </button>
+                        <div className="absolute right-3 top-3 z-20 flex flex-wrap justify-end gap-1.5">
+                          {canUploadRef && (
+                            <button
+                              type="button"
+                              disabled={isUploading || uploads.length >= classified.imageMaxItems}
+                              onClick={() => void handleUseAsReference()}
+                              aria-label="Use as reference"
+                              title="Use as reference"
+                              className="slab-opaque-metal inline-flex h-9 w-9 items-center justify-center rounded-[8px] border border-dotted border-white/18 text-[var(--ink)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)] cursor-pointer disabled:text-[var(--text-muted)]"
+                            >
+                              <ImagePlus className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+                            </button>
+                          )}
+                          <a
+                            href={imageUrl}
+                            download={`boooqd-${selectedTake.id}.${downloadExt}`}
+                            aria-label="Download image"
+                            title="Download image"
+                            className="slab-opaque-metal inline-flex h-9 w-9 items-center justify-center rounded-[8px] border border-dotted border-white/18 text-[var(--ink)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
+                          >
+                            <Download className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => setZoomOpen(true)}
+                            aria-label="Expand image"
+                            title="Expand image"
+                            className="slab-opaque-metal inline-flex h-9 w-9 items-center justify-center rounded-[8px] border border-dotted border-white/18 text-[var(--ink)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)] cursor-pointer"
+                          >
+                            <Maximize2 className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                }
+              />
+            </div>
+          )}
+
+          {actionError && (
+            <div
+              role="alert"
+              className="mx-auto flex w-full max-w-[920px] items-center gap-2 rounded-[10px] border border-dotted border-[var(--danger)]/40 bg-[var(--danger-bg)] px-3.5 py-2.5 text-[12.5px] text-[var(--danger)]"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+              <span>{actionError}</span>
+            </div>
+          )}
+
+          {takes.length > 0 && (
+            <div className="mx-auto w-full max-w-[920px] shrink-0 pt-1">
+              <TakesStrip
+                variant="contact"
+                takes={takes}
+                selectedId={selectedTakeId}
+                onSelect={handleSelectTake}
+              />
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* MOBILE BOTTOM BRUSHED-METAL COMMAND CONSOLE */}
+      <div
+        className={`slab-brushed-console relative z-30 shrink-0 border-t border-dotted border-white/14 px-3 pb-3 pt-2.5 lg:hidden ${
+          dragActive ? 'ring-1 ring-inset ring-[var(--accent)]' : ''
+        }`}
+      >
+        <div className="space-y-2.5">
+          {/* Prompt bar (tap to open full-screen editor) */}
+          <div className="relative flex items-start gap-2 rounded-[10px] border border-dotted border-white/16 bg-black/50 p-2.5">
+            <label htmlFor="image-prompt-mobile" className="sr-only">
+              Image prompt
+            </label>
+            {prompt.length === 0 && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-2.5 left-3 right-12 flex items-center gap-2 text-[13.5px] text-[var(--text-muted)]"
+              >
+                <ModelLogo
+                  modelId={selectedModel}
+                  modelName={imageModelDisplayName || undefined}
+                  kind="image"
+                  size={18}
+                />
+                <span className="truncate">{imagePromptPlaceholder}</span>
+              </div>
+            )}
+            <textarea
+              id="image-prompt-mobile"
+              dir="auto"
+              readOnly
+              value={prompt}
+              onClick={() => setPromptEditorOpen(true)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setPromptEditorOpen(true);
+                }
+              }}
+              onPaste={handlePromptPaste}
+              rows={2}
+              placeholder=""
+              className="min-h-[40px] max-h-[68px] w-full flex-1 resize-none bg-transparent text-[14px] leading-snug text-[var(--ink)] focus:outline-none cursor-pointer"
+            />
+            <button
+              type="button"
+              onClick={() => setPromptEditorOpen(true)}
+              aria-label="Open full-screen prompt editor"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-white/[0.06] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* Mobile quick control strip */}
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[7px] border border-dotted border-white/16 bg-black/45 px-2.5 text-[12px] font-semibold text-[var(--ink)] cursor-pointer"
+            >
+              <ModelLogo
+                modelId={selectedModel}
+                modelName={currentModel ? formatModelName(currentModel.id) : undefined}
+                kind="image"
+                size={15}
+              />
+              <span className="max-w-[110px] truncate">
+                {currentModel ? formatModelName(currentModel.id) : 'Engine'}
+              </span>
+              <ChevronDown className="h-3 w-3 text-[var(--muted)]" strokeWidth={1.7} aria-hidden="true" />
+            </button>
+
+            {canUploadRef && (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isUploading || uploads.length >= classified.imageMaxItems}
+                aria-label="Upload reference image"
+                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-[7px] border border-dotted border-white/14 bg-black/40 px-2.5 text-[12px] text-[var(--ink-secondary)] cursor-pointer disabled:opacity-45"
+              >
+                {isUploading ? (
+                  <span className="font-mono text-[10.5px] tabular-nums text-[var(--accent)]">
+                    {uploadingPct}%
+                  </span>
+                ) : (
+                  <>
+                    <Plus className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                    <span>Ref{uploads.length > 0 ? ` (${uploads.length})` : ''}</span>
+                  </>
+                )}
+              </button>
+            )}
+
+            {!schemaLoading && schema && (
+              <>
+                {classified.aspectKey && classified.aspectProp?.enum && (
+                  <button
+                    type="button"
+                    onClick={() => setOptionDialogKey('aspect')}
+                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[7px] border border-dotted border-white/14 bg-black/40 px-2.5 font-mono text-[11.5px] tabular-nums text-[var(--ink-secondary)] cursor-pointer"
+                  >
+                    <AspectGlyph ratio={activeAspect} active />
+                    <span>{activeAspect}</span>
+                  </button>
+                )}
+                {classified.qualityKey && classified.qualityProp?.enum && (
+                  <button
+                    type="button"
+                    onClick={() => setOptionDialogKey('quality')}
+                    className="inline-flex h-9 shrink-0 items-center gap-1 rounded-[7px] border border-dotted border-white/14 bg-black/40 px-2.5 text-[11.5px] capitalize text-[var(--ink-secondary)] cursor-pointer"
+                  >
+                    <span>{currentQualityLabel}</span>
+                    <ChevronDown className="h-3 w-3 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
+                  </button>
+                )}
+                {classified.resolutionKey && classified.resolutionProp?.enum && (
+                  <button
+                    type="button"
+                    onClick={() => setOptionDialogKey('resolution')}
+                    className="inline-flex h-9 shrink-0 items-center gap-1 rounded-[7px] border border-dotted border-white/14 bg-black/40 px-2.5 font-mono text-[11.5px] tabular-nums text-[var(--ink-secondary)] cursor-pointer"
+                  >
+                    <span>{currentResolutionLabel}</span>
+                    <ChevronDown className="h-3 w-3 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
+                  </button>
+                )}
+                {classified.settingsFields.length >= 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setSettingsOpen(true)}
+                    aria-label="Model settings"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[7px] border border-dotted border-white/14 bg-black/40 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+
+          <GenerateButton
+            state={submitState}
+            loading={submitting || estimating || isUploading}
+            stacked
+            onClick={executePrimaryAction}
+          />
+        </div>
+      </div>
+
+      {/* Mobile Bottom Sheet: Model Picker */}
       <BottomSheet
         open={pickerOpen}
-        title="Choose image model"
+        title="Choose image engine"
         subtitle={`${imageModels.filter((m) => m.enabled).length} live image engines`}
         badge={<Sparkles className="h-4 w-4" strokeWidth={1.7} />}
         flushBody
@@ -2029,7 +2280,7 @@ export function ImageStudioView({
         modelName={currentModel ? formatModelName(currentModel.id) : 'Image Studio'}
         metaLabel={activeFrameRatio}
         prompt={prompt}
-        placeholder="Describe the scene you imagine"
+        placeholder={imagePromptPlaceholder}
         onChange={setPrompt}
         onPaste={handlePromptPaste}
         onClose={() => setPromptEditorOpen(false)}

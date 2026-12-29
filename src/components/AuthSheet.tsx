@@ -241,7 +241,7 @@ export function AuthSheet({
         role="dialog"
         aria-modal="true"
         aria-label="Account sign-in"
-        className="screen-enter relative flex min-h-[100dvh] w-full flex-col overflow-y-auto bg-[#0B0B0E] text-[var(--ink)] outline-none lg:my-auto lg:grid lg:h-auto lg:max-h-[min(90dvh,680px)] lg:min-h-[560px] lg:max-w-[920px] lg:grid-cols-[1.06fr_1fr] lg:overflow-hidden lg:rounded-[20px] lg:border lg:border-dotted lg:border-white/18 lg:bg-[#111115] lg:shadow-[0_32px_80px_-24px_rgba(0,0,0,0.95)]"
+        className="screen-enter slab-opaque-metal relative flex min-h-[100dvh] w-full flex-col overflow-y-auto text-[var(--ink)] outline-none lg:my-auto lg:grid lg:h-auto lg:max-h-[min(90dvh,680px)] lg:min-h-[560px] lg:max-w-[920px] lg:grid-cols-[1.06fr_1fr] lg:overflow-hidden lg:rounded-[18px] lg:border lg:border-dotted lg:border-white/18"
       >
         {/* Left visual showcase (strictly sharp 0px imagery + segmented progress selector) */}
         <div className="relative hidden overflow-hidden rounded-none bg-black lg:flex lg:flex-col lg:justify-end">

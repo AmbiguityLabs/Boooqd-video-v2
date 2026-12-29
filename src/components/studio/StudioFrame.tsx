@@ -49,18 +49,24 @@ export function StudioFrame({
   const [confirmCancel, setConfirmCancel] = useState(false);
 
   const ratio = parseAspectRatio(aspectRatio);
-  const idleCopy = kind === 'image' ? 'Your image appears here' : 'Your video appears here';
+  const idleCopy = kind === 'image' ? 'Your frame renders here' : 'Your cut screens here';
   const stageArt = kind === 'image' ? SCREEN_ART.imageStudio : SCREEN_ART.videoStudio;
 
   return (
     <div className="studio-frame-stage" style={maxHeightCss ? { maxHeight: maxHeightCss } : undefined}>
       <div
-        className="studio-frame-box short-h-compact-frame cinema-frame-sheen relative flex max-h-full max-w-full items-center justify-center overflow-hidden rounded-[14px] border-0 bg-[rgba(14,14,18,0.82)]"
+        className="studio-frame-box short-h-compact-frame cinema-frame-sheen relative flex max-h-full max-w-full items-center justify-center overflow-hidden rounded-[6px] border border-dotted border-white/14 bg-[#070709]"
         style={{
           aspectRatio: `${ratio.w} / ${ratio.h}`,
           width: `min(100cqw, calc(100cqh * ${ratio.w} / ${ratio.h}))`,
         }}
       >
+        {/* Subtle machined viewfinder corner ticks */}
+        <span aria-hidden="true" className="pointer-events-none absolute left-2.5 top-2.5 z-20 h-3 w-3 border-l border-t border-white/35" />
+        <span aria-hidden="true" className="pointer-events-none absolute right-2.5 top-2.5 z-20 h-3 w-3 border-r border-t border-white/35" />
+        <span aria-hidden="true" className="pointer-events-none absolute bottom-2.5 left-2.5 z-20 h-3 w-3 border-b border-l border-white/35" />
+        <span aria-hidden="true" className="pointer-events-none absolute bottom-2.5 right-2.5 z-20 h-3 w-3 border-b border-r border-white/35" />
+
         {!selectedTake && (
           <>
             <img
@@ -104,21 +110,23 @@ export function StudioFrame({
               aria-hidden="true"
               referrerPolicy="no-referrer"
               style={{ objectPosition: stageArt.position }}
-              className="pointer-events-none absolute inset-0 h-full w-full scale-105 object-cover opacity-20 blur-md"
+              className="pointer-events-none absolute inset-0 h-full w-full scale-105 object-cover opacity-18 blur-md"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-black/55"
+              className="pointer-events-none absolute inset-0 bg-black/62"
             />
           </>
         )}
 
         {selectedTake && (selectedTake.status === 'queued' || selectedTake.status === 'sending') && (
           <div className="relative z-10 flex w-full max-w-sm flex-col items-center justify-center gap-3 px-6 text-center">
-            <Loader2 className="h-6 w-6 animate-spin text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
+            <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" strokeWidth={1.6} aria-hidden="true" />
             <div className="space-y-1">
-              <p className="text-[16px] font-medium text-[var(--ink)]">In queue</p>
-              <p className="font-mono text-[14px] tabular-nums text-[var(--muted)]">
+              <p className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink)]">
+                {kind === 'image' ? 'Queued for exposure' : 'Queued for render'}
+              </p>
+              <p className="font-mono text-[13px] tabular-nums text-[var(--muted)]">
                 {formatElapsed(selectedTake.createdAt, nowMs)}
               </p>
             </div>
@@ -128,15 +136,15 @@ export function StudioFrame({
                 <button
                   type="button"
                   onClick={() => onRetryPoll(selectedTake.id)}
-                  className="studio-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 px-4 text-[14px] cursor-pointer sm:min-h-[40px]"
+                  className="studio-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 px-4 text-[13px] cursor-pointer sm:min-h-[38px]"
                 >
-                  <RefreshCw className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+                  <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
                   <span>Retry</span>
                 </button>
               </div>
             )}
             {confirmCancel ? (
-              <div className="mt-1 flex flex-col items-center gap-2 rounded-[var(--radius-control)] border border-dotted border-white/22 bg-[rgba(20,20,26,0.92)] px-4 py-3">
+              <div className="slab-opaque-metal mt-1 flex flex-col items-center gap-2 rounded-[10px] border border-dotted border-white/22 px-4 py-3">
                 <p className="text-[12px] text-[var(--ink-secondary)]">
                   Cancel this job? Credits will be refunded if canceled in time.
                 </p>
@@ -148,14 +156,14 @@ export function StudioFrame({
                       setConfirmCancel(false);
                       onCancel();
                     }}
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-control)] bg-[var(--danger)] px-4 text-[14px] font-semibold text-[var(--accent-ink)] cursor-pointer disabled:bg-[var(--surface-elevated)] disabled:text-[var(--muted)] sm:min-h-[40px]"
+                    className="inline-flex min-h-[40px] items-center justify-center rounded-[8px] bg-[var(--danger)] px-4 text-[13px] font-semibold text-[var(--accent-ink)] cursor-pointer disabled:bg-[var(--surface-elevated)] disabled:text-[var(--muted)]"
                   >
                     {canceling ? 'Canceling…' : 'Confirm'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmCancel(false)}
-                    className="studio-btn-secondary inline-flex min-h-[44px] items-center px-4 text-[14px] cursor-pointer sm:min-h-[40px]"
+                    className="studio-btn-secondary inline-flex min-h-[40px] items-center px-4 text-[13px] cursor-pointer"
                   >
                     Keep
                   </button>
@@ -165,9 +173,9 @@ export function StudioFrame({
               <button
                 type="button"
                 onClick={() => setConfirmCancel(true)}
-                className="studio-btn-secondary mt-1 inline-flex min-h-[44px] items-center gap-1.5 px-4 text-[14px] cursor-pointer sm:min-h-[40px]"
+                className="studio-btn-secondary mt-1 inline-flex min-h-[40px] items-center gap-1.5 px-4 text-[13px] cursor-pointer"
               >
-                <X className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+                <X className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
                 <span>Cancel</span>
               </button>
             )}
@@ -178,8 +186,10 @@ export function StudioFrame({
           <div className="relative z-10 flex w-full max-w-sm flex-col items-center justify-center gap-3 px-6 text-center">
             <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" strokeWidth={1.6} aria-hidden="true" />
             <div className="space-y-1">
-              <p className="text-[16px] font-medium text-[var(--ink)]">Creating…</p>
-              <p className="font-mono text-[14px] tabular-nums text-[var(--muted)]">
+              <p className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink)]">
+                {kind === 'image' ? 'Developing frame…' : 'Rendering cut…'}
+              </p>
+              <p className="font-mono text-[13px] tabular-nums text-[var(--muted)]">
                 {formatElapsed(selectedTake.createdAt, nowMs)}
               </p>
             </div>
@@ -189,15 +199,15 @@ export function StudioFrame({
                 <button
                   type="button"
                   onClick={() => onRetryPoll(selectedTake.id)}
-                  className="studio-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 px-4 text-[14px] cursor-pointer sm:min-h-[40px]"
+                  className="studio-btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-4 text-[13px] cursor-pointer"
                 >
-                  <RefreshCw className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+                  <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
                   <span>Retry</span>
                 </button>
               </div>
             )}
-            <div className="h-1 w-40 overflow-hidden rounded-full bg-[var(--surface-elevated)]" aria-hidden="true">
-              <div className="video-shimmer-opacity h-full w-full bg-[var(--accent)]/60" />
+            <div className="h-[2px] w-44 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+              <div className="video-shimmer-opacity h-full w-full bg-[var(--accent)]" />
             </div>
           </div>
         )}
@@ -206,11 +216,11 @@ export function StudioFrame({
           <div className="relative z-10 flex w-full max-w-sm flex-col items-center justify-center gap-3 px-6 text-center">
             <AlertCircle className="h-6 w-6 text-[var(--danger)]" strokeWidth={1.6} aria-hidden="true" />
             <div className="space-y-1">
-              <p className="text-[16px] font-medium text-[var(--ink)]">
+              <p className="text-[15px] font-semibold text-[var(--ink)]">
                 {selectedTake.errorMessage || failedFallbackMessage}
               </p>
               {refundText && (
-                <p className="font-mono text-[14px] tabular-nums text-[var(--ok)]">
+                <p className="font-mono text-[13px] tabular-nums text-[var(--ok)]">
                   {refundText}
                 </p>
               )}
@@ -219,7 +229,7 @@ export function StudioFrame({
               type="button"
               onClick={onTryAgain}
               disabled={retryDisabled}
-              className="studio-btn-secondary mt-1 inline-flex min-h-[44px] items-center px-5 text-[14px] cursor-pointer sm:min-h-[40px]"
+              className="studio-btn-secondary mt-1 inline-flex min-h-[40px] items-center px-5 text-[13px] cursor-pointer"
             >
               Try again
             </button>
@@ -233,7 +243,7 @@ export function StudioFrame({
             key={flyingPrompt.id}
             aria-hidden="true"
             dir="auto"
-            className="video-prompt-fly pointer-events-none absolute inset-x-6 bottom-6 z-20 mx-auto max-w-[80%] truncate rounded-[var(--radius-control)] border-0 bg-[rgba(14,14,18,0.92)] px-3.5 py-2 text-center text-[14px] text-[var(--ink)]"
+            className="video-prompt-fly slab-opaque-metal pointer-events-none absolute inset-x-6 bottom-6 z-20 mx-auto max-w-[80%] truncate rounded-[8px] border border-dotted border-white/18 px-3.5 py-2 text-center text-[13px] text-[var(--ink)]"
           >
             {flyingPrompt.text}
           </div>

@@ -92,10 +92,10 @@ export function FullScreenPromptEditor({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-[85] flex h-[100dvh] w-full flex-col bg-[#0B0B0E] text-[var(--ink)] outline-none"
+      className="slab-opaque-slate fixed inset-0 z-[85] flex h-[100dvh] w-full flex-col text-[var(--ink)] outline-none"
     >
       {/* Header */}
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-dotted border-white/14 px-4 pb-3 pt-[max(14px,env(safe-area-inset-top))] sm:px-6">
+      <header className="slab-opaque-metal flex shrink-0 items-center justify-between gap-3 border-b border-dotted border-white/14 px-4 pb-3 pt-[max(14px,env(safe-area-inset-top))] sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-white/[0.07]">
             <ModelLogo modelId={modelId} modelName={modelName} kind={kind} size={20} />
@@ -190,26 +190,37 @@ export function FullScreenPromptEditor({
         <label htmlFor="fullscreen-prompt-textarea" className="sr-only">
           {title}
         </label>
-        <textarea
-          id="fullscreen-prompt-textarea"
-          ref={textareaRef}
-          dir="auto"
-          value={prompt}
-          onChange={(e) => onChange(e.target.value)}
-          onPaste={onPaste}
-          onKeyDown={(e) => {
-            if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !generateState.disabled) {
-              e.preventDefault();
-              handleGenerate();
-            }
-          }}
-          placeholder={placeholder}
-          className="min-h-0 w-full flex-1 resize-none border-0 bg-transparent px-1 py-1 text-[16px] leading-relaxed text-[var(--ink)] placeholder:text-[var(--text-muted)] focus:outline-none sm:text-[19px]"
-        />
+        <div className="relative min-h-0 flex-1">
+          {prompt.length === 0 && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-1 right-1 top-1 flex items-center gap-2.5 text-[16px] leading-relaxed text-[var(--text-muted)] sm:text-[19px]"
+            >
+              <ModelLogo modelId={modelId} modelName={modelName} kind={kind} size={22} />
+              <span className="truncate">{placeholder}</span>
+            </div>
+          )}
+          <textarea
+            id="fullscreen-prompt-textarea"
+            ref={textareaRef}
+            dir="auto"
+            value={prompt}
+            onChange={(e) => onChange(e.target.value)}
+            onPaste={onPaste}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !generateState.disabled) {
+                e.preventDefault();
+                handleGenerate();
+              }
+            }}
+            placeholder=""
+            className="h-full w-full resize-none border-0 bg-transparent px-1 py-1 text-[16px] leading-relaxed text-[var(--ink)] focus:outline-none sm:text-[19px]"
+          />
+        </div>
       </div>
 
       {/* Footer toolbar */}
-      <footer className="shrink-0 border-t border-dotted border-white/14 px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3 sm:px-6">
+      <footer className="slab-opaque-metal shrink-0 border-t border-dotted border-white/14 px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3 sm:px-6">
         <div className="mx-auto flex w-full max-w-[920px] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             {canAttach && (
