@@ -1500,7 +1500,7 @@ export function ImageStudioView({
           <div
             role="dialog"
             aria-label="Choose image model"
-            className="liquid-glass-surface-strong popover-in absolute bottom-[calc(100%+10px)] left-0 z-50 hidden w-[360px] max-w-[calc(100vw-32px)] overflow-hidden rounded-[12px] border-0 md:flex md:flex-col"
+            className="popover-in absolute bottom-[calc(100%+10px)] left-0 z-50 hidden w-[360px] max-w-[calc(100vw-32px)] overflow-hidden rounded-[12px] border border-dotted border-white/16 bg-[#121216] shadow-[0_28px_68px_-20px_rgba(0,0,0,0.95)] md:flex md:flex-col"
           >
             <div className="border-b border-dotted border-white/14 p-2.5">
               <div className="relative">

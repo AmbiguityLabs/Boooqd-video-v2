@@ -766,13 +766,13 @@ export function StudioDialog({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="liquid-glass-surface-strong screen-enter fixed inset-0 z-[80] flex h-[100dvh] w-full flex-col overflow-hidden border-0 text-[var(--ink)] outline-none"
+      className="fixed inset-0 z-[80] flex h-[100dvh] w-full flex-col overflow-hidden border-0 bg-[#0B0B0E] text-[var(--ink)] outline-none"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
       {!hideHeader && (
-        <header className="cinema-header-glass sticky top-0 z-20 shrink-0">
+        <header className="sticky top-0 z-20 shrink-0 border-b border-dotted border-white/14 bg-[#0B0B0E]">
           <div className="mx-auto flex h-[var(--header-h)] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3">
               {/* Mobile-only Back button (B6) */}

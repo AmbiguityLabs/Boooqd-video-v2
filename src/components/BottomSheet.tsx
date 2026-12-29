@@ -41,7 +41,7 @@ export function BottomSheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="liquid-glass-surface-strong sheet-slide-up flex max-h-[84dvh] w-full flex-col overflow-hidden rounded-t-[24px] border-0 text-[var(--ink)] outline-none md:max-h-[78dvh] md:max-w-[500px] md:rounded-[20px]"
+        className="sheet-slide-up flex max-h-[84dvh] w-full flex-col overflow-hidden rounded-t-[24px] border-0 bg-[#121216] text-[var(--ink)] shadow-[0_30px_72px_-24px_rgba(0,0,0,0.95)] outline-none md:max-h-[78dvh] md:max-w-[500px] md:rounded-[20px]"
       >
         {/* Mobile drag grabber handle */}
         <div className="flex justify-center pb-1 pt-2.5 md:hidden" aria-hidden="true">

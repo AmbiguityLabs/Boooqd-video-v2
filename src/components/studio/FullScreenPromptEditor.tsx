@@ -92,7 +92,7 @@ export function FullScreenPromptEditor({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="screen-enter fixed inset-0 z-[85] flex h-[100dvh] w-full flex-col bg-[#0B0B0F]/[0.97] text-[var(--ink)] outline-none"
+      className="fixed inset-0 z-[85] flex h-[100dvh] w-full flex-col bg-[#0B0B0E] text-[var(--ink)] outline-none"
     >
       {/* Header */}
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-dotted border-white/14 px-4 pb-3 pt-[max(14px,env(safe-area-inset-top))] sm:px-6">
