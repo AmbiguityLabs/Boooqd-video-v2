@@ -1,44 +1,74 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Moon, Search, Sun } from 'lucide-react';
+import { ArrowUpRight, Clapperboard, Image as ImageIcon, Search, X } from 'lucide-react';
 import { AuthSheet } from './components/AuthSheet';
+import { SettingsDialog } from './components/SettingsDialog';
 import {
-  FloatingLiquidDock,
-  GlassSheet,
+  LiquidGlassBottomBar,
   SiteHeader,
+  StudioDialog,
   type AppRoute,
 } from './components/ShellChrome';
 import { SiteFooter } from './components/SiteFooter';
-import { PALETTE_OPTIONS, useTheme } from './context/ThemeContext';
 import { fetchCatalogAll, fetchShowcase, fetchWallet, formatCreditsToBdt } from './lib/api';
 import { useAuth } from './lib/auth';
+import {
+  loadBottomNavItems,
+  saveBottomNavItems,
+  type NavItemId,
+} from './lib/navConfig';
+import { deriveImageFamily, formatModelName } from './lib/schema';
 import type { CatalogImageModel, ShowcaseItem, VideoModelSummary, WalletData } from './types/studio';
 import { HomeView } from './views/HomeView';
 import { LibraryView } from './views/LibraryView';
 import { StudioView } from './views/StudioView';
 import { WalletView } from './views/WalletView';
 
+const VALID_ROUTES: AppRoute[] = ['home', 'image', 'video', 'library', 'wallet'];
+
+function readRouteFromHash(): AppRoute {
+  const raw = window.location.hash.replace(/^#\/?/, '').split('?')[0].trim().toLowerCase();
+  if (raw === '' || raw === 'explore' || raw === 'home') return 'home';
+  if (VALID_ROUTES.includes(raw as AppRoute)) return raw as AppRoute;
+  return 'home';
+}
+
+function writeRouteToHash(route: AppRoute) {
+  const target = route === 'home' ? '#/' : `#/${route}`;
+  if (window.location.hash !== target) {
+    window.location.hash = target;
+  }
+}
+
 export function App() {
-  const { user, token } = useAuth();
-  const { isDark, palette, toggleTheme, setPalette } = useTheme();
-  const [route, setRoute] = useState<AppRoute>('home');
+  const { user, token, signOut } = useAuth();
+  const [route, setRoute] = useState<AppRoute>(() => readRouteFromHash());
+  const [bottomNavItems, setBottomNavItems] = useState<NavItemId[]>(() => loadBottomNavItems());
 
   // Live backend state
   const [videoModels, setVideoModels] = useState<VideoModelSummary[]>([]);
   const [imageModels, setImageModels] = useState<CatalogImageModel[]>([]);
+  const [catalogLoaded, setCatalogLoaded] = useState(false);
   const [showcase, setShowcase] = useState<ShowcaseItem[]>([]);
   const [creditsPerBdt, setCreditsPerBdt] = useState<number | null>(null);
   const [wallet, setWallet] = useState<WalletData | null>(null);
 
   // Launch presets
-  const [videoPreset, setVideoPreset] = useState<{ prompt?: string; model?: string }>({});
-  const [imagePreset, setImagePreset] = useState<{ prompt?: string; model?: string }>({});
+  const [videoPreset, setVideoPreset] = useState<{ prompt?: string; model?: string; aspectRatio?: string }>({});
+  const [imagePreset, setImagePreset] = useState<{ prompt?: string; model?: string; aspectRatio?: string }>({});
 
-  // Sheets
+  // Sheets & Dialogs
   const [authOpen, setAuthOpen] = useState(false);
   const [authNote, setAuthNote] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // Keep route synced with browser Back/Forward & reload
+  useEffect(() => {
+    const onHash = () => setRoute(readRouteFromHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -48,7 +78,10 @@ export function App() {
         setImageModels(res.data?.image || []);
         if (res.credits_per_bdt) setCreditsPerBdt(res.credits_per_bdt);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!ctrl.signal.aborted) setCatalogLoaded(true);
+      });
 
     fetchShowcase(12, 0, ctrl.signal)
       .then((res) => setShowcase(res.data || []))
@@ -74,46 +107,97 @@ export function App() {
     refreshWallet();
   }, [refreshWallet]);
 
-  const navigate = (next: AppRoute) => {
+  const navigate = useCallback((next: AppRoute) => {
+    writeRouteToHash(next);
     setRoute(next);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, []);
 
-  const handleRequireAuth = (note?: string) => {
+  const handleSelectNavItem = useCallback(
+    (id: NavItemId) => {
+      if (id === 'search') {
+        setSearchOpen(true);
+      } else if (id === 'settings') {
+        setSettingsOpen(true);
+      } else {
+        navigate(id);
+      }
+    },
+    [navigate],
+  );
+
+  const handleChangeBottomNav = useCallback((next: NavItemId[]) => {
+    setBottomNavItems(next);
+    saveBottomNavItems(next);
+  }, []);
+
+  const handleRequireAuth = useCallback((note?: string) => {
     setAuthNote(note || null);
     setAuthOpen(true);
-  };
+  }, []);
+
+  const handleRecreateFromLibrary = useCallback(
+    (payload: { kind: 'video' | 'image'; prompt?: string; model?: string; aspectRatio?: string }) => {
+      if (payload.kind === 'video') {
+        setVideoPreset({ prompt: payload.prompt, model: payload.model, aspectRatio: payload.aspectRatio });
+        navigate('video');
+      } else {
+        setImagePreset({ prompt: payload.prompt, model: payload.model, aspectRatio: payload.aspectRatio });
+        navigate('image');
+      }
+    },
+    [navigate],
+  );
 
   const balanceLabel = wallet
     ? formatCreditsToBdt(wallet.balance, wallet.credits_per_bdt ?? creditsPerBdt, 'balance')
     : null;
 
-  const userInitial = user?.email ? user.email.slice(0, 1).toUpperCase() : null;
-
   const filteredSearch = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const videos = videoModels
-      .filter((m) => !q || m.name.toLowerCase().includes(q) || m.family.toLowerCase().includes(q))
+      .filter(
+        (m) =>
+          !q ||
+          m.name.toLowerCase().includes(q) ||
+          m.family.toLowerCase().includes(q) ||
+          m.id.toLowerCase().includes(q),
+      )
       .slice(0, 8)
-      .map((m) => ({ id: m.id, title: m.name, sub: m.family, kind: 'video' as const }));
+      .map((m) => ({ id: m.id, title: m.name, sub: `${m.family} · Video`, kind: 'video' as const }));
     const images = imageModels
-      .filter((m) => !q || m.id.toLowerCase().includes(q))
+      .filter(
+        (m) =>
+          !q ||
+          m.id.toLowerCase().includes(q) ||
+          formatModelName(m.id).toLowerCase().includes(q) ||
+          deriveImageFamily(m.id).toLowerCase().includes(q),
+      )
       .slice(0, 8)
-      .map((m) => ({ id: m.id, title: m.id, sub: 'Image engine', kind: 'image' as const }));
+      .map((m) => ({
+        id: m.id,
+        title: formatModelName(m.id),
+        sub: `${deriveImageFamily(m.id)} · Image`,
+        kind: 'image' as const,
+      }));
     return [...videos, ...images];
   }, [searchQuery, videoModels, imageModels]);
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
+    <div className="flex min-h-screen flex-col bg-[var(--bg)] text-[var(--ink)]">
       <SiteHeader
         active={route}
-        onNavigate={navigate}
-        onSearch={() => setSearchOpen(true)}
+        bottomNavItems={bottomNavItems}
+        onSelectNavItem={handleSelectNavItem}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onSignIn={() => handleRequireAuth()}
+        onSignOut={() => void signOut()}
+        onNavigateHome={() => navigate('home')}
         balanceLabel={balanceLabel}
-        userInitial={userInitial}
+        userEmail={user?.email || null}
       />
 
-      <main>
+      <main className="flex-1">
         {route === 'home' && (
           <HomeView
             videoModels={videoModels}
@@ -141,11 +225,10 @@ export function App() {
             creditsPerBdt={creditsPerBdt}
             initialPrompt={videoPreset.prompt}
             initialModel={videoPreset.model}
+            initialAspectRatio={videoPreset.aspectRatio}
             onRequireAuth={handleRequireAuth}
-            onCreated={() => {
-              refreshWallet();
-              navigate('library');
-            }}
+            onWalletUpdated={refreshWallet}
+            onOpenLibrary={() => navigate('library')}
           />
         )}
 
@@ -158,16 +241,20 @@ export function App() {
             creditsPerBdt={creditsPerBdt}
             initialPrompt={imagePreset.prompt}
             initialModel={imagePreset.model}
+            initialAspectRatio={imagePreset.aspectRatio}
             onRequireAuth={handleRequireAuth}
-            onCreated={() => {
-              refreshWallet();
-              navigate('library');
-            }}
+            onWalletUpdated={refreshWallet}
+            onOpenLibrary={() => navigate('library')}
           />
         )}
 
         {route === 'library' && (
-          <LibraryView creditsPerBdt={creditsPerBdt} onRequireAuth={handleRequireAuth} />
+          <LibraryView
+            creditsPerBdt={creditsPerBdt}
+            onRequireAuth={handleRequireAuth}
+            onOpenStudio={(kind) => navigate(kind)}
+            onRecreate={handleRecreateFromLibrary}
+          />
         )}
 
         {route === 'wallet' && (
@@ -194,32 +281,63 @@ export function App() {
         }}
       />
 
-      <FloatingLiquidDock
+      <LiquidGlassBottomBar
         active={route}
-        onNavigate={navigate}
-        onOpenAppearance={() => setAppearanceOpen(true)}
+        items={bottomNavItems}
+        onSelect={handleSelectNavItem}
+      />
+
+      <SettingsDialog
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        bottomNavItems={bottomNavItems}
+        onChangeBottomNav={handleChangeBottomNav}
+        userEmail={user?.email || null}
+        balanceLabel={balanceLabel}
+        onSignIn={() => handleRequireAuth()}
+        onSignOut={() => void signOut()}
       />
 
       <AuthSheet open={authOpen} note={authNote} onClose={() => setAuthOpen(false)} />
 
-      {/* Search Sheet */}
-      <GlassSheet open={searchOpen} title="Search models" onClose={() => setSearchOpen(false)}>
-        <div className="space-y-3">
+      {/* Flagship Command Search Dialog */}
+      <StudioDialog
+        open={searchOpen}
+        title="Search models"
+        subtitle="Jump directly into any video or image engine"
+        badge={<Search className="h-[18px] w-[18px]" strokeWidth={1.9} />}
+        onClose={() => setSearchOpen(false)}
+        size="md"
+      >
+        <div className="space-y-4">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
             <input
-              autoFocus
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search video or image models…"
-              className="h-12 w-full rounded-full border border-[var(--line)] bg-[var(--surface-subtle)] pl-11 pr-4 text-[14px] text-[var(--ink)] placeholder:text-[var(--text-muted)]"
+              className="studio-input h-12 w-full pl-11 pr-11 text-[14px]"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/[0.08] text-zinc-300 hover:bg-white/[0.15] hover:text-white cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
 
-          <div className="space-y-1.5">
-            {filteredSearch.length === 0 ? (
-              <p className="py-6 text-center text-[13px] text-[var(--muted)]">
+          <div className="max-h-80 space-y-1 overflow-y-auto pr-1">
+            {!catalogLoaded ? (
+              <p className="py-10 text-center text-[13px] text-zinc-400">
+                Loading model catalog…
+              </p>
+            ) : filteredSearch.length === 0 ? (
+              <p className="py-10 text-center text-[13px] text-zinc-400">
                 No matching models found.
               </p>
             ) : (
@@ -237,66 +355,30 @@ export function App() {
                       navigate('image');
                     }
                   }}
-                  className="touch-press flex w-full items-center justify-between rounded-2xl border border-[var(--line-subtle)] bg-[var(--surface-subtle)]/60 px-4 py-3 text-left hover:border-[var(--brand)]/50 cursor-pointer"
+                  className="studio-modal-row group flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left cursor-pointer"
                 >
-                  <div className="min-w-0">
-                    <p className="truncate text-[14px] font-bold text-[var(--ink)]">{item.title}</p>
-                    <p className="text-[12px] text-[var(--muted)]">{item.sub}</p>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-white/[0.09] bg-white/[0.045] text-zinc-300 group-hover:text-white">
+                      {item.kind === 'video' ? (
+                        <Clapperboard className="h-4 w-4" strokeWidth={1.85} />
+                      ) : (
+                        <ImageIcon className="h-4 w-4" strokeWidth={1.85} />
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-[13.5px] font-semibold text-white">
+                        {item.title}
+                      </p>
+                      <p className="truncate text-[12px] text-zinc-400">{item.sub}</p>
+                    </div>
                   </div>
-                  <span className="rounded-full bg-[var(--brand-50)] px-2.5 py-0.5 text-[10.5px] font-bold uppercase text-[var(--brand)]">
-                    {item.kind}
-                  </span>
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-zinc-500 transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-white" />
                 </button>
               ))
             )}
           </div>
         </div>
-      </GlassSheet>
-
-      {/* Appearance & Palette Sheet (BookvoidBd signature controls) */}
-      <GlassSheet
-        open={appearanceOpen}
-        title="Theme & Colors"
-        onClose={() => setAppearanceOpen(false)}
-      >
-        <div className="space-y-5">
-          <button
-            type="button"
-            onClick={(e) => {
-              const r = e.currentTarget.getBoundingClientRect();
-              toggleTheme({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
-            }}
-            className="touch-press flex h-12 w-full items-center justify-between rounded-full border border-[var(--line)] bg-[var(--surface-subtle)] px-5 text-[14px] font-semibold text-[var(--ink)] cursor-pointer"
-          >
-            <span>Appearance</span>
-            <span className="inline-flex items-center gap-1.5 text-[var(--brand)]">
-              {isDark ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-              {isDark ? 'Pure Black' : 'Pure White'}
-            </span>
-          </button>
-
-          <div className="grid grid-cols-4 gap-2.5">
-            {PALETTE_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setPalette(opt.id)}
-                className={`touch-press flex flex-col items-center gap-1.5 rounded-2xl border p-2.5 cursor-pointer ${
-                  palette === opt.id
-                    ? 'border-[var(--brand)] bg-[var(--brand-50)]'
-                    : 'border-[var(--line)] bg-[var(--surface-subtle)]/40'
-                }`}
-              >
-                <span
-                  className="h-6 w-6 rounded-full border border-white/25"
-                  style={{ backgroundColor: opt.swatch }}
-                />
-                <span className="text-[11px] font-semibold text-[var(--ink)]">{opt.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </GlassSheet>
+      </StudioDialog>
     </div>
   );
 }

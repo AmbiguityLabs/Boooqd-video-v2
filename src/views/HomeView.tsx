@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Clapperboard,
@@ -6,10 +6,17 @@ import {
   Image as ImageIcon,
   Play,
   RotateCcw,
-  Sparkles,
   Wallet,
 } from 'lucide-react';
-import { GlassSheet } from '../components/ShellChrome';
+import {
+  CalligraphicDivider,
+  CalligraphicFlourish,
+  KineticRibbon,
+  ViewfinderCorners,
+} from '../components/MotionChrome';
+import { StudioDialog } from '../components/ShellChrome';
+import { aspectRatioToCss } from '../lib/aspect';
+import { useCountUp, useScrollReveal } from '../lib/motion';
 import {
   REIKAI_HERO_SLIDES,
   REIKAI_POSTER_CARDS,
@@ -27,36 +34,130 @@ interface HomeViewProps {
   onOpenWallet: () => void;
 }
 
-const FEATURE_TILES = [
+const FALLBACK_TILES = [
   {
     id: 'video-studio',
-    title: 'Cinema Video',
-    subtitle: 'Text, image & camera motion up to 1080p',
-    badge: 'Live',
+    title: 'Video Studio',
+    subtitle: 'Text & image-to-video up to 1080p',
     kind: 'video' as const,
   },
   {
     id: 'image-studio',
-    title: 'Image Engine',
-    subtitle: 'High-contrast portraits, editorial & CGI stills',
-    badge: 'Live',
+    title: 'Image Studio',
+    subtitle: 'High-resolution stills & aspect controls',
     kind: 'image' as const,
   },
   {
-    id: 'anime-style',
-    title: 'Anime Presets',
-    subtitle: 'Stylized sakuga lighting & atmospheric worlds',
-    badge: 'Preset',
-    kind: 'image' as const,
+    id: 'asset-library',
+    title: 'Asset Library',
+    subtitle: 'Auto-tracked jobs, replay & downloads',
+    kind: 'library' as const,
   },
   {
-    id: 'fast-wallet',
-    title: 'bKash & Nagad',
-    subtitle: 'Direct instant BDT credits, zero subscription',
-    badge: 'Direct',
+    id: 'bdt-wallet',
+    title: 'BDT Wallet',
+    subtitle: 'Instant bKash, Nagad & Rocket credits',
     kind: 'wallet' as const,
   },
 ];
+
+function SafeImage({
+  src,
+  alt,
+  className,
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    return (
+      <div
+        className={`flex items-center justify-center bg-[var(--surface-subtle)] text-[var(--muted)] ${className || ''}`}
+      >
+        <ImageIcon className="h-6 w-6 opacity-60" />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className={className}
+    />
+  );
+}
+
+function CommunityVideoCard({
+  item,
+  index,
+  visible,
+  onRecreate,
+}: {
+  item: ShowcaseItem;
+  index: number;
+  visible: boolean;
+  onRecreate: () => void;
+}) {
+  const [videoFailed, setVideoFailed] = useState(false);
+  const ratio = aspectRatioToCss(item.aspect_ratio, '16 / 9');
+
+  return (
+    <article
+      className={`studio-card group overflow-hidden ${visible ? 'anim-film-gate' : 'opacity-0'}`}
+      style={{ animationDelay: `${Math.min(index, 6) * 65}ms` }}
+    >
+      <div
+        className="relative w-full overflow-hidden bg-[var(--surface-subtle)]"
+        style={{ aspectRatio: ratio }}
+      >
+        {!videoFailed ? (
+          <video
+            src={item.video_url}
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            onError={() => setVideoFailed(true)}
+            onMouseEnter={(e) => {
+              e.currentTarget.play().catch(() => {});
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.pause();
+            }}
+            className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-[12px] text-[var(--muted)]">
+            <Play className="h-5 w-5 opacity-60" />
+            <span>Preview unavailable</span>
+          </div>
+        )}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+        <ViewfinderCorners subtle />
+        <button
+          type="button"
+          onClick={onRecreate}
+          className="chroma-sweep absolute bottom-3 right-3 inline-flex h-10 items-center gap-1.5 rounded-[10px] bg-black/75 px-4 text-[13px] font-medium text-white backdrop-blur-sm hover:bg-black/90 transition-colors cursor-pointer"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          <span>Recreate</span>
+        </button>
+      </div>
+      <div className="px-3.5 py-3">
+        <h3 className="truncate text-[13.5px] font-semibold text-[var(--ink)]">{item.title}</h3>
+        <p className="mt-0.5 text-[12px] text-[var(--muted)] tabular-nums">
+          Video · {item.aspect_ratio || '16:9'}
+        </p>
+      </div>
+    </article>
+  );
+}
 
 export function HomeView({
   videoModels,
@@ -68,34 +169,61 @@ export function HomeView({
   onOpenWallet,
 }: HomeViewProps) {
   const [heroIdx, setHeroIdx] = useState(0);
+  const [isPromptFocused, setIsPromptFocused] = useState(false);
+  const [composerMode, setComposerMode] = useState<'video' | 'image'>('video');
   const [inlinePrompt, setInlinePrompt] = useState('');
   const [filter, setFilter] = useState<'all' | 'video' | 'image'>('all');
   const [selectedCard, setSelectedCard] = useState<ReikaiShowcaseCard | null>(null);
 
-  const hero = REIKAI_HERO_SLIDES[heroIdx];
+  const modelsReveal = useScrollReveal<HTMLElement>({ threshold: 0.1 });
+  const statsReveal = useScrollReveal<HTMLElement>({ threshold: 0.15 });
+  const showcaseReveal = useScrollReveal<HTMLElement>({ threshold: 0.08 });
+  const toolsReveal = useScrollReveal<HTMLElement>({ threshold: 0.1 });
 
-  const allCards = useMemo(() => {
-    const combined = [...REIKAI_HERO_SLIDES, ...REIKAI_POSTER_CARDS];
-    return filter === 'all' ? combined : combined.filter((c) => c.kind === filter);
-  }, [filter]);
+  const animatedVideoCount = useCountUp(videoModels.length, statsReveal.visible, 620);
+  const animatedImageCount = useCountUp(imageModels.length, statsReveal.visible, 720);
+  const animatedMethodCount = useCountUp(3, statsReveal.visible, 520);
+
+  // Smooth auto-advance hero spotlight every 6s unless typing inside composer
+  useEffect(() => {
+    if (isPromptFocused || REIKAI_HERO_SLIDES.length <= 1) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        setHeroIdx((prev) => (prev + 1) % REIKAI_HERO_SLIDES.length);
+      }
+    }, 6000);
+    return () => window.clearInterval(timer);
+  }, [isPromptFocused, heroIdx]);
+
+  const hero = REIKAI_HERO_SLIDES[heroIdx];
 
   const liveModelStrip = useMemo(() => {
     if (videoModels.length > 0) {
       return videoModels.slice(0, 6).map((m) => ({
         id: m.id,
         title: m.name,
-        subtitle: m.family,
-        badge: m.enabled ? 'Live' : 'Off',
+        subtitle: `${m.family} · ${m.enabled ? 'Available' : 'Unavailable'}`,
         kind: 'video' as const,
       }));
     }
-    return FEATURE_TILES;
+    return FALLBACK_TILES;
   }, [videoModels]);
+
+  // De-duplicated gallery: poster frames stay distinct from the hero spotlight
+  const visiblePosters = useMemo(() => {
+    if (filter === 'video') return [];
+    return REIKAI_POSTER_CARDS;
+  }, [filter]);
+
+  const visibleVideos = useMemo(() => {
+    if (filter === 'image') return [];
+    return showcase.slice(0, 6);
+  }, [filter, showcase]);
 
   const handleHeroSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const promptToUse = inlinePrompt.trim() || hero.prompt;
-    if (hero.kind === 'video') {
+    if (composerMode === 'video') {
       onOpenVideo({ prompt: promptToUse });
     } else {
       onOpenImage({ prompt: promptToUse });
@@ -110,177 +238,239 @@ export function HomeView({
     }
   };
 
+  const modelGridCols =
+    liveModelStrip.length >= 6
+      ? 'sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6'
+      : liveModelStrip.length === 5
+        ? 'sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5'
+        : 'sm:grid-cols-2 lg:grid-cols-4';
+
   return (
-    <div className="min-h-screen bg-[var(--bg)] pb-24 text-[var(--ink)]">
-      <div className="mx-auto max-w-[1440px] space-y-10 px-4 pt-4 sm:px-6 lg:px-8 lg:pt-5">
-        {/* 1. Higgsfield Top Announcement Strip */}
-        <section className="flex flex-col gap-3 rounded-[20px] border border-[var(--line)] bg-[var(--surface-subtle)]/80 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="shrink-0 rounded-full bg-[var(--brand)] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--brand-ink)]">
-              Direct Pay
-            </span>
-            <p className="truncate text-[13px] font-semibold text-[var(--ink)]">
-              Instant BDT credits with bKash &amp; Nagad — pay only when you generate.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onOpenWallet}
-            className="touch-press inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-[var(--ink)] px-4 py-1.5 text-[12.5px] font-bold text-[var(--bg)] hover:opacity-90 cursor-pointer"
-          >
-            <span>Top up credits</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </section>
+    <div className="bg-[var(--bg)] pb-14 text-[var(--ink)]">
+      <div className="mx-auto max-w-[1440px] space-y-10 px-4 pt-5 sm:px-6 lg:px-8 lg:pt-6">
+        {/* 1. Above-the-fold Hero Spotlight */}
+        <section className="animate-hero-iris relative min-h-[420px] sm:min-h-[480px] lg:min-h-[520px] overflow-hidden rounded-[18px] border border-[var(--line)] bg-black">
+          {REIKAI_HERO_SLIDES.map((slide, idx) => (
+            <SafeImage
+              key={slide.id}
+              src={slide.image}
+              alt={slide.title}
+              className={`absolute inset-0 h-full w-full object-cover transition-[opacity,transform] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                idx === heroIdx
+                  ? 'opacity-100 scale-100'
+                  : 'opacity-0 scale-[1.03] pointer-events-none'
+              }`}
+            />
+          ))}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/32 to-black/20" />
 
-        {/* 2. Higgsfield Horizontal Feature / Model Strip */}
-        <section aria-label="Featured models">
-          <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 sm:overflow-visible sm:px-0">
-            {liveModelStrip.map((tile) => (
-              <button
-                key={tile.id}
-                type="button"
-                onClick={() => {
-                  if (tile.kind === 'video') onOpenVideo({ model: videoModels.length > 0 ? tile.id : undefined });
-                  else if (tile.kind === 'image') onOpenImage();
-                  else onOpenWallet();
-                }}
-                className="hf-bento-tile touch-press flex w-[212px] shrink-0 flex-col justify-between p-3.5 text-left sm:w-full cursor-pointer"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <p className="truncate text-[13.5px] font-bold text-[var(--ink)]">{tile.title}</p>
-                  <span className="shrink-0 rounded-full bg-[var(--brand-50)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--brand)]">
-                    {tile.badge}
-                  </span>
-                </div>
-                <p className="mt-1.5 line-clamp-2 text-[12px] leading-snug text-[var(--muted)]">
-                  {tile.subtitle}
-                </p>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {/* 3. Higgsfield Split Bento Hero Spotlight (Preserved Artworks + Inline Prompt Bar) */}
-        <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          {/* Left Primary Spotlight Stage (col-span-7) */}
-          <div className="group relative min-h-[420px] sm:min-h-[500px] lg:col-span-7 lg:min-h-[560px] overflow-hidden rounded-[26px] border border-[var(--line)] bg-black">
-            {REIKAI_HERO_SLIDES.map((slide, idx) => (
-              <img
-                key={slide.id}
-                src={slide.image}
-                alt={slide.title}
-                className={`absolute inset-0 h-full w-full object-cover transition-all duration-700 ${
-                  idx === heroIdx ? 'opacity-100 scale-100' : 'opacity-0 scale-105'
-                }`}
-              />
-            ))}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/28 to-black/25" />
-
-            {/* Top floating Reikai liquid-glass switcher pills */}
-            <div className="absolute left-4 right-4 top-4 flex items-center justify-between gap-2">
-              <div className="reikai-glass-capsule inline-flex items-center gap-1 rounded-full p-1">
-                {REIKAI_HERO_SLIDES.map((slide, idx) => (
+          {/* Clean top slide controls (GPU scaleX progress fill on active slide) */}
+          <div className="absolute left-4 right-4 top-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5">
+              {REIKAI_HERO_SLIDES.map((slide, idx) => {
+                const isActive = idx === heroIdx;
+                return (
                   <button
                     key={slide.id}
                     type="button"
                     onClick={() => setHeroIdx(idx)}
-                    className={`touch-press rounded-full px-3 py-1 text-[11.5px] font-bold transition-colors cursor-pointer ${
-                      idx === heroIdx
-                        ? 'bg-white text-black'
-                        : 'text-white/80 hover:text-white'
+                    aria-label={`Show ${slide.title}`}
+                    aria-pressed={isActive}
+                    className={`relative h-1.5 overflow-hidden rounded-full transition-[width,background-color] duration-300 cursor-pointer ${
+                      isActive ? 'w-9 bg-white/30' : 'w-2 bg-white/40 hover:bg-white/75'
                     }`}
                   >
-                    {slide.title}
+                    {isActive && (
+                      <span
+                        key={`${slide.id}-${heroIdx}-${isPromptFocused ? 'paused' : 'run'}`}
+                        className="anim-slide-bar absolute inset-0 rounded-full bg-white"
+                        style={{ animationPlayState: isPromptFocused ? 'paused' : 'running' }}
+                      />
+                    )}
                   </button>
-                ))}
-              </div>
-              <span className="rounded-full bg-[var(--brand)] px-2.5 py-1 text-[10.5px] font-bold uppercase text-[var(--brand-ink)]">
-                {hero.badge}
-              </span>
+                );
+              })}
             </div>
-
-            {/* Bottom Higgsfield Inline Prompt Composer (Reikai liquid glass) */}
-            <div className="absolute inset-x-4 bottom-4 sm:inset-x-6 sm:bottom-6 space-y-3">
-              <div className="max-w-lg">
-                <h1 className="font-display text-[32px] sm:text-[42px] font-bold leading-[1.06] tracking-[-0.025em] text-white">
-                  {hero.title}
-                </h1>
-                <p className="mt-1.5 text-[13.5px] sm:text-[14.5px] text-white/82">
-                  {hero.subtitle}
-                </p>
-              </div>
-
-              <form
-                onSubmit={handleHeroSubmit}
-                className="flex flex-col gap-2 rounded-[22px] border border-white/20 bg-black/52 p-2 backdrop-blur-2xl sm:flex-row sm:items-center sm:rounded-full"
-              >
-                <input
-                  type="text"
-                  value={inlinePrompt}
-                  onChange={(e) => setInlinePrompt(e.target.value)}
-                  placeholder="Describe your scene, lens, or camera motion…"
-                  className="h-10 flex-1 bg-transparent px-3 text-[13.5px] text-white placeholder:text-white/60"
-                />
-                <button
-                  type="submit"
-                  className="liquid-glass-cta flex h-10 shrink-0 items-center justify-center gap-1.5 px-5 text-[13px] cursor-pointer"
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span>Generate</span>
-                </button>
-              </form>
-            </div>
+            <span className="hidden sm:inline text-[12px] font-medium text-white/80">
+              {hero.title} · <span className="font-calligraphy italic text-[14px]">{hero.aspectRatio}</span>
+            </span>
           </div>
 
-          {/* Right Stacked Bento 2x2 Grid (Preserved 4 Poster Artworks) */}
-          <div className="grid grid-cols-2 gap-3.5 lg:col-span-5">
-            {REIKAI_POSTER_CARDS.map((card) => (
-              <button
-                key={card.id}
-                type="button"
-                onClick={() => setSelectedCard(card)}
-                className="group relative aspect-[3/4] lg:aspect-auto lg:min-h-[272px] overflow-hidden rounded-[22px] border border-[var(--line)] bg-black text-left cursor-pointer"
-              >
-                <img
-                  src={card.image}
-                  alt={card.title}
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
-                <span className="absolute right-2.5 top-2.5 rounded-full border border-white/20 bg-black/50 px-2 py-0.5 text-[10px] font-bold uppercase text-white backdrop-blur-md">
-                  {card.badge}
-                </span>
-                <div className="absolute inset-x-3 bottom-3">
-                  <p className="truncate text-[14px] font-bold text-white">{card.title}</p>
-                  <p className="truncate text-[11.5px] text-white/75">{card.subtitle}</p>
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {/* 4. Higgsfield "Made with boooqd" Showcase Gallery + Recreate Buttons */}
-        <section className="space-y-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h2 className="text-[24px] sm:text-[28px] font-extrabold tracking-[-0.03em] text-[var(--ink)]">
-                Made with boooqd
-              </h2>
-              <p className="text-[13.5px] text-[var(--muted)]">
-                Tap any frame to inspect its prompt or recreate it in one click.
+          {/* Bottom focal anchor: Calligraphic Headline + Inline Prompt Composer */}
+          <div className="absolute inset-x-4 bottom-4 sm:inset-x-8 sm:bottom-8 space-y-4">
+            <div className="max-w-2xl">
+              <h1 className="animate-calligraphy-rise text-[28px] sm:text-[40px] lg:text-[46px] font-bold leading-[1.06] tracking-[-0.03em] text-white">
+                Create video and stills with{' '}
+                <span className="font-calligraphy italic font-medium text-[1.16em] tracking-[-0.01em] text-white/95">
+                  transparent
+                </span>{' '}
+                credits
+              </h1>
+              <CalligraphicFlourish className="mt-2 h-3 w-40" />
+              <p className="animate-drift-in mt-2 max-w-xl text-[13.5px] sm:text-[15px] text-white/80">
+                Pay per generation in BDT via bKash, Nagad, and Rocket — no monthly subscription required.
               </p>
             </div>
 
-            <div className="reikai-glass-capsule inline-flex w-fit items-center rounded-full p-1">
-              {(['all', 'video', 'image'] as const).map((item) => (
+            <form
+              onSubmit={handleHeroSubmit}
+              className="animate-composer-float flex flex-col gap-2.5 rounded-[16px] border border-white/15 bg-black/75 p-2.5 backdrop-blur-md sm:flex-row sm:items-center max-w-3xl"
+            >
+              {/* Mode selector */}
+              <div className="inline-flex shrink-0 items-center gap-1 rounded-[11px] bg-white/10 p-1 w-fit">
+                {(['video', 'image'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setComposerMode(m)}
+                    className={`inline-flex h-9 min-w-[74px] items-center justify-center rounded-[8px] px-4 text-[13px] font-medium capitalize transition-colors cursor-pointer ${
+                      composerMode === m
+                        ? 'bg-white text-black font-semibold'
+                        : 'text-white/75 hover:text-white'
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+
+              <input
+                type="text"
+                value={inlinePrompt}
+                onChange={(e) => setInlinePrompt(e.target.value)}
+                onFocus={() => setIsPromptFocused(true)}
+                onBlur={() => setIsPromptFocused(false)}
+                placeholder={`Describe your ${composerMode} scene…`}
+                className="h-11 flex-1 bg-transparent px-3 text-[14px] text-white placeholder:text-white/55 focus:outline-none min-w-0"
+              />
+
+              <button
+                type="submit"
+                className="studio-btn-primary chroma-sweep inline-flex h-11 shrink-0 items-center justify-center gap-2 px-6 text-[13.5px] whitespace-nowrap cursor-pointer"
+              >
+                <span>Generate</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </form>
+          </div>
+        </section>
+
+        {/* Kinetic GPU-only Studio Capability Ribbon */}
+        <KineticRibbon />
+
+        {/* 2. Balanced Model / Entry Strip (distinct directional reveal per card) */}
+        <section
+          ref={modelsReveal.ref}
+          aria-label="Models and workspace"
+          className="perf-section"
+        >
+          <div className={`grid grid-cols-1 gap-3 ${modelGridCols}`}>
+            {liveModelStrip.map((tile, idx) => {
+              const variants = [
+                'anim-reveal-left',
+                'anim-reveal-up',
+                'anim-reveal-wipe',
+                'anim-reveal-right',
+              ];
+              const animClass = variants[idx % variants.length];
+              return (
+                <button
+                  key={tile.id}
+                  type="button"
+                  onClick={() => {
+                    if (tile.kind === 'video') {
+                      onOpenVideo({ model: videoModels.length > 0 ? tile.id : undefined });
+                    } else if (tile.kind === 'image') {
+                      onOpenImage();
+                    } else if (tile.kind === 'library') {
+                      onOpenLibrary();
+                    } else {
+                      onOpenWallet();
+                    }
+                  }}
+                  style={{ animationDelay: `${idx * 55}ms` }}
+                  className={`studio-card chroma-sweep flex flex-col justify-between p-4 text-left cursor-pointer ${
+                    modelsReveal.visible ? animClass : 'opacity-0'
+                  }`}
+                >
+                  <p className="truncate text-[14px] font-semibold text-[var(--ink)]">{tile.title}</p>
+                  <p className="mt-1 line-clamp-1 text-[12px] text-[var(--muted)]">{tile.subtitle}</p>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 2b. Live Catalog & Studio Facts Strip (real props only, zero mock metrics) */}
+        <section
+          ref={statsReveal.ref}
+          aria-label="Studio facts"
+          className="perf-section grid grid-cols-2 gap-px overflow-hidden rounded-[16px] border border-white/[0.08] bg-white/[0.07] lg:grid-cols-4"
+        >
+          {[
+            {
+              label: 'Live video models',
+              eyebrow: 'motion',
+              value: `${animatedVideoCount}`,
+              anim: 'anim-reveal-left',
+            },
+            {
+              label: 'Live image models',
+              eyebrow: 'stills',
+              value: `${animatedImageCount}`,
+              anim: 'anim-reveal-up',
+            },
+            {
+              label: 'Monthly subscription',
+              eyebrow: 'pay per run',
+              value: '0৳',
+              anim: 'anim-reveal-wipe',
+            },
+            {
+              label: 'Instant BDT methods',
+              eyebrow: 'bKash · Nagad · Rocket',
+              value: `${animatedMethodCount}`,
+              anim: 'anim-reveal-right',
+            },
+          ].map((stat, idx) => (
+            <div
+              key={stat.label}
+              style={{ animationDelay: `${idx * 60}ms` }}
+              className={`bg-[var(--bg)] px-5 py-5 ${statsReveal.visible ? stat.anim : 'opacity-0'}`}
+            >
+              <p className="font-calligraphy italic text-[14px] tracking-[0.02em] text-white/55">
+                {stat.eyebrow}
+              </p>
+              <p className="mt-1 font-mono text-[26px] sm:text-[30px] font-bold tracking-[-0.03em] text-white tabular-nums">
+                {stat.value}
+              </p>
+              <p className="mt-0.5 text-[12.5px] text-zinc-400">{stat.label}</p>
+            </div>
+          ))}
+        </section>
+
+        {/* 3. De-duplicated Showcase Gallery (unified filter across curated & live community items) */}
+        <section ref={showcaseReveal.ref} className="perf-section space-y-5">
+          <CalligraphicDivider visible={showcaseReveal.visible} className="mb-1" />
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="text-[22px] sm:text-[26px] font-bold tracking-[-0.025em] text-[var(--ink)]">
+                Explore showcase
+              </h2>
+              <p className="mt-0.5 text-[13.5px] text-[var(--muted)]">
+                Inspect prompts or launch any frame directly inside the studio.
+              </p>
+            </div>
+
+            <div className="studio-segmented w-fit">
+              {(['all', 'image', 'video'] as const).map((item) => (
                 <button
                   key={item}
                   type="button"
                   onClick={() => setFilter(item)}
-                  className={`touch-press rounded-full px-4 py-1.5 text-[12.5px] font-bold capitalize cursor-pointer ${
+                  className={`studio-seg-btn capitalize ${
                     filter === item
-                      ? 'bg-[var(--ink)] text-[var(--bg)]'
+                      ? 'bg-[var(--surface-elevated)] text-[var(--ink)] shadow-sm'
                       : 'text-[var(--muted)] hover:text-[var(--ink)]'
                   }`}
                 >
@@ -290,107 +480,132 @@ export function HomeView({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {allCards.map((card) => (
-              <article
-                key={card.id}
-                className="group hf-bento-tile overflow-hidden"
-              >
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-black">
-                  <img
-                    src={card.image}
-                    alt={card.title}
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
-                  <span className="absolute left-3 top-3 rounded-full border border-white/20 bg-black/50 px-2.5 py-0.5 text-[10.5px] font-bold uppercase text-white backdrop-blur-md">
-                    {card.kind}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => launchCard(card)}
-                    className="reikai-glass-capsule touch-press absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-bold text-white cursor-pointer"
+          {/* Portrait 3:4 Image Frames (no horizontal cropping, distinct per-card entrance) */}
+          {visiblePosters.length > 0 && (
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {visiblePosters.map((card, idx) => {
+                const posterAnims = [
+                  'anim-reveal-wipe',
+                  'anim-reveal-up',
+                  'anim-reveal-right',
+                  'anim-reveal-left',
+                ];
+                return (
+                  <article
+                    key={card.id}
+                    style={{ animationDelay: `${idx * 70}ms` }}
+                    className={`studio-card chroma-sweep group overflow-hidden ${
+                      showcaseReveal.visible ? posterAnims[idx % posterAnims.length] : 'opacity-0'
+                    }`}
                   >
-                    <RotateCcw className="h-3 w-3" />
-                    <span>Recreate</span>
-                  </button>
-                </div>
-                <div className="flex items-center justify-between gap-3 p-4">
-                  <div className="min-w-0">
-                    <h3 className="truncate text-[15px] font-bold text-[var(--ink)]">
-                      {card.title}
-                    </h3>
-                    <p className="truncate text-[12.5px] text-[var(--muted)]">{card.subtitle}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCard(card)}
-                    className="touch-press shrink-0 rounded-full border border-[var(--line)] bg-[var(--surface-subtle)] px-3 py-1.5 text-[12px] font-semibold text-[var(--ink)] hover:border-[var(--brand)] cursor-pointer"
-                  >
-                    Inspect
-                  </button>
-                </div>
-              </article>
-            ))}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCard(card)}
+                      className="relative block aspect-[3/4] w-full overflow-hidden bg-[var(--surface-subtle)] text-left cursor-pointer"
+                    >
+                      <SafeImage
+                        src={card.image}
+                        alt={card.title}
+                        className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
+                      <ViewfinderCorners />
+                      <div className="absolute inset-x-3 bottom-3">
+                        <p className="truncate text-[13.5px] font-semibold text-white">
+                          {card.title}
+                        </p>
+                        <p className="mt-0.5 text-[11.5px] text-white/75">
+                          Image · {card.aspectRatio}
+                        </p>
+                      </div>
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
+          )}
 
-            {/* Real community showcase videos returned by live backend */}
-            {showcase.slice(0, 6).map((item) => (
-              <article key={item.id} className="group hf-bento-tile overflow-hidden">
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-black">
-                  <video
-                    src={item.video_url}
-                    muted
-                    playsInline
-                    preload="metadata"
-                    className="h-full w-full object-cover"
+          {/* Live Community Videos (16:9 ratio-accurate) */}
+          {visibleVideos.length > 0 && (
+            <div className="space-y-3">
+              {filter === 'all' && visiblePosters.length > 0 && (
+                <h3 className="text-[14px] font-semibold text-[var(--ink-secondary)]">
+                  Community videos
+                </h3>
+              )}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {visibleVideos.map((item, idx) => (
+                  <CommunityVideoCard
+                    key={item.id}
+                    item={item}
+                    index={idx}
+                    visible={showcaseReveal.visible}
+                    onRecreate={() => onOpenVideo({ prompt: item.prompt || item.title })}
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
-                  <button
-                    type="button"
-                    onClick={() => onOpenVideo({ prompt: item.prompt || item.title })}
-                    className="reikai-glass-capsule touch-press absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-bold text-white cursor-pointer"
-                  >
-                    <Play className="h-3 w-3 fill-white" />
-                    <span>Recreate</span>
-                  </button>
-                </div>
-                <div className="p-4">
-                  <h3 className="truncate text-[15px] font-bold text-[var(--ink)]">{item.title}</h3>
-                  <p className="text-[12px] text-[var(--muted)]">
-                    Community video · {item.aspect_ratio || '16:9'}
-                  </p>
-                </div>
-              </article>
-            ))}
-          </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Helpful empty fallback when Video tab is selected before live community videos load */}
+          {filter === 'video' && visibleVideos.length === 0 && (
+            <div className="studio-panel grid grid-cols-1 gap-4 p-4 sm:grid-cols-2">
+              {REIKAI_HERO_SLIDES.map((slide) => (
+                <article key={slide.id} className="studio-card overflow-hidden">
+                  <div className="relative aspect-video w-full overflow-hidden bg-black">
+                    <SafeImage
+                      src={slide.image}
+                      alt={slide.title}
+                      className="h-full w-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
+                    <button
+                      type="button"
+                      onClick={() => launchCard(slide)}
+                      className="absolute bottom-3 right-3 inline-flex h-10 items-center gap-1.5 rounded-[10px] bg-black/75 px-4 text-[13px] font-medium text-white backdrop-blur-sm hover:bg-black/90 cursor-pointer"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>Recreate</span>
+                    </button>
+                  </div>
+                  <div className="p-3.5">
+                    <p className="text-[13.5px] font-semibold text-[var(--ink)]">{slide.title}</p>
+                    <p className="mt-0.5 text-[12px] text-[var(--muted)]">
+                      Video · {slide.aspectRatio}
+                    </p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
 
-        {/* 5. Higgsfield "AI-native creative suite" 4-column Capability Band */}
-        <section className="space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <h2 className="text-[24px] sm:text-[28px] font-extrabold tracking-[-0.03em] text-[var(--ink)]">
-              AI-native creative suite
+        {/* 4. Compact 4-column Suite Row (distinct directional entrances & icon micro-motions) */}
+        <section ref={toolsReveal.ref} className="perf-section space-y-4">
+          <div className="flex items-baseline justify-between gap-4">
+            <h2 className="text-[20px] sm:text-[22px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+              Studio tools
             </h2>
-            {imageModels.length > 0 && (
-              <span className="hidden sm:inline-flex rounded-full border border-[var(--line)] bg-[var(--surface-subtle)] px-3 py-1 text-[12px] font-semibold text-[var(--muted)] tabular-nums">
-                {videoModels.length + imageModels.length} live engines
-              </span>
+            {videoModels.length + imageModels.length > 0 && (
+              <p className="text-[12.5px] text-[var(--muted)] tabular-nums">
+                {videoModels.length} video · {imageModels.length} image models
+              </p>
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <button
               type="button"
               onClick={() => onOpenVideo()}
-              className="hf-bento-tile touch-press flex flex-col justify-between p-5 text-left cursor-pointer"
+              className={`studio-card chroma-sweep group flex items-start gap-3.5 p-4 text-left cursor-pointer ${
+                toolsReveal.visible ? 'anim-reveal-left' : 'opacity-0'
+              }`}
             >
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--brand-50)] text-[var(--brand)]">
-                <Clapperboard className="h-5 w-5" />
-              </div>
-              <div className="mt-5">
-                <h3 className="text-[15px] font-bold text-[var(--ink)]">Video Studio</h3>
-                <p className="mt-1 text-[13px] text-[var(--muted)]">
-                  Switch live models, resolution, duration, and aspect ratios.
+              <Clapperboard className="tool-icon-tilt mt-0.5 h-5 w-5 shrink-0 text-[var(--ink-secondary)]" strokeWidth={1.75} />
+              <div>
+                <h3 className="text-[14px] font-semibold text-[var(--ink)]">Video Studio</h3>
+                <p className="mt-1 text-[12.5px] text-[var(--muted)]">
+                  Model selection, duration, resolution, and live BDT quotes.
                 </p>
               </div>
             </button>
@@ -398,15 +613,16 @@ export function HomeView({
             <button
               type="button"
               onClick={() => onOpenImage()}
-              className="hf-bento-tile touch-press flex flex-col justify-between p-5 text-left cursor-pointer"
+              style={{ animationDelay: '65ms' }}
+              className={`studio-card chroma-sweep group flex items-start gap-3.5 p-4 text-left cursor-pointer ${
+                toolsReveal.visible ? 'anim-reveal-up' : 'opacity-0'
+              }`}
             >
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--brand-50)] text-[var(--brand)]">
-                <ImageIcon className="h-5 w-5" />
-              </div>
-              <div className="mt-5">
-                <h3 className="text-[15px] font-bold text-[var(--ink)]">Image Engine</h3>
-                <p className="mt-1 text-[13px] text-[var(--muted)]">
-                  Fast high-res generation with real-time BDT cost estimates.
+              <ImageIcon className="tool-icon-zoom mt-0.5 h-5 w-5 shrink-0 text-[var(--ink-secondary)]" strokeWidth={1.75} />
+              <div>
+                <h3 className="text-[14px] font-semibold text-[var(--ink)]">Image Studio</h3>
+                <p className="mt-1 text-[12.5px] text-[var(--muted)]">
+                  Dynamic schema controls and reference uploads per model.
                 </p>
               </div>
             </button>
@@ -414,15 +630,16 @@ export function HomeView({
             <button
               type="button"
               onClick={onOpenLibrary}
-              className="hf-bento-tile touch-press flex flex-col justify-between p-5 text-left cursor-pointer"
+              style={{ animationDelay: '130ms' }}
+              className={`studio-card chroma-sweep group flex items-start gap-3.5 p-4 text-left cursor-pointer ${
+                toolsReveal.visible ? 'anim-reveal-wipe' : 'opacity-0'
+              }`}
             >
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--brand-50)] text-[var(--brand)]">
-                <FolderOpen className="h-5 w-5" />
-              </div>
-              <div className="mt-5">
-                <h3 className="text-[15px] font-bold text-[var(--ink)]">Asset Library</h3>
-                <p className="mt-1 text-[13px] text-[var(--muted)]">
-                  Track queued jobs and replay private generated media.
+              <FolderOpen className="tool-icon-lift mt-0.5 h-5 w-5 shrink-0 text-[var(--ink-secondary)]" strokeWidth={1.75} />
+              <div>
+                <h3 className="text-[14px] font-semibold text-[var(--ink)]">Library</h3>
+                <p className="mt-1 text-[12.5px] text-[var(--muted)]">
+                  Live job tracking, downloads, cancellation, and prompt recall.
                 </p>
               </div>
             </button>
@@ -430,15 +647,16 @@ export function HomeView({
             <button
               type="button"
               onClick={onOpenWallet}
-              className="hf-bento-tile touch-press flex flex-col justify-between p-5 text-left cursor-pointer"
+              style={{ animationDelay: '195ms' }}
+              className={`studio-card chroma-sweep group flex items-start gap-3.5 p-4 text-left cursor-pointer ${
+                toolsReveal.visible ? 'anim-reveal-right' : 'opacity-0'
+              }`}
             >
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--brand-50)] text-[var(--brand)]">
-                <Wallet className="h-5 w-5" />
-              </div>
-              <div className="mt-5">
-                <h3 className="text-[15px] font-bold text-[var(--ink)]">bKash &amp; Nagad Wallet</h3>
-                <p className="mt-1 text-[13px] text-[var(--muted)]">
-                  Instant direct verification — no subscription lock-in.
+              <Wallet className="tool-icon-slide mt-0.5 h-5 w-5 shrink-0 text-[var(--ink-secondary)]" strokeWidth={1.75} />
+              <div>
+                <h3 className="text-[14px] font-semibold text-[var(--ink)]">Wallet &amp; ledger</h3>
+                <p className="mt-1 text-[12.5px] text-[var(--muted)]">
+                  Direct bKash, Nagad &amp; Rocket top-ups with full history.
                 </p>
               </div>
             </button>
@@ -446,24 +664,43 @@ export function HomeView({
         </section>
       </div>
 
-      {/* Reikai 28px Liquid Glass Inspect / Recreate Sheet */}
-      <GlassSheet
+      {/* Flagship Inspect & Recreate Dialog */}
+      <StudioDialog
         open={Boolean(selectedCard)}
+        variant="iris"
         title={selectedCard?.title || ''}
+        subtitle={
+          selectedCard
+            ? `${selectedCard.kind === 'video' ? 'Video' : 'Image'} prompt · ${selectedCard.aspectRatio}`
+            : undefined
+        }
+        badge={
+          selectedCard?.kind === 'video' ? (
+            <Clapperboard className="h-[18px] w-[18px]" strokeWidth={1.9} />
+          ) : (
+            <ImageIcon className="h-[18px] w-[18px]" strokeWidth={1.9} />
+          )
+        }
         onClose={() => setSelectedCard(null)}
+        size="md"
       >
         {selectedCard && (
           <div className="space-y-4">
-            <div className="overflow-hidden rounded-[20px] border border-[var(--line)] bg-black">
-              <img
+            <div className="overflow-hidden rounded-[16px] border border-white/[0.09] bg-black shadow-inner">
+              <SafeImage
                 src={selectedCard.image}
                 alt={selectedCard.title}
-                className="max-h-72 w-full object-cover"
+                className="max-h-80 w-full object-contain bg-black"
               />
             </div>
-            <p className="rounded-2xl bg-[var(--surface-subtle)] p-4 text-[13px] leading-relaxed text-[var(--muted)]">
-              {selectedCard.prompt}
-            </p>
+            <div className="space-y-1.5">
+              <p className="text-[11.5px] font-medium uppercase tracking-[0.06em] text-zinc-500">
+                Prompt
+              </p>
+              <p className="rounded-[14px] border border-white/[0.08] bg-white/[0.03] p-4 text-[13.5px] leading-relaxed text-zinc-200">
+                {selectedCard.prompt}
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -471,14 +708,14 @@ export function HomeView({
                 setSelectedCard(null);
                 launchCard(target);
               }}
-              className="liquid-glass-cta flex h-12 w-full items-center justify-center gap-2 text-[14px] cursor-pointer"
+              className="studio-btn-primary chroma-sweep flex h-12 w-full items-center justify-center gap-2 px-6 text-[14px] cursor-pointer"
             >
               <RotateCcw className="h-4 w-4" />
-              <span>Recreate in {selectedCard.kind === 'video' ? 'Video Studio' : 'Image Studio'}</span>
+              <span>Recreate in {selectedCard.kind === 'video' ? 'Video' : 'Image'} Studio</span>
             </button>
           </div>
         )}
-      </GlassSheet>
+      </StudioDialog>
     </div>
   );
 }
