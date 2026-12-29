@@ -138,6 +138,8 @@ export function WalletView({
   walletLoading = false,
   walletError = null,
   creditsPerBdt,
+  initialAmount,
+  amountKey,
   onRefreshWallet,
   onRequireAuth,
 }: {
@@ -145,6 +147,8 @@ export function WalletView({
   walletLoading?: boolean;
   walletError?: string | null;
   creditsPerBdt: number | null;
+  initialAmount?: number;
+  amountKey?: number;
   onRefreshWallet: () => void;
   onRequireAuth: (note?: string) => void;
 }) {
@@ -159,7 +163,11 @@ export function WalletView({
 
   // Payment flow state
   const [step, setStep] = useState<PaymentStep>('amount');
-  const [amount, setAmount] = useState<number>(500);
+  const [amount, setAmount] = useState<number>(
+    typeof initialAmount === 'number' && Number.isFinite(initialAmount) && initialAmount > 0
+      ? initialAmount
+      : 500,
+  );
   const [selectedMfs, setSelectedMfs] = useState<MfsId | null>(null);
   const [order, setOrder] = useState<TopupOrderResponse | null>(null);
   const [expiresAtMs, setExpiresAtMs] = useState<number | null>(null);
@@ -213,6 +221,18 @@ export function WalletView({
       });
     return () => ctrl.abort();
   }, [methodsRetryTick]);
+
+  // Apply prefilled amount from PricingView when requested
+  useEffect(() => {
+    if (!amountKey || typeof initialAmount !== 'number' || !Number.isFinite(initialAmount) || initialAmount <= 0) {
+      return;
+    }
+    const clamped = methodsInfo
+      ? Math.min(methodsInfo.max_topup_bdt, Math.max(methodsInfo.min_topup_bdt, Math.round(initialAmount)))
+      : Math.round(initialAmount);
+    setAmount(clamped);
+    setError(null);
+  }, [amountKey, initialAmount, methodsInfo]);
 
   // Restore pending order from per-user sessionStorage on load/account change
   useEffect(() => {
@@ -919,14 +939,15 @@ export function WalletView({
                   <button
                     type="button"
                     onClick={() => void handleCopy(activeMethod.number)}
-                    className="studio-btn-secondary inline-flex h-12 shrink-0 items-center justify-center gap-2 px-5 text-[14px] cursor-pointer"
+                    aria-label={copied ? 'Copied' : 'Copy number'}
+                    title={copied ? 'Copied' : 'Copy number'}
+                    className="studio-btn-secondary inline-flex h-12 w-12 shrink-0 items-center justify-center cursor-pointer"
                   >
                     {copied ? (
-                      <Check className="h-[18px] w-[18px] text-[var(--ok)]" strokeWidth={1.75} aria-hidden="true" />
+                      <Check className="h-[18px] w-[18px] text-[var(--ok)]" strokeWidth={1.85} aria-hidden="true" />
                     ) : (
-                      <Copy className="h-[18px] w-[18px]" strokeWidth={1.5} aria-hidden="true" />
+                      <Copy className="h-[18px] w-[18px]" strokeWidth={1.65} aria-hidden="true" />
                     )}
-                    <span>{copied ? 'Copied' : 'Copy'}</span>
                   </button>
                 </div>
 

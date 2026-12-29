@@ -142,7 +142,7 @@ export function SettingsDialog({
 
           {/* Preview */}
           <div className="flex justify-center rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface)] px-4 py-4">
-            <div className="flex h-14 w-full max-w-[380px] items-center rounded-full border border-[var(--line-strong)] bg-[var(--surface-elevated)] p-1">
+            <div className="flex h-[52px] w-full max-w-[320px] items-center rounded-full border border-[var(--line-strong)] bg-[var(--surface-elevated)] p-1.5">
               {bottomNavItems.map((id, idx) => {
                 const def = NAV_ITEM_MAP[id];
                 const Icon = def.icon;
@@ -150,14 +150,14 @@ export function SettingsDialog({
                 return (
                   <div
                     key={id}
-                    className={`flex h-full flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[12px] ${
+                    aria-label={def.label}
+                    className={`flex h-full flex-1 items-center justify-center rounded-full ${
                       active
-                        ? 'bg-[var(--accent-soft)] font-semibold text-[var(--ink)] border border-[var(--accent-border)]'
-                        : 'font-medium text-[var(--muted)]'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]'
+                        : 'text-[var(--muted)]'
                     }`}
                   >
-                    <Icon className="h-4 w-4" strokeWidth={active ? 2 : 1.6} aria-hidden="true" />
-                    <span className="leading-none">{def.shortLabel}</span>
+                    <Icon className="h-[19px] w-[19px]" strokeWidth={active ? 2.15 : 1.7} aria-hidden="true" />
                   </div>
                 );
               })}

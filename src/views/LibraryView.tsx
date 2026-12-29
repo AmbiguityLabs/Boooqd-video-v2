@@ -1747,19 +1747,21 @@ export function LibraryView({
                     <a
                       href={activeDetailMedia.url}
                       download={`boooqd-${activeDetailItem.id}.${activeDetailExt}`}
-                      className="studio-btn-secondary flex h-11 items-center justify-center gap-2 px-4 text-[13.5px]"
+                      aria-label="Download"
+                      title="Download"
+                      className="studio-btn-secondary flex h-11 items-center justify-center"
                     >
-                      <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                      <span>Download</span>
+                      <Download className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
                     </a>
                   ) : (
                     <button
                       type="button"
                       disabled
-                      className="studio-btn-secondary flex h-11 items-center justify-center gap-2 px-4 text-[14px]"
+                      aria-label="Download"
+                      title="Download"
+                      className="studio-btn-secondary flex h-11 items-center justify-center"
                     >
-                      <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                      <span>Download</span>
+                      <Download className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
                     </button>
                   )}
 
@@ -1771,18 +1773,14 @@ export function LibraryView({
                         void handleCopyPrompt(activeDetailCached.prompt);
                       }
                     }}
-                    className="studio-btn-secondary flex h-11 items-center justify-center gap-2 px-4 text-[14px] cursor-pointer"
+                    aria-label={copiedPrompt ? 'Copied prompt' : 'Copy prompt'}
+                    title={copiedPrompt ? 'Copied prompt' : 'Copy prompt'}
+                    className="studio-btn-secondary flex h-11 items-center justify-center cursor-pointer"
                   >
                     {copiedPrompt ? (
-                      <>
-                        <Check className="h-4 w-4 text-[var(--ok)]" strokeWidth={1.75} aria-hidden="true" />
-                        <span>Copied</span>
-                      </>
+                      <Check className="h-4 w-4 text-[var(--ok)]" strokeWidth={1.9} aria-hidden="true" />
                     ) : (
-                      <>
-                        <Copy className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                        <span>Copy prompt</span>
-                      </>
+                      <Copy className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
                     )}
                   </button>
                 </div>

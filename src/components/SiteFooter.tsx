@@ -1,8 +1,9 @@
 import React from 'react';
+import { NAV_ITEM_MAP } from '../lib/navConfig';
 import { BrandLogo } from './BrandLogo';
 import type { AppRoute } from './ShellChrome';
 
-/** Minimal Home-only footer: one-line brand sentence; nav links desktop-only with 44px hit target (C4) */
+/** Minimal Home-only footer: one-line brand sentence; icon-only nav links on desktop */
 export function SiteFooter({
   onNavigate,
 }: {
@@ -23,25 +24,24 @@ export function SiteFooter({
 
         <nav
           aria-label="Footer navigation"
-          className="hidden items-center gap-x-6 md:flex"
+          className="hidden items-center gap-2 md:flex"
         >
-          {(
-            [
-              { id: 'video', label: 'Video' },
-              { id: 'image', label: 'Image' },
-              { id: 'library', label: 'Library' },
-              { id: 'wallet', label: 'Wallet' },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onNavigate(item.id)}
-              className="inline-flex min-h-[44px] items-center px-1 text-[14px] text-[var(--muted)] transition-colors hover:text-[var(--ink)] cursor-pointer"
-            >
-              {item.label}
-            </button>
-          ))}
+          {(['video', 'image', 'library', 'pricing', 'wallet'] as const).map((id) => {
+            const def = NAV_ITEM_MAP[id];
+            const Icon = def.icon;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onNavigate(id)}
+                aria-label={def.label}
+                title={def.label}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line)] bg-white/[0.03] text-[var(--muted)] transition-colors hover:border-[var(--line-strong)] hover:bg-white/[0.08] hover:text-[var(--ink)] cursor-pointer"
+              >
+                <Icon className="h-[17px] w-[17px]" strokeWidth={1.7} aria-hidden="true" />
+              </button>
+            );
+          })}
         </nav>
       </div>
     </footer>

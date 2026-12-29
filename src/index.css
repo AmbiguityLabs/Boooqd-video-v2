@@ -57,7 +57,7 @@
     --motion-frame: 320ms;
     --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
-    --header-h: 48px;
+    --header-h: 54px;
 
     color-scheme: dark;
   }
@@ -394,44 +394,75 @@
     );
   }
 
-  /* Compact Higgsfield-style top header */
+  /* Compact frosted glass top header */
   .cinema-header-glass {
-    background-color: rgba(10, 10, 11, 0.86);
-    backdrop-filter: blur(20px) saturate(1.15);
-    -webkit-backdrop-filter: blur(20px) saturate(1.15);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    background-color: rgba(12, 12, 15, 0.58);
+    backdrop-filter: blur(24px) saturate(1.55);
+    -webkit-backdrop-filter: blur(24px) saturate(1.55);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.03);
   }
 
-  /* Mobile bottom dock — Higgsfield matte obsidian edge-to-edge bar */
-  .liquid-dock-scrim {
-    background-color: rgba(10, 10, 11, 0.94);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  /* Desktop floating frosted nav capsule */
+  .liquid-nav-pill {
+    border-radius: 9999px;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.085) 0%,
+      rgba(255, 255, 255, 0.035) 100%
+    );
+    backdrop-filter: blur(22px) saturate(1.6);
+    -webkit-backdrop-filter: blur(22px) saturate(1.6);
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      0 8px 24px -10px rgba(0, 0, 0, 0.75);
   }
 
+  /* Floating frosted mobile bottom dock */
   .liquid-dock-shell {
     position: relative;
-    border-radius: 0px;
-    background-color: transparent;
-    border: none;
-    box-shadow: none;
+    border-radius: 9999px;
+    background: linear-gradient(
+      180deg,
+      rgba(28, 28, 34, 0.62) 0%,
+      rgba(14, 14, 18, 0.72) 100%
+    );
+    backdrop-filter: blur(28px) saturate(1.7);
+    -webkit-backdrop-filter: blur(28px) saturate(1.7);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.20),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+      0 20px 46px -10px rgba(0, 0, 0, 0.88),
+      0 4px 16px rgba(0, 0, 0, 0.45);
   }
 
   .liquid-active-drop {
     position: absolute;
-    top: 4px;
-    bottom: 4px;
-    left: 4px;
-    border-radius: 10px;
-    background-color: rgba(215, 255, 0, 0.10);
-    border: 1px solid rgba(215, 255, 0, 0.28);
+    top: 6px;
+    bottom: 6px;
+    left: 6px;
+    border-radius: 9999px;
+    background: linear-gradient(
+      180deg,
+      rgba(215, 255, 0, 0.18) 0%,
+      rgba(215, 255, 0, 0.09) 100%
+    );
+    border: 1px solid rgba(215, 255, 0, 0.34);
+    box-shadow:
+      inset 0 1px 0 rgba(235, 255, 110, 0.28),
+      0 6px 18px -8px rgba(215, 255, 0, 0.35);
     pointer-events: none;
     will-change: transform, width;
   }
 
   .liquid-active-drop[data-dragging='true'] {
-    background-color: rgba(215, 255, 0, 0.16);
+    background: linear-gradient(
+      180deg,
+      rgba(215, 255, 0, 0.24) 0%,
+      rgba(215, 255, 0, 0.14) 100%
+    );
   }
 
   .liquid-menu-panel {
@@ -903,10 +934,12 @@
 
 @media (prefers-reduced-transparency: reduce) {
   .liquid-dock-shell,
+  .liquid-nav-pill,
   .cinema-glass-panel,
   .cinema-glass-card,
   .cinema-glass-caption,
   .cinema-header-glass {
+    background: var(--surface-elevated);
     background-color: var(--surface-elevated);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;

@@ -5,11 +5,12 @@ import {
   Image as ImageIcon,
   Search,
   SlidersHorizontal,
+  Tag,
   Wallet,
 } from 'lucide-react';
 import type React from 'react';
 
-export type AppRoute = 'home' | 'image' | 'video' | 'library' | 'wallet';
+export type AppRoute = 'home' | 'image' | 'video' | 'library' | 'pricing' | 'wallet';
 export type NavItemId = AppRoute | 'search' | 'settings';
 export type NavGroupId = 'workspace' | 'billing' | 'system';
 
@@ -59,6 +60,15 @@ export const ALL_NAV_ITEMS: NavItemDef[] = [
     group: 'workspace',
     kind: 'route',
     icon: FolderOpen,
+  },
+  {
+    id: 'pricing',
+    label: 'Pricing',
+    shortLabel: 'Pricing',
+    description: 'Credits & real generation estimates in taka',
+    group: 'billing',
+    kind: 'route',
+    icon: Tag,
   },
   {
     id: 'wallet',

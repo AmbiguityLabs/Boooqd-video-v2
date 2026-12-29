@@ -6,6 +6,7 @@ import {
   Menu,
   Search,
   SlidersHorizontal,
+  Tag,
   X,
 } from 'lucide-react';
 import {
@@ -65,6 +66,7 @@ export function SiteHeader({
     { id: 'image', label: 'Image' },
     { id: 'video', label: 'Video' },
     { id: 'library', label: 'Library' },
+    { id: 'pricing', label: 'Pricing' },
   ];
 
   return (
@@ -82,28 +84,33 @@ export function SiteHeader({
             </span>
           </button>
 
-          <nav aria-label="Primary navigation" className="hidden items-center gap-5 md:flex">
+          <nav
+            aria-label="Primary navigation"
+            className="liquid-nav-pill hidden items-center gap-0.5 p-1 md:flex"
+          >
             {desktopNavItems.map((nav) => {
+              const def = NAV_ITEM_MAP[nav.id];
+              const Icon = def.icon;
               const isActive = active === nav.id;
               return (
                 <button
                   key={nav.id}
                   type="button"
                   onClick={() => onSelectNavItem(nav.id)}
+                  aria-label={def.label}
+                  title={def.label}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative flex h-[var(--header-h)] shrink-0 items-center text-[13px] whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`relative flex h-[32px] w-[42px] shrink-0 items-center justify-center rounded-full transition-all duration-150 cursor-pointer ${
                     isActive
-                      ? 'font-semibold text-[var(--accent)]'
-                      : 'font-medium text-[var(--muted)] hover:text-[var(--ink)]'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)] shadow-[inset_0_0_0_1px_rgba(215,255,0,0.34),inset_0_1px_0_rgba(235,255,110,0.22)]'
+                      : 'text-[var(--ink-secondary)] hover:bg-white/[0.06] hover:text-[var(--ink)]'
                   }`}
                 >
-                  <span>{nav.label}</span>
-                  {isActive && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-x-0 bottom-0 h-[1.5px] bg-[var(--accent)]"
-                    />
-                  )}
+                  <Icon
+                    className="h-[17px] w-[17px]"
+                    strokeWidth={isActive ? 2.15 : 1.75}
+                    aria-hidden="true"
+                  />
                 </button>
               );
             })}
@@ -162,6 +169,18 @@ export function SiteHeader({
                 aria-label="Navigation menu"
                 className="popover-in liquid-menu-panel absolute right-0 top-[calc(100%+8px)] z-50 w-56 p-1.5"
               >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onSelectNavItem('pricing');
+                  }}
+                  className="flex min-h-[44px] w-full items-center gap-3 rounded-[8px] px-3 text-[14px] font-medium text-[var(--ink)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                >
+                  <Tag className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
+                  <span>Pricing</span>
+                </button>
                 <button
                   type="button"
                   role="menuitem"
@@ -529,7 +548,7 @@ export function LiquidGlassBottomBar({
 
   return (
     <div
-      className={`liquid-dock-scrim fixed inset-x-0 bottom-0 z-40 pb-[env(safe-area-inset-bottom)] md:hidden ${
+      className={`pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden ${
         keyboardOpen ? 'hidden' : ''
       }`}
     >
@@ -540,7 +559,7 @@ export function LiquidGlassBottomBar({
         onPointerMove={handlePointerMove}
         onPointerUp={(e) => finishPointer(e, false)}
         onPointerCancel={(e) => finishPointer(e, true)}
-        className="liquid-dock-shell mx-auto flex h-[58px] w-full max-w-[540px] select-none items-center px-1"
+        className="pointer-events-auto liquid-dock-shell flex h-[54px] w-full max-w-[340px] select-none items-center px-1.5"
         style={{
           touchAction: 'none',
         }}
@@ -548,9 +567,9 @@ export function LiquidGlassBottomBar({
         {pillVisible && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-1 bottom-1 left-1 z-[1]"
+            className="pointer-events-none absolute top-1.5 bottom-1.5 left-1.5 z-[1]"
             style={{
-              width: `calc((100% - 8px) / ${count})`,
+              width: `calc((100% - 12px) / ${count})`,
               transform: `translate3d(${pillSlot * 100}%, 0, 0)`,
               transition: isDragging
                 ? 'none'
@@ -578,25 +597,20 @@ export function LiquidGlassBottomBar({
               type="button"
               draggable={false}
               onClick={() => handleKeyboardClick(idx)}
+              aria-label={def.label}
+              title={def.label}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative z-10 flex h-full flex-1 flex-col items-center justify-center gap-1 whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+              className={`relative z-10 flex h-full flex-1 items-center justify-center transition-colors duration-150 cursor-pointer ${
                 isLensTarget
                   ? 'text-[var(--accent)]'
                   : 'text-[var(--muted)] hover:text-[var(--ink)]'
               }`}
             >
               <Icon
-                className="h-[18px] w-[18px]"
-                strokeWidth={isLensTarget ? 2.1 : 1.65}
+                className="h-[20px] w-[20px]"
+                strokeWidth={isLensTarget ? 2.15 : 1.7}
                 aria-hidden="true"
               />
-              <span
-                className={`text-[11px] leading-none tracking-[-0.01em] ${
-                  isLensTarget ? 'font-semibold' : 'font-medium'
-                }`}
-              >
-                {def.shortLabel}
-              </span>
             </button>
           );
         })}

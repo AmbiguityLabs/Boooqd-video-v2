@@ -6,6 +6,7 @@ import {
   Clapperboard,
   Download,
   History,
+  Image as ImageIcon,
   ImagePlus,
   Loader2,
   Plus,
@@ -814,7 +815,7 @@ export function VideoStudioView({
       className={`relative flex w-full flex-col overflow-hidden bg-[var(--bg)] md:h-[calc(100dvh-var(--header-h))] ${
         keyboardOpen
           ? 'h-[calc(100dvh-var(--header-h))]'
-          : 'h-[calc(100dvh-var(--header-h)-58px-env(safe-area-inset-bottom))]'
+          : 'h-[calc(100dvh-var(--header-h)-70px-env(safe-area-inset-bottom))]'
       }`}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
@@ -836,27 +837,31 @@ export function VideoStudioView({
 
       {/* Top compact HeyGen Studio header bar */}
       <div className="relative z-20 flex shrink-0 items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--bg)]/95 px-3 py-2 backdrop-blur-md sm:px-5">
-        {/* Left: Video / Image Studio tab switcher */}
+        {/* Left: Video / Image Studio icon-only tab switcher */}
         <div className="inline-flex items-center rounded-[10px] border border-[var(--line)] bg-[var(--surface)] p-0.5">
           <button
             type="button"
             aria-current="page"
-            className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-[var(--surface-elevated)] px-3 text-[12px] font-semibold text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--line-strong)] cursor-default"
+            aria-label="Video studio"
+            title="Video studio"
+            className="inline-flex h-8 w-9 items-center justify-center rounded-[8px] bg-[var(--surface-elevated)] text-[var(--accent)] shadow-[inset_0_0_0_1px_var(--line-strong)] cursor-default"
           >
-            <span>Video</span>
+            <Clapperboard className="h-[15px] w-[15px]" strokeWidth={2} aria-hidden="true" />
           </button>
           {onOpenImage && (
             <button
               type="button"
               onClick={onOpenImage}
-              className="inline-flex h-8 items-center rounded-[8px] px-3 text-[12px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--ink)] cursor-pointer"
+              aria-label="Image studio"
+              title="Image studio"
+              className="inline-flex h-8 w-9 items-center justify-center rounded-[8px] text-[var(--muted)] transition-colors hover:text-[var(--ink)] cursor-pointer"
             >
-              Image
+              <ImageIcon className="h-[15px] w-[15px]" strokeWidth={1.8} aria-hidden="true" />
             </button>
           )}
         </div>
 
-        {/* Center/Right: compact History + Reset */}
+        {/* Center/Right: compact model picker + History */}
         <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
@@ -882,11 +887,11 @@ export function VideoStudioView({
             <button
               type="button"
               onClick={onOpenLibrary}
-              aria-label="Open Library history"
-              className="inline-flex h-8 items-center gap-1.5 rounded-[9px] border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[12px] font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)] cursor-pointer"
+              aria-label="History"
+              title="History"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)] cursor-pointer"
             >
-              <History className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
-              <span className="hidden sm:inline">History</span>
+              <History className="h-3.5 w-3.5" strokeWidth={1.85} aria-hidden="true" />
             </button>
           )}
         </div>
@@ -1037,10 +1042,10 @@ export function VideoStudioView({
                         href={videoUrl}
                         download={`boooqd-${selectedTake.id}.mp4`}
                         aria-label="Download video"
-                        className="studio-btn-secondary absolute right-3 top-3 z-20 inline-flex h-9 items-center gap-1.5 rounded-[9px] px-3 text-[12px]"
+                        title="Download video"
+                        className="studio-btn-secondary absolute right-3 top-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-[9px]"
                       >
-                        <Download className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
-                        <span>Download</span>
+                        <Download className="h-4 w-4" strokeWidth={1.65} aria-hidden="true" />
                       </a>
                     </>
                   )}
@@ -1203,21 +1208,22 @@ export function VideoStudioView({
                 <ChevronDown className="h-3 w-3 text-[var(--muted)]" strokeWidth={1.7} aria-hidden="true" />
               </button>
 
-              {/* Audio toggle chip (only when model supports it) */}
+              {/* Audio toggle icon button (only when model supports it) */}
               {videoSpec.supportsAudio && (
                 <button
                   type="button"
                   onClick={() => setGenerateAudio((prev) => !prev)}
                   aria-pressed={generateAudio}
+                  aria-label={generateAudio ? 'Audio on' : 'Muted'}
+                  title={generateAudio ? 'Audio on' : 'Muted'}
                   data-selected={generateAudio}
-                  className="studio-chip h-9 min-h-[36px] shrink-0 gap-1 rounded-[10px] text-[12px] cursor-pointer"
+                  className="studio-chip h-9 min-h-[36px] w-9 shrink-0 rounded-[10px] p-0 cursor-pointer"
                 >
                   {generateAudio ? (
-                    <Volume2 className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+                    <Volume2 className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
                   ) : (
-                    <VolumeX className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+                    <VolumeX className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
                   )}
-                  <span>{generateAudio ? 'Audio' : 'Muted'}</span>
                 </button>
               )}
             </div>

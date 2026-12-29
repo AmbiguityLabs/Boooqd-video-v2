@@ -288,10 +288,11 @@ function ShowcaseVideoTile({
           <button
             type="button"
             onClick={() => onUsePrompt(realPrompt)}
-            className="studio-btn-secondary inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] cursor-pointer"
+            aria-label="Recreate"
+            title="Recreate"
+            className="studio-btn-secondary inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] cursor-pointer"
           >
-            <RotateCcw className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
-            <span>Recreate</span>
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.85} aria-hidden="true" />
           </button>
         )}
       </div>

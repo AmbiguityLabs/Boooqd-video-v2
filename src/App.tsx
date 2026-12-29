@@ -19,10 +19,11 @@ import type { CatalogImageModel, ShowcaseItem, VideoModelSummary, WalletData } f
 import { HomeView } from './views/HomeView';
 import { ImageStudioView } from './views/ImageStudioView';
 import { LibraryView } from './views/LibraryView';
+import { PricingView } from './views/PricingView';
 import { VideoStudioView } from './views/VideoStudioView';
 import { WalletView } from './views/WalletView';
 
-const VALID_ROUTES: AppRoute[] = ['home', 'image', 'video', 'library', 'wallet'];
+const VALID_ROUTES: AppRoute[] = ['home', 'image', 'video', 'library', 'pricing', 'wallet'];
 const SHOWCASE_PAGE_SIZE = 12;
 export const AUTH_RETURN_ROUTE_KEY = 'boooqd.auth.return_route.v1';
 
@@ -84,6 +85,10 @@ export function App() {
     aspectRatio?: string;
     settings?: Record<string, unknown>;
     presetKey?: number;
+  }>({});
+  const [walletPreset, setWalletPreset] = useState<{
+    amount?: number;
+    key?: number;
   }>({});
 
   // Sheets & Dialogs
@@ -375,19 +380,44 @@ export function App() {
           />
         )}
 
+        {route === 'pricing' && (
+          <PricingView
+            videoModels={videoModels}
+            imageModels={imageModels}
+            catalogLoaded={catalogLoaded}
+            catalogError={catalogError}
+            creditsPerBdt={creditsPerBdt}
+            onRetryCatalog={() => loadCatalog()}
+            onTopUp={(amountBdt) => {
+              setWalletPreset({ amount: amountBdt, key: Date.now() });
+              navigate('wallet');
+            }}
+            onOpenVideo={(preset) => {
+              setVideoPreset({ ...preset, presetKey: Date.now() });
+              navigate('video');
+            }}
+            onOpenImage={(preset) => {
+              setImagePreset({ ...preset, presetKey: Date.now() });
+              navigate('image');
+            }}
+          />
+        )}
+
         {route === 'wallet' && (
           <WalletView
             wallet={wallet}
             walletLoading={walletLoading}
             walletError={walletError}
             creditsPerBdt={creditsPerBdt}
+            initialAmount={walletPreset.amount}
+            amountKey={walletPreset.key}
             onRefreshWallet={refreshWallet}
             onRequireAuth={handleRequireAuth}
           />
         )}
       </main>
 
-      {route === 'home' && <SiteFooter onNavigate={navigate} />}
+      {(route === 'home' || route === 'pricing') && <SiteFooter onNavigate={navigate} />}
 
       <LiquidGlassBottomBar
         active={route}

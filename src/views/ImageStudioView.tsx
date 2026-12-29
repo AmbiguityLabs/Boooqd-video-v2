@@ -3,6 +3,7 @@ import {
   AlertCircle,
   Check,
   ChevronDown,
+  Clapperboard,
   Download,
   History,
   Image as ImageIcon,
@@ -1162,7 +1163,7 @@ export function ImageStudioView({
       className={`relative flex w-full flex-col overflow-hidden bg-[var(--bg)] md:h-[calc(100dvh-var(--header-h))] ${
         keyboardOpen
           ? 'h-[calc(100dvh-var(--header-h))]'
-          : 'h-[calc(100dvh-var(--header-h)-58px-env(safe-area-inset-bottom))]'
+          : 'h-[calc(100dvh-var(--header-h)-70px-env(safe-area-inset-bottom))]'
       }`}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
@@ -1177,17 +1178,21 @@ export function ImageStudioView({
             <button
               type="button"
               onClick={onOpenVideo}
-              className="inline-flex h-8 items-center rounded-[8px] px-3 text-[12px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--ink)] cursor-pointer"
+              aria-label="Video studio"
+              title="Video studio"
+              className="inline-flex h-8 w-9 items-center justify-center rounded-[8px] text-[var(--muted)] transition-colors hover:text-[var(--ink)] cursor-pointer"
             >
-              Video
+              <Clapperboard className="h-[15px] w-[15px]" strokeWidth={1.8} aria-hidden="true" />
             </button>
           )}
           <button
             type="button"
             aria-current="page"
-            className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-[var(--surface-elevated)] px-3 text-[12px] font-semibold text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--line-strong)] cursor-default"
+            aria-label="Image studio"
+            title="Image studio"
+            className="inline-flex h-8 w-9 items-center justify-center rounded-[8px] bg-[var(--surface-elevated)] text-[var(--accent)] shadow-[inset_0_0_0_1px_var(--line-strong)] cursor-default"
           >
-            <span>Image</span>
+            <ImageIcon className="h-[15px] w-[15px]" strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
@@ -1229,11 +1234,11 @@ export function ImageStudioView({
             <button
               type="button"
               onClick={onOpenLibrary}
-              aria-label="Open Library history"
-              className="inline-flex h-8 items-center gap-1.5 rounded-[9px] border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[12px] font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)] cursor-pointer"
+              aria-label="History"
+              title="History"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)] cursor-pointer"
             >
-              <History className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
-              <span className="hidden sm:inline">History</span>
+              <History className="h-3.5 w-3.5" strokeWidth={1.85} aria-hidden="true" />
             </button>
           )}
         </div>
@@ -1409,28 +1414,30 @@ export function ImageStudioView({
                             type="button"
                             disabled={isUploading || uploads.length >= classified.imageMaxItems}
                             onClick={() => void handleUseAsReference()}
-                            className="studio-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-[7px] px-3 text-[12px] cursor-pointer"
+                            aria-label="Use as reference"
+                            title="Use as reference"
+                            className="studio-btn-secondary inline-flex h-9 w-9 items-center justify-center rounded-[7px] cursor-pointer"
                           >
-                            <ImagePlus className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
-                            <span className="hidden sm:inline">Use as reference</span>
+                            <ImagePlus className="h-4 w-4" strokeWidth={1.65} aria-hidden="true" />
                           </button>
                         )}
                         <a
                           href={imageUrl}
                           download={`boooqd-${selectedTake.id}.${downloadExt}`}
                           aria-label="Download image"
-                          className="studio-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-[7px] px-3 text-[12px]"
+                          title="Download image"
+                          className="studio-btn-secondary inline-flex h-9 w-9 items-center justify-center rounded-[7px]"
                         >
-                          <Download className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
-                          <span className="hidden sm:inline">Download</span>
+                          <Download className="h-4 w-4" strokeWidth={1.65} aria-hidden="true" />
                         </a>
                         <button
                           type="button"
                           onClick={() => setZoomOpen(true)}
                           aria-label="Expand image"
+                          title="Expand image"
                           className="studio-btn-secondary inline-flex h-9 w-9 items-center justify-center rounded-[7px] cursor-pointer"
                         >
-                          <Maximize2 className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+                          <Maximize2 className="h-4 w-4" strokeWidth={1.65} aria-hidden="true" />
                         </button>
                       </div>
                     </div>
@@ -1734,10 +1741,11 @@ export function ImageStudioView({
                     <button
                       type="button"
                       onClick={() => setSettingsOpen(true)}
-                      className="studio-chip h-9 min-h-[36px] shrink-0 gap-1.5 text-[12px] cursor-pointer"
+                      aria-label="Settings"
+                      title="Settings"
+                      className="studio-chip h-9 min-h-[36px] w-9 shrink-0 p-0 cursor-pointer"
                     >
-                      <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
-                      <span>Settings</span>
+                      <SlidersHorizontal className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
                     </button>
                   )}
                 </>
