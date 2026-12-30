@@ -350,7 +350,7 @@ export function FlagshipModelSlider({
                 type="button"
                 onClick={() => handleStep(-1)}
                 aria-label="Previous model"
-                className="bq-chip h-8 w-8 min-h-0 p-0 cursor-pointer hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
+                className="bq-chip h-9 w-9 min-h-0 p-0 cursor-pointer hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
               >
                 <ChevronLeft className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               </button>
@@ -358,7 +358,7 @@ export function FlagshipModelSlider({
                 type="button"
                 onClick={() => handleStep(1)}
                 aria-label="Next model"
-                className="bq-chip h-8 w-8 min-h-0 p-0 cursor-pointer hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
+                className="bq-chip h-9 w-9 min-h-0 p-0 cursor-pointer hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
               >
                 <ChevronRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               </button>
@@ -408,7 +408,7 @@ export function FlagshipModelSlider({
                     <p className="truncate text-[14px] font-semibold tracking-[-0.015em] text-[var(--ink)] transition-colors group-hover:text-[var(--accent)]">
                       {card.name}
                     </p>
-                    <p className="truncate font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--muted)]">
+                    <p className="truncate font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
                       {card.kind}
                     </p>
                   </div>

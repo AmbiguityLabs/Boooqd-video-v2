@@ -15,6 +15,7 @@ import { BrandLogo } from './BrandLogo';
 import { useAuth } from '../lib/auth';
 import { SCREEN_ART } from '../lib/studioAssets';
 import { useFocusTrap } from '../lib/useFocusTrap';
+import { CornerTicks } from './ui/CardPrimitives';
 
 type AuthMode = 'signin' | 'signup' | 'magic';
 
@@ -223,7 +224,7 @@ export function AuthSheet({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-black/74 backdrop-blur-md lg:p-6"
+      className="bq-scrim fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto lg:p-6"
       onMouseDown={(e) => {
         backdropMouseDownRef.current = e.target === e.currentTarget;
       }}
@@ -234,24 +235,25 @@ export function AuthSheet({
         backdropMouseDownRef.current = false;
       }}
     >
-      {/* Centered translucent-opaque split modal on desktop, full-screen sheet on mobile */}
+      {/* Centered opaque split modal on desktop, full-screen sheet on mobile */}
       <div
         ref={dialogRef}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Account sign-in"
-        className="screen-enter slab-opaque-metal relative flex min-h-[100dvh] w-full flex-col overflow-y-auto text-[var(--ink)] outline-none lg:my-auto lg:grid lg:h-auto lg:max-h-[min(90dvh,680px)] lg:min-h-[560px] lg:max-w-[920px] lg:grid-cols-[1.06fr_1fr] lg:overflow-hidden lg:rounded-[18px] lg:border lg:border-dotted lg:border-white/18"
+        className="screen-enter slab-opaque-metal relative flex min-h-[100dvh] w-full flex-col overflow-y-auto bg-[#111114] text-[var(--ink)] outline-none lg:my-auto lg:grid lg:h-auto lg:max-h-[min(90dvh,680px)] lg:min-h-[560px] lg:max-w-[920px] lg:grid-cols-[1.06fr_1fr] lg:overflow-hidden lg:rounded-[18px] lg:border lg:border-dotted lg:border-white/18"
       >
-        {/* Left visual showcase (strictly sharp 0px imagery + segmented progress selector) */}
-        <div className="relative hidden overflow-hidden rounded-none bg-black lg:flex lg:flex-col lg:justify-end">
+        {/* Left visual showcase (unified 16px frame + corner ticks) */}
+        <div className="relative hidden overflow-hidden rounded-[16px] border border-dotted border-white/14 bg-[#0B0B0D] lg:m-3 lg:flex lg:flex-col lg:justify-end">
+          <CornerTicks accent />
           <img
             key={activeSlide.src}
             src={activeSlide.src}
             alt={activeSlide.alt}
             style={{ objectPosition: activeSlide.position }}
             referrerPolicy="no-referrer"
-            className="video-frame-reveal absolute inset-0 h-full w-full rounded-none object-cover"
+            className="video-frame-reveal absolute inset-0 h-full w-full rounded-[16px] object-cover"
           />
           <div
             aria-hidden="true"
@@ -293,20 +295,21 @@ export function AuthSheet({
         {/* Right auth column */}
         <div className="relative flex flex-1 flex-col justify-between overflow-y-auto px-5 pb-[max(28px,env(safe-area-inset-bottom))] pt-5 sm:px-8 lg:px-10 lg:py-8">
           {/* Top close button */}
-          <div className="sticky top-0 z-20 -mx-5 flex items-center justify-end bg-black/60 px-5 py-2 sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:py-0">
+          <div className="sticky top-0 z-20 -mx-5 flex items-center justify-end border-b border-dotted border-white/10 bg-[#111114] px-5 py-2 sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:border-b-0 lg:bg-transparent lg:px-0 lg:py-0">
             <button
               type="button"
               onClick={onClose}
               aria-label="Close sign-in"
-              className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-white/[0.06] text-[var(--muted)] transition-colors hover:bg-white/[0.12] hover:text-[var(--ink)] cursor-pointer"
+              className="bq-icon-btn h-10 w-10 rounded-[10px] bg-white/[0.06] text-[var(--muted)] transition-colors hover:bg-white/[0.12] hover:text-[var(--ink)] cursor-pointer lg:h-9 lg:w-9"
             >
               <X className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
             </button>
           </div>
 
           <div className="mx-auto flex w-full max-w-[340px] flex-col gap-5 py-4 lg:py-2">
-            {/* Compact sharp 0px banner on mobile */}
-            <div className="relative aspect-[16/8] w-full overflow-hidden rounded-[12px] bg-black/60 lg:hidden">
+            {/* Compact 14px banner on mobile matching card radius */}
+            <div className="relative aspect-[16/8] w-full overflow-hidden rounded-[14px] border border-dotted border-white/14 bg-[#0B0B0D] lg:hidden">
+              <CornerTicks accent />
               <img
                 src={activeSlide.src}
                 alt={activeSlide.alt}
@@ -316,9 +319,9 @@ export function AuthSheet({
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.08)_0%,rgba(0,0,0,0.76)_100%)]"
+                className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.08)_0%,rgba(0,0,0,0.78)_100%)]"
               />
-              <p className="absolute bottom-2.5 left-3 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)]">
+              <p className="absolute bottom-2.5 left-3 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)]">
                 {activeSlide.eyebrow}
               </p>
             </div>
@@ -427,7 +430,7 @@ export function AuthSheet({
                       disabled={!configured}
                       onClick={() => setShowPassword((v) => !v)}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-[7px] text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink)] cursor-pointer disabled:text-[var(--text-muted)] disabled:cursor-not-allowed"
+                      className="bq-icon-btn absolute right-0.5 top-1/2 h-10 w-10 -translate-y-1/2 rounded-[7px] text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink)] cursor-pointer disabled:text-[var(--text-muted)] disabled:cursor-not-allowed lg:right-1 lg:h-9 lg:w-9"
                     >
                       {showPassword ? (
                         <EyeOff className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />

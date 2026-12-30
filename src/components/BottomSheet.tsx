@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useFocusTrap } from '../lib/useFocusTrap';
+import { CornerTicks } from './ui/CardPrimitives';
 
 /**
  * HeyGen-style slide-up bottom sheet on mobile (<768px) and compact centered modal on desktop.
@@ -30,7 +31,7 @@ export function BottomSheet({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/70 backdrop-blur-md md:items-center md:p-6"
+      className="bq-scrim fixed inset-0 z-[80] flex items-end justify-center md:items-center md:p-6"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -41,8 +42,9 @@ export function BottomSheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="sheet-slide-up slab-opaque-metal flex max-h-[84dvh] w-full flex-col overflow-hidden rounded-t-[20px] border-0 border-t border-dotted border-white/16 text-[var(--ink)] outline-none md:max-h-[78dvh] md:max-w-[500px] md:rounded-[18px] md:border"
+        className="sheet-slide-up slab-opaque-metal relative flex max-h-[84dvh] w-full flex-col overflow-hidden rounded-t-[18px] border-0 border-t border-dotted border-white/16 bg-[#111114] text-[var(--ink)] outline-none md:max-h-[78dvh] md:max-w-[500px] md:rounded-[18px] md:border"
       >
+        <CornerTicks className="hidden md:block" />
         {/* Mobile drag grabber handle */}
         <div className="flex justify-center pb-1 pt-2.5 md:hidden" aria-hidden="true">
           <span className="h-1 w-10 rounded-full bg-white/22" />
@@ -70,7 +72,7 @@ export function BottomSheet({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-[var(--ink-secondary)] transition-colors hover:bg-white/[0.12] hover:text-[var(--ink)] cursor-pointer"
+            className="bq-icon-btn h-10 w-10 shrink-0 rounded-full bg-white/[0.06] text-[var(--ink-secondary)] transition-colors hover:bg-white/[0.12] hover:text-[var(--ink)] cursor-pointer md:h-9 md:w-9"
           >
             <X className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
           </button>

@@ -597,7 +597,7 @@ export function PricingView({
   const sliderStep = sliderMax - sliderMin >= 1000 ? 50 : 10;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-8 px-4 pb-12 pt-6 sm:px-6 md:pb-16 md:pt-8 lg:px-8">
+    <div className="bq-page-dock-safe mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-4 pt-6 sm:px-6 md:pb-16 md:pt-8 lg:px-8">
       {/* Top live conversion banner */}
       <div className="bq-card-accent bq-card-enter relative overflow-hidden px-4 py-3 sm:px-6" style={staggerStyle(0)}>
         <CornerTicks accent />
@@ -622,21 +622,22 @@ export function PricingView({
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-[var(--ink-secondary)]">
-            {paymentLabels.map((label) => (
-              <span
-                key={label}
-                className="rounded-[7px] border border-dotted border-white/16 bg-black/35 px-2 py-0.5 uppercase tracking-[0.04em]"
-              >
-                {label}
-              </span>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--ink-secondary)]">
+            {paymentLabels.map((label, idx) => (
+              <React.Fragment key={label}>
+                {idx > 0 && <span aria-hidden="true" className="text-white/25">·</span>}
+                <span>{label}</span>
+              </React.Fragment>
             ))}
             {methodsInfo?.hosted_checkout_available && (
-              <span className="rounded-[7px] border border-dotted border-white/16 bg-black/35 px-2 py-0.5 uppercase tracking-[0.04em]">
-                Checkout
-              </span>
+              <>
+                {paymentLabels.length > 0 && (
+                  <span aria-hidden="true" className="text-white/25">·</span>
+                )}
+                <span>Checkout</span>
+              </>
             )}
-          </div>
+          </p>
         </div>
       </div>
 
@@ -711,9 +712,9 @@ export function PricingView({
                 onClick={() => applyAmount(bdt)}
                 className={`bq-card-enter flex flex-col justify-between p-5 cursor-pointer ${
                   isFeatured
-                    ? 'bq-card-accent'
+                    ? `bq-card-accent ${isSelected ? 'ring-1 ring-[var(--accent)]/60' : ''}`
                     : isSelected
-                      ? 'bq-card border-[var(--accent-border)]'
+                      ? 'bq-card border-[var(--accent-border)] ring-1 ring-[var(--accent)]/45'
                       : 'bq-card'
                 }`}
               >
@@ -730,7 +731,7 @@ export function PricingView({
                       </p>
                     </div>
                     {isFeatured && (
-                      <span className="shrink-0 rounded-[7px] bg-[var(--accent)] px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-[0.08em] text-[var(--accent-ink)]">
+                      <span className="shrink-0 rounded-[7px] bg-[var(--accent)] px-2 py-0.5 font-mono text-[11px] font-extrabold uppercase tracking-[0.06em] text-[var(--accent-ink)]">
                         Popular
                       </span>
                     )}
@@ -997,22 +998,22 @@ export function PricingView({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="rounded-[12px] border border-dotted border-white/14 bg-black/35 p-3">
-              <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--muted)]">
+          <div className="grid grid-cols-3 divide-x divide-dotted divide-white/14 border-t border-dotted border-white/14 pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+            <div className="pr-3">
+              <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--muted)]">
                 Credits
               </p>
-              <p className="mt-1 font-mono text-[20px] font-extrabold leading-none tabular-nums text-[var(--accent)]">
+              <p className="mt-1.5 font-mono text-[22px] font-extrabold leading-none tabular-nums text-[var(--accent)]">
                 {totalCreditsForSelected !== null
                   ? totalCreditsForSelected.toLocaleString('en-US')
                   : '—'}
               </p>
             </div>
-            <div className="rounded-[12px] border border-dotted border-white/14 bg-black/35 p-3">
-              <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--muted)]">
-                Up to videos
+            <div className="px-3">
+              <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--muted)]">
+                Videos
               </p>
-              <p className="mt-1 font-mono text-[20px] font-extrabold leading-none tabular-nums text-[var(--ink)]">
+              <p className="mt-1.5 font-mono text-[22px] font-extrabold leading-none tabular-nums text-[var(--ink)]">
                 {bestVideo?.count !== undefined && bestVideo?.count !== null
                   ? bestVideo.count.toLocaleString('en-US')
                   : loadingVideoCount > 0
@@ -1020,11 +1021,11 @@ export function PricingView({
                     : '—'}
               </p>
             </div>
-            <div className="rounded-[12px] border border-dotted border-white/14 bg-black/35 p-3">
-              <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--muted)]">
-                Up to images
+            <div className="pl-3">
+              <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--muted)]">
+                Images
               </p>
-              <p className="mt-1 font-mono text-[20px] font-extrabold leading-none tabular-nums text-[var(--ink)]">
+              <p className="mt-1.5 font-mono text-[22px] font-extrabold leading-none tabular-nums text-[var(--ink)]">
                 {bestImage?.maxCount !== undefined && bestImage?.maxCount !== null
                   ? bestImage.maxCount.toLocaleString('en-US')
                   : '—'}

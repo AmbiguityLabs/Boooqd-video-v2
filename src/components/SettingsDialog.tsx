@@ -215,7 +215,7 @@ export function SettingsDialog({
             <CornerTicks accent />
             <div
               className={`${previewSurfaceClass} ${previewWidthClass} flex w-full items-center p-1.5 transition-all duration-200 ${
-                dockPrefs.showLabels ? 'h-[62px]' : 'h-[54px]'
+                dockPrefs.showLabels ? 'h-[64px]' : 'h-[54px]'
               }`}
             >
               {bottomNavItems.map((id, idx) => {
@@ -246,7 +246,7 @@ export function SettingsDialog({
                       weight={active ? 500 : 380}
                     />
                     {dockPrefs.showLabels && (
-                      <span className="max-w-[54px] truncate text-[9.5px] font-medium leading-none">
+                      <span className="max-w-[60px] truncate text-[11px] font-medium leading-none">
                         {def.shortLabel}
                       </span>
                     )}
@@ -272,7 +272,7 @@ export function SettingsDialog({
                 );
               })}
             </div>
-            <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
+            <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
               Live preview
             </span>
           </div>

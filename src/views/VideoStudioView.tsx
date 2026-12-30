@@ -878,7 +878,7 @@ export function VideoStudioView({
               onClick={() => setSelectedTakeId(null)}
               aria-label="New clip"
               title="New clip"
-              className="inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-dotted border-white/14 bg-black/35 px-2.5 text-[12px] font-medium text-[var(--ink-secondary)] hover:border-[var(--accent-border)] hover:text-[var(--ink)] cursor-pointer"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[9px] border border-dotted border-white/14 bg-black/35 px-3 text-[12px] font-medium text-[var(--ink-secondary)] hover:border-[var(--accent-border)] hover:text-[var(--ink)] cursor-pointer md:h-9 md:min-h-0"
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
               <span className="hidden sm:inline">New cut</span>
@@ -890,7 +890,7 @@ export function VideoStudioView({
               onClick={onOpenLibrary}
               aria-label="History"
               title="History"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--muted)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer"
+              className="bq-icon-btn h-10 w-10 rounded-[9px] text-[var(--muted)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer md:h-9 md:w-9"
             >
               <History className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
             </button>
@@ -900,7 +900,7 @@ export function VideoStudioView({
 
       {/* DOMINANT ANAMORPHIC SCREENING ROOM */}
       <div className="slab-slate-stage relative flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 flex-col gap-3 overflow-y-auto px-3 py-3 sm:px-6 sm:py-4 lg:py-5">
+        <div className="mx-auto flex min-h-0 w-full max-w-[1320px] flex-1 flex-col gap-3 overflow-y-auto px-3 py-3 sm:px-6 sm:py-4 lg:py-5">
           {!selectedTake ? (
             <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4">
               {/* Wide Cinema Screening Monitor */}
@@ -1062,7 +1062,7 @@ export function VideoStudioView({
           dragActive ? 'ring-1 ring-inset ring-[var(--accent)]' : ''
         }`}
       >
-        <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-3 lg:flex-row lg:items-stretch lg:gap-4">
+        <div className="mx-auto flex w-full max-w-[1320px] flex-col gap-3 lg:flex-row lg:items-stretch lg:gap-4">
           {/* BAY 1 (Desktop only when model supports frames): Start / End Keyframe Slots */}
           {videoSpec.maxImages > 0 && (
             <div className="hidden shrink-0 items-center gap-2 lg:flex">
@@ -1081,7 +1081,7 @@ export function VideoStudioView({
                         <ImagePlus className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
                       </div>
                     )}
-                    <span className="absolute bottom-0 inset-x-0 bg-black/75 py-0.5 text-center font-mono text-[9.5px] uppercase text-[var(--ink-secondary)]">
+                    <span className="absolute bottom-0 inset-x-0 bg-black/80 py-0.5 text-center font-mono text-[11px] uppercase text-[var(--ink-secondary)]">
                       {slotLabel}
                     </span>
                     <button
@@ -1102,13 +1102,13 @@ export function VideoStudioView({
                     className="flex h-[82px] w-[72px] shrink-0 flex-col items-center justify-center gap-1 rounded-[8px] border border-dotted border-white/18 bg-black/38 text-[var(--muted)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--ink)] cursor-pointer disabled:opacity-45"
                   >
                     {isUploading ? (
-                      <span className="font-mono text-[10.5px] tabular-nums text-[var(--accent)]">
+                      <span className="font-mono text-[11px] tabular-nums text-[var(--accent)]">
                         {uploadingPct}%
                       </span>
                     ) : (
                       <>
                         <Plus className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
-                        <span className="font-mono text-[9.5px] uppercase tracking-[0.06em]">
+                        <span className="font-mono text-[11px] uppercase tracking-[0.06em]">
                           {slotLabel}
                         </span>
                       </>

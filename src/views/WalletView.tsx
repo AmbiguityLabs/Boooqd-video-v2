@@ -515,7 +515,7 @@ export function WalletView({
   const effectiveRate = wallet?.credits_per_bdt ?? creditsPerBdt;
 
   return (
-    <section className="mx-auto flex w-full max-w-[820px] flex-col gap-5 px-4 pb-28 pt-6 md:pb-14 md:pt-8">
+    <section className="bq-page-dock-safe mx-auto flex w-full max-w-[880px] flex-col gap-5 px-4 pt-6 sm:px-6 md:pb-14 md:pt-8">
       <header className="flex flex-col gap-1 border-b border-dotted border-white/14 pb-4">
         <h1 className="text-[22px] font-extrabold uppercase tracking-[-0.02em] text-[var(--ink)]">
           Wallet

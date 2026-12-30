@@ -1213,7 +1213,7 @@ export function ImageStudioView({
               onClick={onOpenLibrary}
               aria-label="History"
               title="History"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--muted)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer"
+              className="bq-icon-btn h-9 w-9 rounded-[9px] text-[var(--muted)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer"
             >
               <History className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
@@ -1225,10 +1225,10 @@ export function ImageStudioView({
           {/* 1. Engine Selector */}
           <div ref={popoverWrapRef} className="relative space-y-2">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-[var(--muted)]">
+              <span className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--muted)]">
                 Engine
               </span>
-              <span className="font-mono text-[10.5px] text-[var(--text-muted)]">
+              <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
                 {imageModels.filter((m) => m.enabled).length} live
               </span>
             </div>
@@ -1251,7 +1251,7 @@ export function ImageStudioView({
                   <p className="truncate text-[13.5px] font-semibold leading-tight text-[var(--ink)]">
                     {currentModel ? formatModelName(currentModel.id) : 'Select engine'}
                   </p>
-                  <p className="truncate font-mono text-[10.5px] text-[var(--muted)]">
+                  <p className="truncate font-mono text-[11px] text-[var(--muted)]">
                     {activeLogoInfo?.company || 'Image Studio'}
                   </p>
                 </div>
@@ -1654,7 +1654,7 @@ export function ImageStudioView({
               type="button"
               onClick={() => setSelectedTakeId(null)}
               aria-label="New frame"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--ink-secondary)] hover:text-[var(--accent)] cursor-pointer"
+              className="bq-icon-btn h-10 w-10 rounded-[9px] text-[var(--ink-secondary)] hover:text-[var(--accent)] cursor-pointer md:h-9 md:w-9"
             >
               <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             </button>
@@ -1664,7 +1664,7 @@ export function ImageStudioView({
               type="button"
               onClick={onOpenLibrary}
               aria-label="History"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+              className="bq-icon-btn h-10 w-10 rounded-[9px] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer md:h-9 md:w-9"
             >
               <History className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
             </button>
@@ -1943,7 +1943,7 @@ export function ImageStudioView({
               type="button"
               onClick={() => setPromptEditorOpen(true)}
               aria-label="Open full-screen prompt editor"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-white/[0.06] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+              className="bq-icon-btn h-10 w-10 shrink-0 rounded-[9px] bg-white/[0.06] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
             >
               <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
             </button>

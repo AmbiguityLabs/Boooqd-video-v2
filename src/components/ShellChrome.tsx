@@ -80,7 +80,7 @@ export function SiteHeader({
 
   return (
     <header className="cinema-header-glass sticky top-0 z-40">
-      <div className="mx-auto flex h-[var(--header-h)] w-full max-w-[1720px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-5 lg:px-6">
+      <div className="mx-auto flex h-[var(--header-h)] w-full max-w-[1440px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-6 lg:gap-8">
           <button
             type="button"
@@ -139,9 +139,10 @@ export function SiteHeader({
             type="button"
             onClick={() => onSelectNavItem('search')}
             aria-label="Search models"
-            className="flex h-8 w-8 items-center justify-center rounded-[7px] text-[var(--muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--ink)] cursor-pointer"
+            title="Search models"
+            className="bq-icon-btn h-10 w-10 rounded-[9px] text-[var(--muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--ink)] cursor-pointer md:h-9 md:w-9"
           >
-            <Search className="h-[15px] w-[15px]" strokeWidth={1.85} aria-hidden="true" />
+            <Search className="h-[16px] w-[16px]" strokeWidth={1.85} aria-hidden="true" />
           </button>
 
           <button
@@ -154,8 +155,8 @@ export function SiteHeader({
             }
             className={
               userEmail
-                ? 'inline-flex h-8 shrink-0 items-center justify-center rounded-[7px] px-2.5 font-mono text-[12.5px] font-medium tabular-nums text-[var(--ink)] whitespace-nowrap transition-colors hover:bg-[var(--surface-elevated)] cursor-pointer'
-                : 'studio-btn-primary inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-[7px] px-3.5 text-[12.5px] cursor-pointer'
+                ? 'inline-flex h-9 shrink-0 items-center justify-center rounded-[9px] px-2.5 font-mono text-[12.5px] font-medium tabular-nums text-[var(--ink)] whitespace-nowrap transition-colors hover:bg-[var(--surface-elevated)] cursor-pointer'
+                : 'studio-btn-primary inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-[9px] px-3.5 text-[12.5px] cursor-pointer'
             }
           >
             {userEmail ? balanceLabel || 'Wallet' : 'Sign in'}
@@ -167,7 +168,7 @@ export function SiteHeader({
               onClick={() => setMenuOpen((v) => !v)}
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen}
-              className={`flex h-8 w-8 items-center justify-center rounded-[7px] transition-colors cursor-pointer ${
+              className={`bq-icon-btn h-10 w-10 rounded-[9px] transition-colors cursor-pointer md:h-9 md:w-9 ${
                 menuOpen
                   ? 'bg-[var(--surface-hover)] text-[var(--ink)]'
                   : 'text-[var(--muted)] hover:bg-[var(--surface-elevated)] hover:text-[var(--ink)]'
@@ -619,7 +620,7 @@ export function LiquidGlassBottomBar({
       : isFullEdge
         ? 'max-w-none !rounded-none !border-x-0 !border-b-0'
         : 'max-w-[348px]';
-  const heightClass = dockPrefs.showLabels ? 'h-[62px]' : 'h-[54px]';
+  const heightClass = dockPrefs.showLabels ? 'h-[64px]' : 'h-[54px]';
 
   return (
     <div
@@ -723,7 +724,7 @@ export function LiquidGlassBottomBar({
                 weight={isLensTarget ? 500 : 380}
               />
               {dockPrefs.showLabels && (
-                <span className="max-w-[56px] truncate text-[9.5px] font-medium leading-none tracking-[0.01em]">
+                <span className="max-w-[60px] truncate text-[11px] font-medium leading-none tracking-[0.01em]">
                   {def.shortLabel}
                 </span>
               )}

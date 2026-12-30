@@ -448,7 +448,7 @@ function LazyImageThumb({
           className="h-full w-full object-cover"
         />
       ) : (
-        <Skeleton className="h-full w-full rounded-none" />
+        <Skeleton className="h-full w-full rounded-[14px]" />
       )}
     </div>
   );
@@ -517,7 +517,7 @@ function DetailMedia({
 
   if (!ready) {
     return (
-      <div className="flex aspect-video w-full max-w-full flex-col items-center justify-center gap-2 rounded-none border border-dotted border-white/14 bg-[rgba(18,18,24,0.88)] px-6 text-center text-[13.5px] text-[var(--muted)]">
+      <div className="flex aspect-video w-full max-w-full flex-col items-center justify-center gap-2 rounded-[16px] border border-dotted border-white/14 bg-[rgba(18,18,24,0.92)] px-6 text-center text-[13.5px] text-[var(--muted)]">
         {isActiveStatus(item.data.status) && (
           <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" strokeWidth={1.5} aria-hidden="true" />
         )}
@@ -534,7 +534,7 @@ function DetailMedia({
 
   if (failed) {
     return (
-      <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-none border border-dotted border-white/14 bg-[rgba(18,18,24,0.88)] px-6 text-center">
+      <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-[16px] border border-dotted border-white/14 bg-[rgba(18,18,24,0.92)] px-6 text-center">
         <AlertCircle className="h-6 w-6 text-[var(--muted)]" strokeWidth={1.5} aria-hidden="true" />
         <p className="text-[13.5px] text-[var(--muted)]">Could not load media.</p>
         <button
@@ -550,7 +550,7 @@ function DetailMedia({
   }
 
   if (loading || !media) {
-    return <Skeleton className="aspect-video w-full max-h-[68dvh] rounded-none" />;
+    return <Skeleton className="aspect-video w-full max-h-[68dvh] rounded-[16px]" />;
   }
 
   return item.kind === 'video' ? (
@@ -567,14 +567,14 @@ function DetailMedia({
           void saveCachedVideoPoster(item.id, poster);
         }
       }}
-      className="max-h-[68dvh] w-full rounded-none bg-[var(--bg)] object-contain"
+      className="max-h-[68dvh] w-full rounded-[16px] border border-dotted border-white/12 bg-[var(--bg)] object-contain"
     />
   ) : (
     <img
       key={item.id}
       src={media.url}
       alt="Generated output"
-      className="max-h-[68dvh] w-full rounded-none bg-[var(--bg)] object-contain"
+      className="max-h-[68dvh] w-full rounded-[16px] border border-dotted border-white/12 bg-[var(--bg)] object-contain"
     />
   );
 }
@@ -1184,7 +1184,7 @@ export function LibraryView({
       </aside>
 
       {/* Main canvas */}
-      <div className="min-w-0 flex-1 px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-14 lg:pt-6">
+      <div className="bq-page-dock-safe min-w-0 flex-1 px-4 pt-5 sm:px-6 lg:px-8 lg:pb-14 lg:pt-6">
         {/* Desktop canvas top header bar */}
         <div className="mb-6 hidden items-center justify-between border-b border-dotted border-white/14 pb-4 lg:flex">
           <div className="flex items-baseline gap-2.5">
@@ -1277,7 +1277,7 @@ export function LibraryView({
                   style={staggerStyle(idx)}
                   className="bq-card-media bq-card-enter overflow-hidden"
                 >
-                  <Skeleton className="aspect-[3/4] w-full rounded-none" />
+                  <Skeleton className="aspect-[3/4] w-full rounded-[14px]" />
                   <div className="space-y-1.5 px-3 py-2.5">
                     <Skeleton className="h-3.5 w-3/4 rounded-[5px]" />
                     <Skeleton className="h-3 w-1/2 rounded-[5px]" />

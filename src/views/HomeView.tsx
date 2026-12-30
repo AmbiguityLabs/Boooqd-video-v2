@@ -166,7 +166,7 @@ function ShowcaseVideoTile({
               type="button"
               onClick={handleTogglePlay}
               aria-label={playing ? `Pause ${item.title}` : `Play ${item.title}`}
-              className="absolute bottom-2.5 left-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-[8px] border-0 bg-black/78 text-[var(--ink)] transition-colors hover:bg-black/92 hover:text-[var(--accent)] cursor-pointer"
+              className="bq-icon-btn absolute bottom-2.5 left-2.5 z-10 h-10 w-10 rounded-[9px] border-0 bg-black/82 text-[var(--ink)] transition-colors hover:bg-black/95 hover:text-[var(--accent)] cursor-pointer md:h-9 md:w-9"
             >
               {playing ? (
                 <Pause className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden="true" />
@@ -196,7 +196,7 @@ function ShowcaseVideoTile({
             onClick={() => onUsePrompt(realPrompt)}
             aria-label="Recreate"
             title="Recreate"
-            className="studio-btn-secondary inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] cursor-pointer"
+            className="studio-btn-secondary bq-icon-btn h-9 w-9 shrink-0 rounded-[9px] cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.85} aria-hidden="true" />
           </button>
@@ -265,8 +265,8 @@ export function HomeView({
   const spotlightReady = heroReveal.visible && Boolean(activeSliderModel);
 
   return (
-    <div className="min-h-[calc(100dvh-var(--header-h))] bg-transparent pb-24 text-[var(--ink)] md:pb-14">
-      <div className="mx-auto max-w-[1720px] space-y-7 px-3 pt-3 sm:space-y-9 sm:px-5 sm:pt-4 lg:px-6">
+    <div className="min-h-[calc(100dvh-var(--header-h))] bg-transparent pb-12 text-[var(--ink)] md:pb-14">
+      <div className="mx-auto max-w-[1440px] space-y-7 px-4 pt-3 sm:space-y-9 sm:px-6 sm:pt-4 lg:px-8">
         {/* 1. Hosted Flagship Premium Models Slider — directly above the fold */}
         <FlagshipModelSlider
           videoModels={videoModels}
@@ -306,7 +306,7 @@ export function HomeView({
             />
 
             <div className="relative z-10 max-w-[360px] space-y-2.5">
-              <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[var(--accent)]">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent)]">
                 {enabledCount > 0 ? `${enabledCount} Live Models` : 'Pay Per Generation'}
               </p>
               <h1 className="text-[24px] font-extrabold uppercase leading-[1.05] tracking-[-0.025em] text-[var(--ink)] sm:text-[28px]">
