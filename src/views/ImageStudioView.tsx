@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   Clapperboard,
+  Clock,
   Download,
   History,
   Image as ImageIcon,
@@ -24,6 +25,7 @@ import { ErrorState, Skeleton } from '../components/States';
 import { AspectGlyph } from '../components/studio/AspectGlyph';
 import { FullScreenPromptEditor } from '../components/studio/FullScreenPromptEditor';
 import { GenerateButton } from '../components/studio/GenerateButton';
+import { RecentPromptsDrawer } from '../components/studio/RecentPromptsDrawer';
 import { StudioFrame } from '../components/studio/StudioFrame';
 import { TakesStrip } from '../components/studio/TakesStrip';
 import { aspectRatioToCss } from '../lib/aspect';
@@ -48,6 +50,17 @@ import {
   uploadMediaFile,
 } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { useI18n } from '../lib/i18n';
+import {
+  clearPromptDraft,
+  clearRecentPrompts,
+  computeProjectedBalance,
+  loadPromptDraft,
+  loadRecentPrompts,
+  pushRecentPrompt,
+  savePromptDraft,
+  type RecentPromptEntry,
+} from '../lib/studioConvenience';
 import {
   buildDefaultImageValues,
   formatModelName,
@@ -281,15 +294,25 @@ export function ImageStudioView({
   onOpenVideo,
 }: ImageStudioViewProps) {
   const { user, token } = useAuth();
+  const { t } = useI18n();
   const userKey = user?.id || user?.email || '';
 
   const initialDraft = useMemo(() => loadImageDraft(), []);
+  const initialSelectedModel = initialModel || initialDraft.model;
 
   // Draft / composer state
-  const [selectedModel, setSelectedModel] = useState<string>(initialModel || initialDraft.model);
-  const [prompt, setPrompt] = useState<string>(initialPrompt ?? initialDraft.prompt);
+  const [selectedModel, setSelectedModel] = useState<string>(initialSelectedModel);
+  const [prompt, setPrompt] = useState<string>(() => {
+    if (initialPrompt !== undefined && initialPrompt !== '') return initialPrompt;
+    return loadPromptDraft('image', initialSelectedModel) || initialDraft.prompt;
+  });
   const [values, setValues] = useState<Record<string, unknown>>(initialDraft.values);
   const [uploads, setUploads] = useState<UploadedRef[]>(initialDraft.uploads);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [recentPrompts, setRecentPrompts] = useState<RecentPromptEntry[]>(() =>
+    loadRecentPrompts('image'),
+  );
+  const [draftSaved, setDraftSaved] = useState(false);
 
   // Schema loading state
   const [schema, setSchema] = useState<JsonSchema | null>(null);
@@ -357,15 +380,51 @@ export function ImageStudioView({
     initialSettings ? { ...initialSettings } : null,
   );
   const appliedPresetRef = useRef<string>('');
+  const draftModelRef = useRef<string>(initialSelectedModel);
+  const lastSubmittedPromptRef = useRef<string | null>(null);
+  const presetSkipDraftModelRef = useRef<string | null>(
+    initialPrompt !== undefined && initialPrompt !== '' ? initialSelectedModel : null,
+  );
 
   // External presets
   useEffect(() => {
-    if (initialPrompt !== undefined && initialPrompt !== '') setPrompt(initialPrompt);
+    if (initialPrompt !== undefined && initialPrompt !== '') {
+      presetSkipDraftModelRef.current = initialModel || selectedModel;
+      setPrompt(initialPrompt);
+      lastSubmittedPromptRef.current = null;
+    }
   }, [initialPrompt, presetKey]);
 
   useEffect(() => {
     if (initialModel) setSelectedModel(initialModel);
   }, [initialModel, presetKey]);
+
+  // Restore saved prompt draft when switching models (unless overridden by an incoming preset)
+  useEffect(() => {
+    if (draftModelRef.current === selectedModel) return;
+    draftModelRef.current = selectedModel;
+    if (presetSkipDraftModelRef.current === selectedModel) {
+      presetSkipDraftModelRef.current = null;
+      return;
+    }
+    const saved = loadPromptDraft('image', selectedModel);
+    setPrompt(saved);
+    setDraftSaved(false);
+    lastSubmittedPromptRef.current = null;
+  }, [selectedModel]);
+
+  // Auto-save prompt draft per model across reloads
+  useEffect(() => {
+    if (!selectedModel) return;
+    if (lastSubmittedPromptRef.current !== null && prompt.trim() === lastSubmittedPromptRef.current) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      savePromptDraft('image', selectedModel, prompt);
+      setDraftSaved(Boolean(prompt.trim()));
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [selectedModel, prompt]);
 
   useEffect(() => {
     if (initialAspectRatio) pendingAspectRef.current = initialAspectRatio;
@@ -863,6 +922,16 @@ export function ImageStudioView({
     Number.isFinite(estimate.cost_credits) &&
     walletBalance < estimate.cost_credits;
 
+  const projectedBalance = useMemo(
+    () =>
+      computeProjectedBalance(
+        walletBalance,
+        estimate?.cost_credits,
+        estimate?.credits_per_bdt ?? creditsPerBdt,
+      ),
+    [walletBalance, estimate, creditsPerBdt],
+  );
+
   const isUploading = uploadingPct !== null;
 
   const submitState = useMemo(
@@ -914,6 +983,18 @@ export function ImageStudioView({
         aspectRatio: activeAspect,
         settings: values,
       });
+
+      const submittedModelName = formatModelName(selectedModel);
+      clearPromptDraft('image', selectedModel);
+      lastSubmittedPromptRef.current = trimmedPrompt;
+      setDraftSaved(false);
+      setRecentPrompts(
+        pushRecentPrompt('image', {
+          prompt: trimmedPrompt,
+          modelId: selectedModel,
+          modelName: submittedModelName,
+        }),
+      );
 
       const createdAt = Date.now();
       const newTake: ImageTake = {
@@ -1342,13 +1423,32 @@ export function ImageStudioView({
 
           {/* 2. Prompt Well (opens FullScreenPromptEditor) */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-[var(--muted)]">
-                Prompt
-              </span>
-              <span className="font-mono text-[10.5px] tabular-nums text-[var(--text-muted)]">
-                {prompt.length > 0 ? `${prompt.length} chars` : 'Tap to expand'}
-              </span>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--muted)]">
+                  Prompt
+                </span>
+                {draftSaved && prompt.trim().length > 0 && (
+                  <span className="font-mono text-[11px] text-[var(--accent)]/85">
+                    {t('studio.draftSaved')}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setHistoryOpen(true)}
+                  aria-label={t('studio.recentPrompts')}
+                  title={t('studio.recentPrompts')}
+                  className="inline-flex h-6 items-center gap-1 rounded-[6px] px-1.5 font-mono text-[11px] text-[var(--muted)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ink)] cursor-pointer"
+                >
+                  <Clock className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
+                  <span>{recentPrompts.length > 0 ? recentPrompts.length : ''}</span>
+                </button>
+                <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                  {prompt.length > 0 ? `${prompt.length}` : 'Expand'}
+                </span>
+              </div>
             </div>
             <div className="group relative rounded-[10px] border border-dotted border-white/16 bg-black/48 p-3 transition-colors hover:border-white/30">
               <label htmlFor="image-prompt-desktop" className="sr-only">
@@ -1614,11 +1714,27 @@ export function ImageStudioView({
 
         {/* Pinned bottom ignition dock */}
         <div className="shrink-0 space-y-2.5 border-t border-dotted border-white/12 px-5 py-4">
-          <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
-            <span className="text-[var(--muted)]">Estimated</span>
-            <span className="text-[var(--ink)]">
-              {estimating ? 'Calculating…' : priceLabel || '—'}
-            </span>
+          <div className="space-y-1 font-mono text-[11px] tabular-nums">
+            <div className="flex items-center justify-between">
+              <span className="text-[var(--muted)]">{t('studio.estimated')}</span>
+              <span className="text-[var(--ink)]">
+                {estimating ? 'Calculating…' : priceLabel || '—'}
+              </span>
+            </div>
+            {projectedBalance && (
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--text-muted)]">
+                  {projectedBalance.isShort ? t('studio.shortBy') : t('studio.afterBalance')}
+                </span>
+                <span
+                  className={
+                    projectedBalance.isShort ? 'text-[var(--danger)]' : 'text-[var(--ink-secondary)]'
+                  }
+                >
+                  {projectedBalance.label}
+                </span>
+              </div>
+            )}
           </div>
           <GenerateButton
             state={submitState}
@@ -1968,6 +2084,19 @@ export function ImageStudioView({
               <ChevronDown className="h-3 w-3 text-[var(--muted)]" strokeWidth={1.7} aria-hidden="true" />
             </button>
 
+            <button
+              type="button"
+              onClick={() => setHistoryOpen(true)}
+              aria-label={t('studio.recentPrompts')}
+              title={t('studio.recentPrompts')}
+              className="inline-flex h-9 shrink-0 items-center gap-1 rounded-[7px] border border-dotted border-white/14 bg-black/40 px-2.5 text-[11.5px] text-[var(--ink-secondary)] cursor-pointer"
+            >
+              <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              {recentPrompts.length > 0 && (
+                <span className="font-mono text-[11px] tabular-nums">{recentPrompts.length}</span>
+              )}
+            </button>
+
             {canUploadRef && (
               <button
                 type="button"
@@ -2034,6 +2163,21 @@ export function ImageStudioView({
               </>
             )}
           </div>
+
+          {projectedBalance && (
+            <div className="flex items-center justify-between px-0.5 font-mono text-[11px] tabular-nums">
+              <span className="text-[var(--text-muted)]">
+                {projectedBalance.isShort ? t('studio.shortBy') : t('studio.afterBalance')}
+              </span>
+              <span
+                className={
+                  projectedBalance.isShort ? 'text-[var(--danger)]' : 'text-[var(--ink-secondary)]'
+                }
+              >
+                {projectedBalance.label}
+              </span>
+            </div>
+          )}
 
           <GenerateButton
             state={submitState}
@@ -2293,6 +2437,21 @@ export function ImageStudioView({
         uploadingPct={uploadingPct}
         onTriggerUpload={() => fileInputRef.current?.click()}
         onRemoveUpload={handleRemoveUpload}
+      />
+
+      <RecentPromptsDrawer
+        open={historyOpen}
+        kind="image"
+        items={recentPrompts}
+        onSelect={(entry) => {
+          lastSubmittedPromptRef.current = null;
+          setPrompt(entry.prompt);
+        }}
+        onClear={() => {
+          clearRecentPrompts('image');
+          setRecentPrompts([]);
+        }}
+        onClose={() => setHistoryOpen(false)}
       />
     </section>
   );

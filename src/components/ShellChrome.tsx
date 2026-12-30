@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
+  Globe,
   LogIn,
   LogOut,
   Menu,
@@ -22,6 +23,7 @@ import {
 } from '../lib/navConfig';
 import { BrandLogo } from './BrandLogo';
 import { GoogleIcon } from './GoogleIcon';
+import { useI18n } from '../lib/i18n';
 import { useFocusTrap } from '../lib/useFocusTrap';
 
 export type { AppRoute };
@@ -49,6 +51,7 @@ export function SiteHeader({
   balanceLabel?: string | null;
   userEmail?: string | null;
 }) {
+  const { lang, setLang, t } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -197,7 +200,7 @@ export function SiteHeader({
                   className="flex min-h-[44px] w-full items-center gap-3 rounded-[8px] px-3 text-[14px] font-medium text-[var(--ink)] hover:bg-[var(--surface-hover)] cursor-pointer"
                 >
                   <Tag className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
-                  <span>Pricing</span>
+                  <span>{t('nav.pricing')}</span>
                 </button>
                 <button
                   type="button"
@@ -209,7 +212,7 @@ export function SiteHeader({
                   className="flex min-h-[44px] w-full items-center gap-3 rounded-[8px] px-3 text-[14px] font-medium text-[var(--ink)] hover:bg-[var(--surface-hover)] cursor-pointer"
                 >
                   <Search className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
-                  <span>Search models</span>
+                  <span>{t('nav.search')}</span>
                 </button>
                 <button
                   type="button"
@@ -221,8 +224,36 @@ export function SiteHeader({
                   className="flex min-h-[44px] w-full items-center gap-3 rounded-[8px] px-3 text-[14px] font-medium text-[var(--ink)] hover:bg-[var(--surface-hover)] cursor-pointer"
                 >
                   <SlidersHorizontal className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
-                  <span>Settings</span>
+                  <span>{t('nav.settings')}</span>
                 </button>
+
+                <div className="my-1 border-t border-dotted border-white/12 pt-1">
+                  <div className="flex min-h-[44px] items-center justify-between gap-2 px-3">
+                    <span className="flex items-center gap-2.5 text-[13px] font-medium text-[var(--muted)]">
+                      <Globe className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+                      <span>{t('nav.language')}</span>
+                    </span>
+                    <div className="studio-segmented" role="group" aria-label="Language switch">
+                      <button
+                        type="button"
+                        data-active={lang === 'en'}
+                        onClick={() => setLang('en')}
+                        className="studio-seg-btn min-h-[30px] px-2.5 text-[11px] font-semibold cursor-pointer"
+                      >
+                        EN
+                      </button>
+                      <button
+                        type="button"
+                        data-active={lang === 'bn'}
+                        onClick={() => setLang('bn')}
+                        className="studio-seg-btn min-h-[30px] px-2.5 text-[11px] font-semibold cursor-pointer"
+                      >
+                        বাংলা
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
                 {userEmail ? (
                   <button
                     type="button"
@@ -234,7 +265,7 @@ export function SiteHeader({
                     className="flex min-h-[44px] w-full items-center gap-3 rounded-[8px] px-3 text-[14px] font-medium text-[var(--danger)] hover:bg-[var(--danger-bg)] cursor-pointer"
                   >
                     <LogOut className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
-                    <span>Sign out</span>
+                    <span>{t('nav.signOut')}</span>
                   </button>
                 ) : (
                   <button
@@ -247,7 +278,7 @@ export function SiteHeader({
                     className="flex min-h-[44px] w-full items-center gap-3 rounded-[8px] px-3 text-[14px] font-medium text-[var(--ink)] hover:bg-[var(--surface-hover)] cursor-pointer"
                   >
                     <LogIn className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.6} aria-hidden="true" />
-                    <span>Sign in</span>
+                    <span>{t('nav.signIn')}</span>
                   </button>
                 )}
               </div>

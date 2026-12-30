@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  ArrowUpDown,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -15,6 +16,8 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
+  Search,
+  X,
   XCircle,
 } from 'lucide-react';
 import { ModelLogo } from '../components/ModelLogo';
@@ -35,6 +38,7 @@ import {
 } from '../lib/api';
 import { aspectRatioToCss } from '../lib/aspect';
 import { useAuth } from '../lib/auth';
+import { useI18n } from '../lib/i18n';
 import { humanizeFieldName, resolveModelDisplayName } from '../lib/schema';
 import { getCachedJobPrompt } from '../lib/storage';
 import {
@@ -618,7 +622,11 @@ export function LibraryView({
     };
   }, []);
 
+  const { t } = useI18n();
   const [filter, setFilter] = useState<LibraryFilter>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'done' | 'processing' | 'failed'>('all');
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [videos, setVideos] = useState<VideoJobItem[]>([]);
   const [images, setImages] = useState<GenerationItem[]>([]);
   const [videoOffset, setVideoOffset] = useState(0);
@@ -820,13 +828,40 @@ export function LibraryView({
   }, [videos, images]);
 
   const filteredItems = useMemo<UnifiedItem[]>(() => {
-    if (filter === 'video') return allItems.filter((i) => i.kind === 'video');
-    if (filter === 'image') return allItems.filter((i) => i.kind === 'image');
-    return allItems;
-  }, [allItems, filter]);
+    const q = searchQuery.trim().toLowerCase();
+    return allItems.filter((item) => {
+      if (filter === 'video' && item.kind !== 'video') return false;
+      if (filter === 'image' && item.kind !== 'image') return false;
+
+      if (statusFilter === 'done' && item.data.status !== 'done') return false;
+      if (statusFilter === 'processing' && !isActiveStatus(item.data.status)) return false;
+      if (statusFilter === 'failed' && item.data.status !== 'failed') return false;
+
+      if (q) {
+        const cached = getCachedJobPrompt(userKey, item.id);
+        const promptText = (cached?.prompt || '').toLowerCase();
+        const modelRaw = (item.data.model || '').toLowerCase();
+        const modelName = resolveModelDisplayName(
+          item.data.model,
+          videoModels,
+          imageModels,
+        ).toLowerCase();
+        if (
+          !promptText.includes(q) &&
+          !modelRaw.includes(q) &&
+          !modelName.includes(q) &&
+          !item.id.toLowerCase().includes(q)
+        ) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [allItems, filter, statusFilter, searchQuery, userKey, videoModels, imageModels]);
 
   const buildStacks = useCallback(
-    (source: UnifiedItem[]): LibraryStack[] => {
+    (source: UnifiedItem[], order: 'newest' | 'oldest' = 'newest'): LibraryStack[] => {
       const groups = new Map<string, UnifiedItem[]>();
       for (const item of source) {
         const cached = getCachedJobPrompt(userKey, item.id);
@@ -849,13 +884,20 @@ export function LibraryView({
         const representative = sortedAsc[sortedAsc.length - 1];
         stacks.push({ key, representative, items: sortedAsc, count: sortedAsc.length });
       }
-      stacks.sort((a, b) => b.representative.createdMs - a.representative.createdMs);
+      stacks.sort((a, b) =>
+        order === 'oldest'
+          ? a.representative.createdMs - b.representative.createdMs
+          : b.representative.createdMs - a.representative.createdMs,
+      );
       return stacks;
     },
     [userKey],
   );
 
-  const visibleStacks = useMemo(() => buildStacks(filteredItems), [buildStacks, filteredItems]);
+  const visibleStacks = useMemo(
+    () => buildStacks(filteredItems, sortOrder),
+    [buildStacks, filteredItems, sortOrder],
+  );
   const fullStackMap = useMemo(() => {
     const map = new Map<string, LibraryStack>();
     for (const s of buildStacks(allItems)) map.set(s.key, s);
@@ -1258,7 +1300,68 @@ export function LibraryView({
         </div>
 
         {/* Main content column */}
-        <div className="space-y-6">
+        <div className="space-y-5">
+          {/* Compact Search, Status Filter & Sort Bar */}
+          {totalLoadedCount > 0 && (
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="relative flex-1 sm:max-w-[340px]">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
+                  strokeWidth={1.7}
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t('library.searchPlaceholder')}
+                  aria-label={t('library.searchPlaceholder')}
+                  className="studio-input h-[40px] w-full rounded-[10px] pl-9 pr-9 text-[13px]"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear search"
+                    className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-[7px] text-[var(--muted)] hover:bg-white/[0.08] hover:text-[var(--ink)] cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0">
+                {(
+                  [
+                    { id: 'all', label: t('library.statusAll') },
+                    { id: 'done', label: t('library.statusDone') },
+                    { id: 'processing', label: t('library.statusProcessing') },
+                    { id: 'failed', label: t('library.statusFailed') },
+                  ] as const
+                ).map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    data-selected={statusFilter === chip.id}
+                    onClick={() => setStatusFilter(chip.id)}
+                    className="bq-chip min-h-[36px] shrink-0 px-3 text-[12px] cursor-pointer"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+
+                <button
+                  type="button"
+                  onClick={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
+                  aria-label="Toggle sort order"
+                  className="bq-chip min-h-[36px] shrink-0 px-3 text-[12px] cursor-pointer"
+                >
+                  <ArrowUpDown className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.8} aria-hidden="true" />
+                  <span>{sortOrder === 'newest' ? t('library.sortNewest') : t('library.sortOldest')}</span>
+                </button>
+              </div>
+            </div>
+          )}
           {/* Error state (preserves already loaded data) */}
           {error && (
             <ErrorState
@@ -1344,20 +1447,27 @@ export function LibraryView({
           ) : visibleStacks.length === 0 ? (
             <div className="bq-panel bq-card-enter flex flex-col items-center justify-center gap-4 px-6 py-14 text-center">
               <CornerTicks />
-            <p className="text-[14px] text-[var(--muted)]">
-              {filter === 'video'
-                ? 'No videos in your library yet.'
-                : 'No images in your library yet.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => setFilter('all')}
-              className="studio-btn-secondary h-[42px] px-5 text-[13px] font-semibold cursor-pointer"
-            >
-              Show all
-            </button>
-          </div>
-        ) : (
+              <p className="text-[14px] text-[var(--muted)]">
+                {searchQuery.trim() || statusFilter !== 'all'
+                  ? t('library.noMatches')
+                  : filter === 'video'
+                    ? 'No videos in your library yet.'
+                    : 'No images in your library yet.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setFilter('all');
+                  setStatusFilter('all');
+                  setSearchQuery('');
+                  setSortOrder('newest');
+                }}
+                className="studio-btn-secondary h-[42px] px-5 text-[13px] font-semibold cursor-pointer"
+              >
+                {t('library.clearFilters')}
+              </button>
+            </div>
+          ) : (
           <div className="space-y-8">
             {[
               ...(inProgressStacks.length > 0

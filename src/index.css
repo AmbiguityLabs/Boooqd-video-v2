@@ -383,6 +383,35 @@
     animation: bq-skeleton-pulse 1.9s ease-in-out infinite;
   }
 
+  .bq-btn-shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .bq-btn-shimmer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      105deg,
+      transparent 18%,
+      rgba(255, 255, 255, 0.14) 50%,
+      transparent 82%
+    );
+    transform: translate3d(-110%, 0, 0);
+    animation: bq-btn-sweep 1.25s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    pointer-events: none;
+  }
+
+  .bq-btn-shimmer-accent::after {
+    background: linear-gradient(
+      105deg,
+      transparent 18%,
+      rgba(215, 255, 0, 0.18) 50%,
+      transparent 82%
+    );
+  }
+
   .bq-card-enter {
     animation: bq-card-rise 440ms var(--ease-out) calc(var(--i, 0) * 38ms) both;
   }
@@ -1357,6 +1386,15 @@
   }
 }
 
+@keyframes bq-btn-sweep {
+  0% {
+    transform: translate3d(-110%, 0, 0);
+  }
+  100% {
+    transform: translate3d(110%, 0, 0);
+  }
+}
+
 @keyframes cinema-spotlight-rise {
   0% {
     opacity: 0;
@@ -1549,6 +1587,9 @@
   .bq-skeleton {
     animation: none !important;
     opacity: 0.72 !important;
+  }
+  .bq-btn-shimmer::after {
+    display: none !important;
   }
   .cinema-hero-media-in {
     opacity: 0.62 !important;

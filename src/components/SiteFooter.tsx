@@ -7,6 +7,7 @@ import {
 } from '../lib/navConfig';
 import { BrandLogo } from './BrandLogo';
 import { GoogleIcon } from './GoogleIcon';
+import { useI18n } from '../lib/i18n';
 import type { AppRoute } from './ShellChrome';
 
 /** Minimal Home-only footer: one-line brand sentence; icon-only nav links on desktop */
@@ -17,6 +18,7 @@ export function SiteFooter({
   dockPrefs?: BottomDockPrefs;
   onNavigate: (route: AppRoute) => void;
 }) {
+  const { t } = useI18n();
   return (
     <footer className="liquid-glass-surface-subtle relative z-10 border-t border-dotted border-white/12 pb-[calc(104px+env(safe-area-inset-bottom))] pt-8 md:pb-10">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-4 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
@@ -26,7 +28,7 @@ export function SiteFooter({
             boooqd
           </span>
           <span className="text-[14px] text-[var(--muted)]">
-            Pay-per-generation AI video and image studio in taka.
+            {t('footer.tagline')}
           </span>
         </div>
 

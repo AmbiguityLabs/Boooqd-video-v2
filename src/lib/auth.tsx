@@ -14,6 +14,10 @@ interface AuthContextValue {
     email: string,
     password: string,
   ) => Promise<{ error: string | null; needsConfirmation: boolean }>;
+  resetPasswordForEmail: (email: string) => Promise<{ error: string | null; sent: boolean }>;
+  passwordRecoveryPending: boolean;
+  clearPasswordRecovery: () => void;
+  updatePassword: (newPassword: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
 }
 
@@ -43,12 +47,17 @@ const AuthContext = createContext<AuthContextValue>({
   signInWithEmail: async () => ({ error: NOT_CONFIGURED, sent: false }),
   signInWithPassword: async () => ({ error: NOT_CONFIGURED }),
   signUpWithPassword: async () => ({ error: NOT_CONFIGURED, needsConfirmation: false }),
+  resetPasswordForEmail: async () => ({ error: NOT_CONFIGURED, sent: false }),
+  passwordRecoveryPending: false,
+  clearPasswordRecovery: () => {},
+  updatePassword: async () => ({ error: NOT_CONFIGURED }),
   signOut: async () => {},
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState<boolean>(Boolean(supabase));
+  const [passwordRecoveryPending, setPasswordRecoveryPending] = useState(false);
 
   useEffect(() => {
     if (!supabase) {
@@ -69,9 +78,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (mounted) setLoading(false);
       });
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (mounted) {
         setSession(nextSession ?? null);
+        if (event === 'PASSWORD_RECOVERY') {
+          setPasswordRecoveryPending(true);
+        }
       }
     });
 
@@ -129,8 +141,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error: null, needsConfirmation };
   }, []);
 
+  const resetPasswordForEmail = useCallback(async (email: string) => {
+    if (!supabase) {
+      return { error: 'Sign-in is not configured yet for this preview.', sent: false };
+    }
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin,
+    });
+    if (error) return { error: error.message, sent: false };
+    return { error: null, sent: true };
+  }, []);
+
+  const clearPasswordRecovery = useCallback(() => {
+    setPasswordRecoveryPending(false);
+  }, []);
+
+  const updatePassword = useCallback(async (newPassword: string) => {
+    if (!supabase) {
+      return { error: 'Sign-in is not configured yet for this preview.' };
+    }
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) return { error: error.message };
+    setPasswordRecoveryPending(false);
+    return { error: null };
+  }, []);
+
   const signOut = useCallback(async () => {
     if (!supabase) return;
+    setPasswordRecoveryPending(false);
     await supabase.auth.signOut();
     setSession(null);
   }, []);
@@ -146,9 +184,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signInWithEmail,
       signInWithPassword,
       signUpWithPassword,
+      resetPasswordForEmail,
+      passwordRecoveryPending,
+      clearPasswordRecovery,
+      updatePassword,
       signOut,
     }),
-    [loading, session, signInWithEmail, signInWithGoogle, signInWithPassword, signUpWithPassword, signOut],
+    [
+      loading,
+      session,
+      signInWithEmail,
+      signInWithGoogle,
+      signInWithPassword,
+      signUpWithPassword,
+      resetPasswordForEmail,
+      passwordRecoveryPending,
+      clearPasswordRecovery,
+      updatePassword,
+      signOut,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -15,6 +15,7 @@ import { ModelLogo } from '../components/ModelLogo';
 import { ErrorState, Skeleton } from '../components/States';
 import { CornerTicks } from '../components/ui/CardPrimitives';
 import { aspectRatioToCss } from '../lib/aspect';
+import { useI18n } from '../lib/i18n';
 import { prefersReducedMotion, useScrollReveal } from '../lib/motion';
 import { CREATIVE_MOODS, SCREEN_ART } from '../lib/studioAssets';
 import type { CatalogImageModel, ShowcaseItem, VideoModelSummary } from '../types/studio';
@@ -219,6 +220,7 @@ export function HomeView({
   onOpenVideo,
   onOpenImage,
 }: HomeViewProps) {
+  const { t } = useI18n();
   const [autoplayAllowed] = useState(() => !shouldDisableAutoplay());
   const [activeSliderModel, setActiveSliderModel] = useState<FlagshipSliderModel | null>(null);
   const playingMapRef = useRef<Map<string, HTMLVideoElement>>(new Map());
@@ -323,7 +325,7 @@ export function HomeView({
                 onClick={() => onOpenVideo()}
                 className="studio-btn-primary inline-flex h-[42px] items-center gap-1.5 rounded-[9px] px-4.5 text-[12.5px] font-bold uppercase tracking-[0.02em] cursor-pointer"
               >
-                <span>Open video</span>
+                <span>{t('home.openVideo')}</span>
                 <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.3} aria-hidden="true" />
               </button>
               <button
@@ -331,7 +333,7 @@ export function HomeView({
                 onClick={() => onOpenImage()}
                 className="inline-flex h-[42px] items-center rounded-[9px] border-0 bg-white/[0.12] px-4 text-[12.5px] font-semibold text-[var(--ink)] transition-colors hover:bg-white/[0.19] cursor-pointer"
               >
-                Create image
+                {t('home.createImage')}
               </button>
             </div>
           </div>
@@ -401,14 +403,14 @@ export function HomeView({
         <section ref={reelReveal.ref} className="space-y-3.5" aria-label="Featured looks">
           <div className="flex items-baseline justify-between gap-4">
             <h2 className="text-[15px] font-bold uppercase tracking-[0.02em] text-[var(--ink)]">
-              Featured looks
+              {t('home.featuredLooks')}
             </h2>
             <button
               type="button"
               onClick={() => onOpenVideo()}
               className="text-[12.5px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--accent)] cursor-pointer"
             >
-              Open studio →
+              {t('home.openStudio')}
             </button>
           </div>
           <div className="no-scrollbar -mx-3 -my-2 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 py-2 sm:mx-0 sm:my-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:py-0 lg:grid-cols-4 lg:gap-4">
@@ -458,14 +460,14 @@ export function HomeView({
           <section ref={moodsReveal.ref} className="space-y-3.5" aria-label="More visual moods">
             <div className="flex items-baseline justify-between gap-4">
               <h2 className="text-[15px] font-bold uppercase tracking-[0.02em] text-[var(--ink)]">
-                Starter looks
+                {t('home.starterLooks')}
               </h2>
               <button
                 type="button"
                 onClick={() => onOpenImage()}
                 className="text-[12.5px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--accent)] cursor-pointer"
               >
-                Open studio →
+                {t('home.openStudio')}
               </button>
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -516,7 +518,7 @@ export function HomeView({
         {showShowcaseSection && (
           <section ref={showcaseReveal.ref} className="space-y-3.5" aria-label="Showcase">
             <h2 className="text-[15px] font-bold uppercase tracking-[0.02em] text-[var(--ink)]">
-              Showcase
+              {t('home.showcase')}
             </h2>
 
             {showcaseError && (

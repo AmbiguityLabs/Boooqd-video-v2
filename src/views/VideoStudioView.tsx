@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   Clapperboard,
+  Clock,
   Download,
   History,
   Image as ImageIcon,
@@ -23,6 +24,7 @@ import { aspectRatioToCss } from '../lib/aspect';
 import { AspectGlyph } from '../components/studio/AspectGlyph';
 import { FullScreenPromptEditor } from '../components/studio/FullScreenPromptEditor';
 import { GenerateButton } from '../components/studio/GenerateButton';
+import { RecentPromptsDrawer } from '../components/studio/RecentPromptsDrawer';
 import { StudioFrame } from '../components/studio/StudioFrame';
 import { TakesStrip } from '../components/studio/TakesStrip';
 import {
@@ -45,6 +47,17 @@ import {
   uploadMediaFile,
 } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { useI18n } from '../lib/i18n';
+import {
+  clearPromptDraft,
+  clearRecentPrompts,
+  computeProjectedBalance,
+  loadPromptDraft,
+  loadRecentPrompts,
+  pushRecentPrompt,
+  savePromptDraft,
+  type RecentPromptEntry,
+} from '../lib/studioConvenience';
 import { resolveModelLogo } from '../lib/modelLogos';
 import { getDurationPresets, getVideoModelSpec } from '../lib/schema';
 import {
@@ -92,13 +105,18 @@ export function VideoStudioView({
   onOpenImage,
 }: VideoStudioViewProps) {
   const { user, token } = useAuth();
+  const { t } = useI18n();
   const userKey = user?.id || user?.email || '';
 
   const initialDraft = useMemo(() => loadVideoDraft(), []);
+  const initialSelectedModel = initialModel || initialDraft.model;
 
   // Draft / composer state
-  const [selectedModel, setSelectedModel] = useState<string>(initialModel || initialDraft.model);
-  const [prompt, setPrompt] = useState<string>(initialPrompt ?? initialDraft.prompt);
+  const [selectedModel, setSelectedModel] = useState<string>(initialSelectedModel);
+  const [prompt, setPrompt] = useState<string>(() => {
+    if (initialPrompt !== undefined && initialPrompt !== '') return initialPrompt;
+    return loadPromptDraft('video', initialSelectedModel) || initialDraft.prompt;
+  });
   const [seconds, setSeconds] = useState<number>(() =>
     typeof initialSettings?.seconds === 'number' && Number.isFinite(initialSettings.seconds)
       ? initialSettings.seconds
@@ -117,10 +135,15 @@ export function VideoStudioView({
   );
   const [uploads, setUploads] = useState<UploadedRef[]>(initialDraft.uploads);
 
-  // Picker & full-screen prompt editor modals
+  // Picker, history & full-screen prompt editor modals
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerQuery, setPickerQuery] = useState('');
   const [promptEditorOpen, setPromptEditorOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [recentPrompts, setRecentPrompts] = useState<RecentPromptEntry[]>(() =>
+    loadRecentPrompts('video'),
+  );
+  const [draftSaved, setDraftSaved] = useState(false);
 
   // Upload & submit states
   const [uploadingPct, setUploadingPct] = useState<number | null>(null);
@@ -167,10 +190,19 @@ export function VideoStudioView({
   takesRef.current = takes;
   const userKeyRef = useRef<string>(userKey);
   userKeyRef.current = userKey;
+  const draftModelRef = useRef<string>(initialSelectedModel);
+  const lastSubmittedPromptRef = useRef<string | null>(null);
+  const presetSkipDraftModelRef = useRef<string | null>(
+    initialPrompt !== undefined && initialPrompt !== '' ? initialSelectedModel : null,
+  );
 
   // Apply external presets when launched from Home / Search / Library
   useEffect(() => {
-    if (initialPrompt !== undefined && initialPrompt !== '') setPrompt(initialPrompt);
+    if (initialPrompt !== undefined && initialPrompt !== '') {
+      presetSkipDraftModelRef.current = initialModel || selectedModel;
+      setPrompt(initialPrompt);
+      lastSubmittedPromptRef.current = null;
+    }
   }, [initialPrompt, presetKey]);
 
   useEffect(() => {
@@ -180,6 +212,33 @@ export function VideoStudioView({
   useEffect(() => {
     if (initialModel) setSelectedModel(initialModel);
   }, [initialModel, presetKey]);
+
+  // Restore saved prompt draft when switching models (unless overridden by an incoming preset)
+  useEffect(() => {
+    if (draftModelRef.current === selectedModel) return;
+    draftModelRef.current = selectedModel;
+    if (presetSkipDraftModelRef.current === selectedModel) {
+      presetSkipDraftModelRef.current = null;
+      return;
+    }
+    const saved = loadPromptDraft('video', selectedModel);
+    setPrompt(saved);
+    setDraftSaved(false);
+    lastSubmittedPromptRef.current = null;
+  }, [selectedModel]);
+
+  // Auto-save prompt draft per model across reloads
+  useEffect(() => {
+    if (!selectedModel) return;
+    if (lastSubmittedPromptRef.current !== null && prompt.trim() === lastSubmittedPromptRef.current) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      savePromptDraft('video', selectedModel, prompt);
+      setDraftSaved(Boolean(prompt.trim()));
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [selectedModel, prompt]);
 
   useEffect(() => {
     if (!initialSettings) return;
@@ -539,6 +598,16 @@ export function VideoStudioView({
     Number.isFinite(estimate.cost_credits) &&
     walletBalance < estimate.cost_credits;
 
+  const projectedBalance = useMemo(
+    () =>
+      computeProjectedBalance(
+        walletBalance,
+        estimate?.cost_credits,
+        estimate?.credits_per_bdt ?? creditsPerBdt,
+      ),
+    [walletBalance, estimate, creditsPerBdt],
+  );
+
   const isUploading = uploadingPct !== null;
   const trimmedPrompt = prompt.trim();
 
@@ -602,6 +671,19 @@ export function VideoStudioView({
         },
       });
 
+      const submittedModelName =
+        videoModels.find((m) => m.id === selectedModel)?.name || selectedModel;
+      clearPromptDraft('video', selectedModel);
+      lastSubmittedPromptRef.current = trimmedPrompt;
+      setDraftSaved(false);
+      setRecentPrompts(
+        pushRecentPrompt('video', {
+          prompt: trimmedPrompt,
+          modelId: selectedModel,
+          modelName: submittedModelName,
+        }),
+      );
+
       const createdAt = Date.now();
       const newTake: VideoTake = {
         id: res.id,
@@ -657,6 +739,7 @@ export function VideoStudioView({
     registerJob,
     mutateTakes,
     onWalletUpdated,
+    videoModels,
   ]);
 
   const executePrimaryAction = useCallback(() => {
@@ -884,6 +967,18 @@ export function VideoStudioView({
               <span className="hidden sm:inline">New cut</span>
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setHistoryOpen(true)}
+            aria-label={t('studio.recentPrompts')}
+            title={t('studio.recentPrompts')}
+            className="inline-flex h-10 items-center gap-1.5 rounded-[9px] border border-dotted border-white/14 bg-black/35 px-2.5 text-[12px] text-[var(--ink-secondary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--ink)] cursor-pointer md:h-9"
+          >
+            <Clock className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+            {recentPrompts.length > 0 && (
+              <span className="font-mono text-[11px] tabular-nums">{recentPrompts.length}</span>
+            )}
+          </button>
           {onOpenLibrary && (
             <button
               type="button"
@@ -1196,6 +1291,11 @@ export function VideoStudioView({
               >
                 <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
               </button>
+              {draftSaved && prompt.trim().length > 0 && (
+                <span className="pointer-events-none absolute bottom-2 right-2.5 font-mono text-[11px] text-[var(--accent)]/80">
+                  {t('studio.draftSaved')}
+                </span>
+              )}
             </div>
           </div>
 
@@ -1318,14 +1418,28 @@ export function VideoStudioView({
               )}
             </div>
 
-            <div className="w-full shrink-0 lg:w-[156px]">
+            <div className="flex w-full shrink-0 flex-col gap-1 lg:w-[164px]">
               <GenerateButton
                 state={submitState}
                 loading={submitting || estimating || isUploading}
                 stacked
-                className="lg:h-full"
+                className="lg:flex-1"
                 onClick={executePrimaryAction}
               />
+              {projectedBalance && (
+                <div className="flex items-center justify-between gap-1 px-0.5 font-mono text-[11px] tabular-nums leading-tight">
+                  <span className="truncate text-[var(--text-muted)]">
+                    {projectedBalance.isShort ? t('studio.shortBy') : t('studio.afterBalance')}
+                  </span>
+                  <span
+                    className={`shrink-0 ${
+                      projectedBalance.isShort ? 'text-[var(--danger)]' : 'text-[var(--ink-secondary)]'
+                    }`}
+                  >
+                    {projectedBalance.label}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -1462,6 +1576,21 @@ export function VideoStudioView({
         getUploadLabel={(_ref, idx) =>
           videoSpec.maxImages === 2 ? (idx === 0 ? 'Start' : 'End') : `Frame ${idx + 1}`
         }
+      />
+
+      <RecentPromptsDrawer
+        open={historyOpen}
+        kind="video"
+        items={recentPrompts}
+        onSelect={(entry) => {
+          lastSubmittedPromptRef.current = null;
+          setPrompt(entry.prompt);
+        }}
+        onClear={() => {
+          clearRecentPrompts('video');
+          setRecentPrompts([]);
+        }}
+        onClose={() => setHistoryOpen(false)}
       />
     </section>
   );

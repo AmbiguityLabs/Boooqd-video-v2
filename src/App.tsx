@@ -56,7 +56,14 @@ function writeRouteToHash(route: AppRoute) {
 }
 
 export function App() {
-  const { user, token, loading: authLoading, signOut } = useAuth();
+  const {
+    user,
+    token,
+    loading: authLoading,
+    passwordRecoveryPending,
+    clearPasswordRecovery,
+    signOut,
+  } = useAuth();
   const [route, setRoute] = useState<AppRoute>(() => readInitialRoute());
   const [bottomNavItems, setBottomNavItems] = useState<NavItemId[]>(() => loadBottomNavItems());
   const [dockPrefs, setDockPrefs] = useState<BottomDockPrefs>(() => loadBottomDockPrefs());
@@ -270,6 +277,12 @@ export function App() {
     setAuthOpen(true);
   }, []);
 
+  useEffect(() => {
+    if (passwordRecoveryPending) {
+      setAuthOpen(true);
+    }
+  }, [passwordRecoveryPending]);
+
   const handleRecreateFromLibrary = useCallback(
     (payload: {
       kind: 'video' | 'image';
@@ -456,7 +469,16 @@ export function App() {
         onSignOut={() => void signOut()}
       />
 
-      <AuthSheet open={authOpen} note={authNote} returnRoute={route} onClose={() => setAuthOpen(false)} />
+      <AuthSheet
+        open={authOpen || passwordRecoveryPending}
+        note={authNote}
+        returnRoute={route}
+        recoveryMode={passwordRecoveryPending}
+        onClose={() => {
+          setAuthOpen(false);
+          if (passwordRecoveryPending) clearPasswordRecovery();
+        }}
+      />
 
       <ModelSearch
         open={searchOpen}
